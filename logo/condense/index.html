@@ -104,18 +104,18 @@ main{max-width:1180px;margin-inline:auto;padding:56px max(16px,3vw) 110px}
 <body>
 <main>
   <header class="top">
-    <p class="m">nanolize homepage · 左上角的标志 · 新的一套 · 36 个，另有 n-S6 的 24 个变化</p>
+    <p class="m">nanolize homepage · 左上角的标志 · 新的一套 · 36 个，另有 n-S6 的 30 种变化</p>
     <h1>凝聚：从胖到瘦，聚成亮绿</h1>
     <p>一个<b>胖的、暗色的字母</b>向内凝聚，最后只剩里面那个<b>瘦的、亮绿色的字母</b>。胖的是原来的仓库，瘦的是 nanolize 之后留下的。胖字由内向外越来越淡、越来越散，像颗粒正在往里汇聚。胖字的颜色可以在下面换：现在用的是墨绿，同一种绿从暗聚到亮；另有青、钴蓝、紫，以及最初的灰。浅色底上用的是同一种颜色最深的一档。</p>
     <p>三个对象：大写的 N、小写的 n、从大写 N 到小写 n。每个有静态和动态两种：静态是凝聚到一半的样子，胖字裹着瘦的绿字；动态把整个过程演一遍，从胖字到瘦的绿字。每种再用下面六种设计各画一次，一共 3 × 2 × 6 = 36 个。六种设计各是一种字形配一种胖字的质感：字形取自之前选过的标志（J-2 的切开、对折、三段、对勾、token 点阵、星座 N），瘦字用绿和亮绿两种绿。旁边的文字仍是 DM Sans 700 的 Nanolize。主页没有改动。</p>
-    <p><b>新加的一批在最前面</b>：以选中的 n-S6（星座 · 星尘）为底的十二种变化，每种同样有静态和动态。下面这六种是整套 36 个的画法。</p>
+    <p><b>新加的在最前面</b>：以选中的 n-S6（星座 · 星尘）为底，先后画了 30 种变化，每种同样有静态和动态。最新的三组是粗细、星空和别的调整，各六种；再往下是之前的十二种。下面这六种是整套 36 个的画法。</p>
     <ol class="ways" id="ways"></ol>
   </header>
   <div class="tools">
     <span class="m">胖字的颜色</span><span class="fats" id="fats"></span>
     <button type="button" id="play">暂停动画</button><button type="button" id="again">从头播放</button><a href="../">回到其它候选</a>
   </div>
-  <p class="m hint">换颜色会把这一页上所有的标志重画一遍；点任何一格，把它放大并放进导航条。　跳到：<a href="#stars">n-S6 的十二种变化</a> · <a href="#N">N</a> · <a href="#n">n</a> · <a href="#Nn">N → n</a></p>
+  <p class="m hint">换颜色会把这一页上所有的标志重画一遍；点任何一格，把它放大并放进导航条。　跳到：<a href="#weights">粗细</a> · <a href="#skies">星空</a> · <a href="#tweaks">别的调整</a> · <a href="#stars">之前的十二种</a> · <a href="#N">N</a> · <a href="#n">n</a> · <a href="#Nn">N → n</a></p>
   <div id="subjects"></div>
   <footer class="notes">
     <p>动态版在这一页上循环播放，大约六秒半一轮：先停在胖字，再凝聚，停在绿色的瘦字，然后重来。真正放进导航条时，可以只在进入页面时播一遍，之后停在静态的样子；系统设置了“减少动态效果”时不播放，直接显示静态的样子。</p>
@@ -153,6 +153,27 @@ const STARS = [
   ['桁架', 'light', 'n 是两根细轨加之字形的斜撑，每个交点一颗小星，像桁架，也像一张规整的图。外面是小一号的星尘。'],
   ['像素', 'pixels', '节点是小方块，亮星是像素画的十字星。外面的尘是排在格子上的小方块，越往外越小、越稀。'],
   ['轮廓', 'fine', '星不排在骨架上，而是站在 n 的轮廓的每个拐角，连起来是一个空心的 n。外面是又细又密的尘。'],
+  /* 13 to 18: how heavy the lines are */
+  ['发丝', 'fine', '连线只有发丝粗（0.4），星也小一号，是最轻的一种。外面是又细又密的尘。'],
+  ['中粗', 'light', '连线加到 1.5，星比线略大一圈，介于圆拱（6-3）和粗线（6-8）之间。外面是小一号的星尘。'],
+  ['特粗', 'specks', '实心的 n 加到 3.0，比粗线（6-8）还重；星嵌在笔画里，亮星探出肩头。外面是原样的星尘。'],
+  ['高反差', 'light', '两竖是实心的粗笔，亮绿的拱离开左竖时只有发丝粗，越往右越粗，汇进右竖，像高反差的衬线字。外面是小一号的星尘。'],
+  ['流星笔', 'comets', '整个 n 像一颗流星划出来的：左脚起笔时细如发丝，越写越粗，落到右脚是一颗亮星。外面是拖尾的尘。'],
+  ['空心', 'fine', '笔画只留一圈轮廓，中间是空的，星排在空心里，亮星探出肩头。外面是又细又密的尘。'],
+  /* 19 to 24: other skies round the same stars */
+  ['星空窗', 'window', '胖字不往外散，是一块边缘整齐的深色，里面满是星，像透过 n 形的窗看夜空；缩小之后胖字仍是一个清楚的 n。'],
+  ['星轨', 'trails', '胖字里是一道道同心的弧线，像长时间曝光拍下的星轨，圆心在拱的中间。动起来时星轨会转。'],
+  ['银河', 'galaxy', '三层叠起来：一层柔和的雾、一层极细的尘、几颗亮星，像银河的一段。'],
+  ['双色星云', 'twotone', '星云里混进第二种颜色，一块一块的：墨绿配青；换胖字的颜色时它跟着换成下一种。里面有几颗亮星。'],
+  ['星团', 'clusters', '尘不再均匀铺开，而是聚在每颗星周围，成了一团团星团；动起来时每一团各自收成一颗星。'],
+  ['夜空方块', 'tile', '外面加一块圆角的夜空，上面零星有几颗远星，n 和它的星尘在中间，像一个应用图标。'],
+  /* 25 to 30: other changes. A fourth item sets the fat letter's weight (wf, and wo where its haze ends) or leans the whole mark (slant) */
+  ['薄晕', 'specks', '胖字收窄到 5.0（原来是 6.6），裹得更贴身，整个标志更轻。', { wf: 5, wo: 7.6 }],
+  ['厚晕', 'specks', '胖字加宽到 8.4，n 中间的空隙只剩一道缝，胖和瘦的对比最强。', { wf: 8.4, wo: 10.6 }],
+  ['白星', 'specks', '星用旁边文字的颜色：深色底上是白的，浅色底上是黑的；线仍是绿的。和 Nanolize 几个字呼应。'],
+  ['一颗星', 'fine', '实心的绿色 n，只在肩上留一颗亮星，别的都去掉，是最简的一种。外面是又细又密的尘。'],
+  ['三颗星', 'light', '只留三颗星：竖的顶端、肩上的亮星、右脚。外面是小一号的星尘。'],
+  ['斜体', 'specks', '整个标志向右倾斜 11 度，n 像在往前走。', { slant: .2 }],
 ];
 
 /* ============================== the letters ==============================
@@ -228,13 +249,13 @@ const LETTERS = { N: [LN, LN], n: [LB, LB], Nn: [LN, LS] };      // what condens
 
 /* How things are spread about a subject. near is how close a point is to the green letter (1 on it, 0 far off); vis is how
    strongly the gray shows there in the still picture, dens how much of it there is; fat is the fat letter, soft at its edge. */
-function spread(subject) {
+function spread(subject, WF = 6.6, WO = 9.4) {         // WF: the fat letter's weight; WO: where its haze ends
   const [src, dst] = LETTERS[subject], same = src === dst;
   const edge = w => w <= WF ? 1 : w < WO ? Math.pow(1 - (w - WF) / (WO - WF), 1.5) : 0;
   const body = w => w <= WT ? 1 : w <= WF ? lerp(1, .6, (w - WT) / (WF - WT)) : .6 * edge(w);
   const near = same ? (x, y) => 1 - clamp((src.w(x, y) - WT) / (WO - WT)) : (x, y) => 1 - clamp((dst.w(x, y) - WT) / 10);
   return {
-    src, dst, same, near,
+    wf: WF, wo: WO, src, dst, same, near,
     vis: same ? near : (x, y) => (.5 + .5 * near(x, y)) * (.3 + .7 * clamp((WO - src.w(x, y)) / (WO - WF))),
     dens: same ? (x, y) => body(src.w(x, y)) : (x, y) => edge(src.w(x, y)) * (.62 + .38 * Math.pow(near(x, y), 1.5)),
     fat: (x, y) => { const w = src.w(x, y); return w <= WF ? 1 : w < WO - .5 ? Math.pow(1 - (w - WF) / (WO - .5 - WF), 1.3) : 0; },
@@ -278,13 +299,15 @@ function mount(cv) {
   const px = Math.round(size * Math.min(window.devicePixelRatio || 1, 3)), sc = px / BOX, c = cv.getContext('2d'); cv.width = cv.height = px;
   const st = getComputedStyle(cv), text = rgb(st.color), green = rgb(st.getPropertyValue('--green-f')), dark = text[0] + text[1] + text[2] > 380;
   const [tint, gray] = fat[dark ? 2 : 3], ink = rgb(tint);   // the fat letter's colour and how strongly it is laid on: one pair for a dark ground, one for a light
-  const F = spread(subject), R = rng(977 + way * 131 + subject.length * 17 + (moving ? 7 : 0) + variant * 1009);
+  const opt = variant && STARS[variant - 1][3] || {}, F = spread(subject, opt.wf, opt.wo), WF = F.wf, WO = F.wo;   // what is particular to this variation; from here on WF and WO are this mark's
+  const R = rng(977 + way * 131 + subject.length * 17 + (moving ? 7 : 0) + variant * 1009);
   const LUT = Array.from({ length: 13 }, (_, i) => { const m = mix(ink, green, i / 12); return `rgb(${m[0] | 0},${m[1] | 0},${m[2] | 0})`; });
   const col = m => LUT[Math.round(clamp(m) * 12)], hue = g => smooth(.74, .96, g);
   const dot = (x, y, r) => { c.beginPath(); c.arc(x * sc, y * sc, Math.max(r * sc, .55), 0, 6.2832); c.fill(); };
   const letter = (which, w, a, colour) => { if (a <= 0) return; c.globalAlpha = a; c.fillStyle = c.strokeStyle = colour; c.save(); c.scale(sc, sc); which.core(c, w); c.restore(); };
   /* the thin letter, designed six ways; G1 is the green, G2 the bright green */
   const lime = rgb(st.getPropertyValue('--lime')), G1 = LUT[12], G2 = `rgb(${lime[0]},${lime[1]},${lime[2]})`, T = F.dst, isN = T === LN, h = WT / 2, run = 11.1;
+  const GL = Array.from({ length: 13 }, (_, i) => { const m = mix(ink, lime, i / 12); return `rgb(${m[0] | 0},${m[1] | 0},${m[2] | 0})`; }), TXT = `rgb(${text[0]},${text[1]},${text[2]})`;   // from the fat letter's colour to the bright green; the colour of the text beside the mark
   const poly = (pts, fill) => { c.fillStyle = fill; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fill(); };
   const shade = (x0, y0, x1, y1, pts) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); poly(pts, g); };
   const beyond = d => { let i = 0; while (i < T.pts.length - 2 && T.pts[i][0] < T.xl + h + d) i++; return i; };   // where the arch is clear of the stem by d
@@ -359,6 +382,9 @@ function mount(cv) {
     };
     const nearest = (list, q) => list.reduce((b, o) => Math.hypot(o[0] - q[0], o[1] - q[1]) < Math.hypot(b[0] - q[0], b[1] - q[1]) ? o : b);
     const clear = d => pts.slice(beyond(d)).concat([fr]);              // the arch from where it is clear of the stem, down to the foot
+    const smoothN = (width, colour) => { c.strokeStyle = colour; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(xl, 20); c.lineTo(top[0], top[1]); T.arc(c); c.lineTo(xr, 20); c.stroke(); };   // one line up the stem and over the arch
+    const arched = (colour = G2) => { smoothN(.95, G1); discs(colour, [top, .95], [pts[11], .85], [pts[53], .95], [fl, .9], [fr, .9], [pts[0], .7]); c.fillStyle = colour; star(sh[0], sh[1], 2.1); };   // the third variation: what most of the later ones start from
+    const solid = (w, r, big, ys) => { c.fillStyle = c.strokeStyle = G1; T.core(c, w); discs(G2, ...ys.map(y => [[xl, y], r]), [pts[20], r], ...ys.slice(0, 2).map(y => [[xr, y], r])); sparkle(pts[38], big); };   // a solid letter with stars set into it
     switch (variant) {
       case 1: return () => {                          // a star chart: hairlines, stars of three sizes
         ln(SKEL, .42, G1); discs(G2, [top, 1.2], [q1, .68], [q3, .95], [fl, .78], [fr, 1.05], [j, .5]); sparkle(q2, 2.5);
@@ -366,10 +392,7 @@ function mount(cv) {
       case 2: return () => {                          // joined by dashes
         ln(SKEL, .62, G1, [.95, .8]); discs(G2, [top, .95], [q1, 1.05], [q3, 1], [fl, .9], [fr, .9], [j, .7]); sparkle(q2, 2.1);
       };
-      case 3: return () => {                          // the line follows the arch
-        c.strokeStyle = G1; c.lineWidth = .95; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(xl, 20); c.lineTo(top[0], top[1]); T.arc(c); c.lineTo(xr, 20); c.stroke();
-        discs(G2, [top, .95], [pts[11], .85], [pts[53], .95], [fl, .9], [fr, .9], [pts[0], .7]); sparkle(sh, 2.1);
-      };
+      case 3: return () => arched();                  // the line follows the arch
       case 4: {                                       // no lines: a string of stars
         const L1 = 20 - top[1], A = along([fl, top], L1 / Math.round(L1 / 1.62)), run = clear(.35), L2 = length(run), B = along(run, L2 / Math.round(L2 / 1.62)), big = nearest(B, sh), size = [.6, .46, .68, .42, .56, .5];
         return () => { c.fillStyle = G1; A.forEach((b, i) => disc(b[0], b[1], size[i % 6])); c.fillStyle = G2; B.forEach((b, i) => { if (b !== big) disc(b[0], b[1], size[(i + 2) % 6]); }); sparkle(big, 2); };
@@ -389,10 +412,7 @@ function mount(cv) {
         poly([[x - 4.7, y], [x, y - .3], [x + 4.7, y], [x, y + .3]], G2); poly([[x, y - 3.9], [x + .3, y], [x, y + 3.9], [x - .3, y]], G2);
         poly([[x - d, y - d], [x + t, y - t], [x + d, y + d], [x - t, y + t]], G2); poly([[x + d, y - d], [x + t, y + t], [x - d, y + d], [x - t, y - t]], G2); disc(x, y, .85);
       };
-      case 8: return () => {                          // a solid stroke with the stars set into it
-        c.fillStyle = c.strokeStyle = G1; T.core(c, WT);
-        discs(G2, [[xl, 18.7], .5], [[xl, 14.7], .5], [[xl, 10.7], .5], [[xl, 6.7], .5], [pts[20], .5], [[xr, 14.7], .5], [[xr, 18.7], .5]); sparkle(pts[38], 2.15);
-      };
+      case 8: return () => solid(WT, .5, 2.15, [18.7, 14.7, 10.7, 6.7]);   // a solid stroke with the stars set into it
       case 9: return () => {                          // two greens: the stem, and the arch that finishes the letter
         ln([[fl, top]], .95, G1); ln([[j, q1, q2, q3, fr]], .95, G2); discs(G1, [top, 1], [fl, .9]); discs(G2, [q1, 1.05], [q3, 1], [fr, .9], [j, .72]); sparkle(q2, 2.1);
       };
@@ -413,10 +433,34 @@ function mount(cv) {
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { sq([q2[0] + dx * 1.35, q2[1] + dy * 1.35], 1); sq([q2[0] + dx * 2.3, q2[1] + dy * 2.3], .6); }
         };
       }
-      default: {                                      // the stars stand at the corners of the letter's outline
+      /* ----- 13 to 18: how heavy the lines are ----- */
+      case 13: return () => { smoothN(.38, G1); discs(G2, [top, .8], [pts[11], .55], [pts[53], .72], [fl, .7], [fr, .7], [pts[0], .48]); sparkle(sh, 2.2); };   // a hairline
+      case 14: return () => { smoothN(1.5, G1); discs(G2, [top, 1.15], [pts[53], 1.15], [fl, 1.1], [fr, 1.1]); sparkle(sh, 2.4); };                             // half as heavy again
+      case 15: return () => solid(3, .62, 2.5, [18.4, 14.4, 10.4, 6.4]);                                                                                       // heavier than the thin letter itself
+      case 16: {                                      // heavy stems, and an arch that leaves the stem as a hair and swells into the other stem
+        const k = beyond(.15), P = along(pts.slice(k), .3), n = P.length - 1, L = [], B = [];
+        P.forEach(([x, y, dx, dy], i) => { const hw = lerp(.42, WT, Math.pow(i / n, 2.2)) / 2; L.push([x - dy * hw, y + dx * hw]); B.push([x + dy * hw, y - dx * hw]); });
+        const swell = L.concat([[xr - h, yr + .4], [xr + h, yr + .4]], B.reverse());
+        return () => { c.fillStyle = G1; c.fillRect(xl - h, ya - h, WT, 20 - ya + h); c.fillRect(xr - h, yr, WT, 20 - yr); poly(swell, G2); discs(G2, [pts[k], .62]); sparkle(sh, 2); };
+      }
+      case 17: {                                      // written by a falling star: a hair at the left foot, heaviest at the right, where the star is
+        const taper = (run, w0, w1) => { const P = along(run, .3), n = P.length - 1, L = [], B = []; P.forEach(([x, y, dx, dy], i) => { const hw = lerp(w0, w1, i / n) / 2; L.push([x - dy * hw, y + dx * hw]); B.push([x + dy * hw, y - dx * hw]); }); return L.concat(B.reverse()); };
+        const A = taper([fl, top], .34, .85), B = taper(pts.concat([fr]), .85, 2.7);
+        return () => { poly(A, G1); poly(B, G1); c.fillStyle = G1; disc(fr[0], fr[1], 1.35); discs(G2, [top, .8], [fl, .5]); sparkle(fr, 2.8); };
+      }
+      case 18: return () => {                         // only the outline of the stroke, the stars inside it
+        c.fillStyle = c.strokeStyle = G1; T.core(c, 2.7); c.save(); c.globalCompositeOperation = 'destination-out'; T.core(c, 1.8); c.restore();
+        discs(G2, ...[18.2, 14.4, 10.6, 6.8].map(y => [[xl, y], .45]), [pts[20], .45], [[xr, 14.4], .45], [[xr, 18.2], .45]); sparkle(pts[38], 2);
+      };
+      /* ----- 27 to 29: the stars' colour and number (19 to 26 and 30 keep the arched stars and change what is round them) ----- */
+      case 27: return () => arched(TXT);
+      case 28: return () => { c.fillStyle = c.strokeStyle = G1; T.core(c, WT); sparkle(pts[38], 2.4); };
+      case 29: return () => { smoothN(.95, G1); discs(G2, [top, 1.05], [fr, 1.05]); sparkle(sh, 2.3); };
+      case 12: {                                      // the stars stand at the corners of the letter's outline
         const h2 = 1.55, xm = T.xm, O = [[xl - h2, 20], [xl - h2, ya - h2], [xm + .6, ya - h2], [xr + h2 * .55, ya + 1.5], [xr + h2, yr + .5], [xr + h2, 20], [xr - h2, 20], [xr - h2, yr + .9], [xm + .2, ya + h2 + .1], [xl + h2, yj + 1.2], [xl + h2, 20]];
         return () => { c.save(); c.globalAlpha *= .17; poly(O, G1); c.restore(); ln([O.concat([O[0]])], .45, G1); discs(G2, ...O.map((q, i) => [q, i === 3 ? 0 : i === 1 || i === 8 ? .78 : .62])); sparkle(O[3], 1.9); };
       }
+      default: return () => arched();
     }
   }
   const SKY = variant && way === 6 && !isN ? sky() : null;
@@ -469,12 +513,17 @@ function mount(cv) {
   };
   const step = smooth;
   /* a soft cloud painted point by point, grainy: the second way's, and under one of the sixth's variations. rest: the still picture; fly: at progress p */
-  const cloud = (strong = 1, rough = .6) => {
-    const P = points(), { n, ws, wd, U, NR, DN, nz, data, put } = P;
+  const cloud = (strong = 1, rough = .6, other = null) => {   // other: a second colour, mixed in in patches
+    const P = points(), { n, ws, wd, U, NR, DN, nz, data, put } = P, side = Math.round(Math.sqrt(n)), TR = new Float32Array(n).fill(ink[0]), TG = new Float32Array(n).fill(ink[1]), TB = new Float32Array(n).fill(ink[2]);
+    if (other) {
+      const blobs = Array.from({ length: 8 }, () => [R() * BOX, R() * BOX, 2.6 + R() * 3.6]);
+      for (let k = 0; k < n; k++) { const x = (k % side + .5) / P.rs, y = ((k / side | 0) + .5) / P.rs; let f = 0; for (const [bx, by, br] of blobs) f += Math.exp(-((x - bx) ** 2 + (y - by) ** 2) / (br * br)); f = smooth(.25, .95, f); TR[k] += (other[0] - ink[0]) * f; TG[k] += (other[1] - ink[1]) * f; TB[k] += (other[2] - ink[2]) * f; }
+    }
     const grain = (a, g, amt) => { a *= 1 - amt * .3 + amt * .55 * g; return g > .9 ? Math.min(1, a * (1 + .7 * amt)) : g < .13 ? a * (1 - .75 * amt) : a; };
+    const tinted = (k, t, a) => put(k, TR[k] + (green[0] - TR[k]) * t, TG[k] + (green[1] - TG[k]) * t, TB[k] + (green[2] - TB[k]) * t, a);   // this point's own colour, t of the way to green
     return {
       rest(ga) {
-        for (let k = 0; k < n; k++) { const a = grain(Math.pow(DN[k], .95) * (.4 + .6 * U[k]) * gray * .95 * strong, nz[k], rough), m = mix(ink, green, hue(NR[k])); put(k, m[0], m[1], m[2], a); }
+        for (let k = 0; k < n; k++) tinted(k, hue(NR[k]), grain(Math.pow(DN[k], .95) * (.4 + .6 * U[k]) * gray * .95 * strong, nz[k], rough));
         P.blit(ga);
       },
       fly(p, ga) {
@@ -482,13 +531,14 @@ function mount(cv) {
         const front = F.same ? (p < .5 ? lerp(9, 10.2, t) : lerp(10.2, WT + .25, t)) : lerp(17, WT + .25, smooth(.05, .95, p)), soft = F.same ? (p < .5 ? lerp(3.6, 7.8, t) : lerp(7.8, .45, t)) : lerp(6, .45, smooth(.05, .95, p));
         for (let k = 0; k < n; k++) {
           let a = (front - wd[k]) / soft; if (!F.same) a = Math.min(a, 1) * clamp((9.2 - ws[k]) / 3.6); if (a <= 0) { data[k * 4 + 3] = 0; continue; }
-          a = grain(Math.pow(Math.min(a, 1), 1.2) * gray * .95 * strong, nz[k], amt); const m = mix(ink, green, Math.max(smooth(5.2, 2.4, wd[k]) * gm, all)); put(k, m[0], m[1], m[2], a);
+          tinted(k, Math.max(smooth(5.2, 2.4, wd[k]) * gm, all), grain(Math.pow(Math.min(a, 1), 1.2) * gray * .95 * strong, nz[k], amt));
         }
         P.blit(ga * (1 - smooth(.93, 1, p)));
       },
     };
   };
-  /* a swarm of specks: how many (n in the still picture, m in the moving one), how big, what each is drawn as, with a tail or tied to its neighbours */
+  /* a swarm of specks: how many (n in the still picture, m in the moving one), how big, what each is drawn as, with a tail or tied to its neighbours;
+     where they may be, where each lands (aim) and what colour it is (tone) can be set too */
   const sparkAt = (x, y, s) => { x *= sc; y *= sc; s *= sc; c.beginPath(); c.moveTo(x, y - s); c.quadraticCurveTo(x + .14 * s, y - .14 * s, x + s, y); c.quadraticCurveTo(x + .14 * s, y + .14 * s, x, y + s); c.quadraticCurveTo(x - .14 * s, y + .14 * s, x - s, y); c.quadraticCurveTo(x - .14 * s, y - .14 * s, x, y - s); c.fill(); };
   const block = (x, y, s) => { s = Math.max(Math.round(s * sc), 1); c.fillRect(Math.round(x * sc - s / 2), Math.round(y * sc - s / 2), s, s); };
   const SHAPE = {
@@ -507,13 +557,14 @@ function mount(cv) {
     }
     return E;
   };
-  const swarm = ({ n, m = n * .88, size = 1, strong = 1, shape = 'dot', tail = 0, links = 0 }) => {
-    const S = moving ? null : specks(count(n), F.dens), D = moving ? specks(count(m), F.fat) : null, draw = SHAPE[shape], E = links ? linked(S || D, links) : null, lw = Math.max(.5, .085 * sc);
+  const swarm = ({ n, m = n * .88, size = 1, strong = 1, shape = 'dot', tail = 0, links = 0, where = F.dens, whereM = F.fat, aim = null, tone = null }) => {
+    const S = moving ? null : specks(count(n), where), D = moving ? specks(count(m), whereM) : null, draw = SHAPE[shape], E = links ? linked(S || D, links) : null, lw = Math.max(.5, .085 * sc);
+    if (aim) for (const o of S || D) { const [ax, ay] = aim(o.x, o.y), a = R() * 6.2832, rr = Math.sqrt(R()) * .5; o.tx = ax + Math.cos(a) * rr; o.ty = ay + Math.sin(a) * rr; o.dist = Math.hypot(o.tx - o.x, o.ty - o.y) || 1e-3; o.ux = (o.tx - o.x) / o.dist; o.uy = (o.ty - o.y) / o.dist; }   // somewhere else to land than the nearest point of the letter
     return {
       rest(ga) {
         if (E) { c.strokeStyle = LUT[1]; c.lineWidth = lw; for (const [i, k] of E) { const a = S[i], b = S[k]; c.globalAlpha = ga * gray * .5 * Math.min(a.u, b.u); c.beginPath(); c.moveTo(a.x * sc, a.y * sc); c.lineTo(b.x * sc, b.y * sc); c.stroke(); } }
         for (const s of S) {
-          c.globalAlpha = ga * gray * strong * lerp(.3, .95, Math.pow(s.u, 1.1)); c.fillStyle = col(hue(s.g)); const r = lerp(.24, .11, s.u) * (.7 + .6 * s.k) * size;
+          c.globalAlpha = Math.min(1, ga * gray * strong * lerp(.3, .95, Math.pow(s.u, 1.1))); c.fillStyle = tone ? tone(s) : col(hue(s.g)); const r = lerp(.24, .11, s.u) * (.7 + .6 * s.k) * size;
           if (tail) trail(s.x, s.y, .5, -.866, r, tail * lerp(2.3, 1, s.u) * (.45 + s.k)); draw(s, s.x, s.y, r);   // in the still picture the tails all lie one way: a shower
         }
       },
@@ -526,7 +577,7 @@ function mount(cv) {
         if (E) { c.strokeStyle = LUT[1]; c.lineWidth = lw; for (const [i, k] of E) { const a = D[i], b = D[k], on = Math.min(a.on, b.on) * (1 - Math.max(a.e, b.e)); if (on <= .02) continue; c.globalAlpha = ga * gray * .5 * on; c.beginPath(); c.moveTo(a.cx * sc, a.cy * sc); c.lineTo(b.cx * sc, b.cy * sc); c.stroke(); } }
         for (const d of D) {
           if (!d.on) continue;
-          c.globalAlpha = ga * gray * .9 * strong * d.on; c.fillStyle = col(smooth(.3, .95, d.e)); const r = lerp(.19, .12, d.e) * (.75 + .5 * d.k) * size;
+          c.globalAlpha = Math.min(1, ga * gray * .9 * strong * d.on); c.fillStyle = tone ? tone(d) : col(smooth(.3, .95, d.e)); const r = lerp(.19, .12, d.e) * (.75 + .5 * d.k) * size;
           if (tail) trail(d.cx, d.cy, -d.ux, -d.uy, r, tail * (.45 + d.k) * (.35 + .9 * Math.sin(Math.PI * Math.min(1, d.e * 1.15))));   // short tails: long ones make the letter look furry
           draw(d, d.cx, d.cy, r);
         }
@@ -535,7 +586,7 @@ function mount(cv) {
   };
   /* the kinds of dust the twelve variations use; each gives [the still picture, the mark at progress p] */
   const dusty = kind => {
-    const flown = (W, mist = 1, veil = 1) => [ga => { haze(WF, ga * .13 * mist); haze(4.6, ga * .1 * mist); W.rest(ga); core(ga); }, (p, ga) => { fading(p, ga * veil); core(ga * smooth(.3, .94, p)); W.fly(p, ga); }];
+    const flown = (W, mist = 1, veil = 1) => [ga => { haze(WF, ga * .13 * mist); haze(WT + (WF - WT) * .545, ga * .1 * mist); W.rest(ga); core(ga); }, (p, ga) => { fading(p, ga * veil); core(ga * smooth(.3, .94, p)); W.fly(p, ga); }];
     if (kind === 'fine') return flown(swarm({ n: 4.2, m: 2.8, size: .52, shape: 'grain' }), .5);
     if (kind === 'sparse') return flown(swarm({ n: .5, m: .8, size: 1.35, shape: 'mixed' }), .8, 1.4);
     if (kind === 'twinkle') return flown(swarm({ n: .34, m: .7, size: .95, strong: .8, shape: 'spark' }), .8, 1.4);
@@ -564,7 +615,44 @@ function mount(cv) {
       return [ga => { for (const o of X) { c.globalAlpha = ga * gray * lerp(.3, .95, Math.pow(o.u, 1.1)); c.fillStyle = col(hue(o.g)); block(o.x, o.y, pitch * lerp(.4, .88, o.u)); } core(ga); },
               (p, ga) => { fading(p, ga * .5); core(ga * smooth(.3, .94, p)); for (const o of X) { const q = (p - o.s) / o.d; if (q >= 1) continue; const e = q <= 0 ? 0 : q * q * (3 - 2 * q); c.globalAlpha = ga * gray * .9 * (1 - smooth(.84, 1, q)); c.fillStyle = col(smooth(.3, .95, e)); block(snap(lerp(o.x, o.tx, e)), snap(lerp(o.y, o.ty, e)), pitch * lerp(.88, .34, e)); } }];
     }
-    return flown(swarm({ n: 1.7, m: 1.5 }));          // the specks of the sixth way itself
+    if (kind === 'window') {                            // the fat letter as a flat shape with clean edges, full of stars
+      const S = specks(count(moving ? .75 : .6), (x, y) => F.src.w(x, y) <= WF - .45 ? 1 : 0), slab = (w, a) => letter(F.src, w, a * gray * .5, LUT[0]), lit = o => GL[Math.round((.35 + .6 * o.k) * 12)], glow = Math.min(1, gray * 1.2);
+      return [ga => { slab(WF, ga); for (const o of S) { c.globalAlpha = ga * glow * (.4 + .6 * o.k); c.fillStyle = lit(o); SHAPE.mixed(o, o.x, o.y, .09 + .13 * o.k); } core(ga); },
+              (p, ga) => { slab(lerp(WF, WT, smooth(.08, .86, p)), ga * (1 - smooth(.7, .95, p))); core(ga * smooth(.3, .9, p)); for (const o of S) { const q = (p - o.s) / o.d; if (q >= 1) continue; const e = q <= 0 ? 0 : Math.pow(q, 1.6); c.globalAlpha = ga * glow * (.4 + .6 * o.k) * (1 - smooth(.8, 1, q)); c.fillStyle = lit(o); SHAPE.mixed(o, lerp(o.x, o.tx, e), lerp(o.y, o.ty, e), (.09 + .13 * o.k) * (1 - .3 * e)); } }];
+    }
+    if (kind === 'trails') {                            // star trails: arcs about a point in the middle of the arch, seen through the fat letter
+      const sheet = () => { const el = document.createElement('canvas'); el.width = el.height = px; return [el, el.getContext('2d')]; }, [off, oc] = sheet(), [mask, mc] = sheet(), cx = T.xm * sc, cy = (T.yr + .4) * sc, arcs = [];
+      for (let r = .9; r < 17; r += .5) for (let a = R() * 6.2832, end = a + 6.2832; a < end;) { const f = Math.min(1, 5 / r + .22), len = (.3 + R()) * f; arcs.push({ r: (r + (R() - .5) * .16) * sc, a, len, k: R() }); a += len + (.1 + R() * .45) * f; }
+      const shape = (w, a) => { mc.globalAlpha = a; mc.fillStyle = mc.strokeStyle = '#000'; mc.save(); mc.scale(sc, sc); F.src.core(mc, w); mc.restore(); };
+      const sweep = (turn, shapes) => {                 // the arcs, turned, and kept only where the shapes are
+        oc.globalCompositeOperation = 'source-over'; oc.clearRect(0, 0, px, px); oc.lineCap = 'round';
+        for (const o of arcs) { oc.globalAlpha = gray * (.35 + .65 * o.k); oc.strokeStyle = o.k > .86 ? GL[9] : LUT[Math.round(o.k * 4)]; oc.lineWidth = Math.max(.6, (.1 + .12 * o.k) * sc); oc.beginPath(); oc.arc(cx, cy, o.r, o.a + turn, o.a + turn + o.len); oc.stroke(); }
+        mc.clearRect(0, 0, px, px); shapes(); oc.globalCompositeOperation = 'destination-in'; oc.globalAlpha = 1; oc.drawImage(mask, 0, 0);
+      };
+      return [ga => { sweep(0, () => { shape(WO - .6, .22); shape(WF + .9, .35); shape(WF, .55); shape(5, 1); }); c.globalAlpha = ga; c.drawImage(off, 0, 0); core(ga); },
+              (p, ga) => { const w = lerp(WF + .4, WT, smooth(.06, .9, p)); sweep(p * 1.3, () => { shape(w + 1.3, .35); shape(w, 1); }); c.globalAlpha = ga * (1 - smooth(.88, 1, p)); c.drawImage(off, 0, 0); core(ga * smooth(.3, .9, p)); }];
+    }
+    if (kind === 'galaxy') {                            // three layers: a soft cloud, very fine dust, a few bright stars
+      const C = cloud(.5, .5), W1 = swarm({ n: 2.4, m: 1.8, size: .5, shape: 'grain' }), W2 = swarm({ n: .12, m: .16, size: 1.6, strong: 1.3, shape: 'mixed', tone: () => GL[9] });
+      return [ga => { C.rest(ga); W1.rest(ga); W2.rest(ga); core(ga); }, (p, ga) => { C.fly(p, ga); core(ga * smooth(.3, .85, p)); W1.fly(p, ga); W2.fly(p, ga); }];
+    }
+    if (kind === 'twotone') {                           // a cloud of two colours: the fat letter's, and in patches the next colour in the list
+      const at = FATS.indexOf(fat), mate = rgb(FATS[at === 4 ? 2 : (at + 1) % 4][dark ? 2 : 3][0]), C = cloud(1, .8, mate), W = swarm({ n: .14, m: .18, size: 1.6, strong: 1.3, shape: 'mixed', tone: () => GL[9] });
+      return [ga => { C.rest(ga); W.rest(ga); core(ga); }, (p, ga) => { C.fly(p, ga); core(ga * smooth(.3, .8, p)); W.fly(p, ga); }];
+    }
+    if (kind === 'clusters') {                          // the dust gathers round each star, and each cluster falls into its own star
+      const hubs = [[T.xl, T.ya - .5], T.pts[11], T.pts[37], T.pts[53], [T.xl, 20], [T.xr, 20], T.pts[0]];
+      const pull = (x, y) => { let b = 0; for (const [hx, hy] of hubs) b = Math.max(b, Math.exp(-((x - hx) ** 2 + (y - hy) ** 2) / 4.6)); return b; };
+      const home = (x, y) => hubs.reduce((b, q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 < (b[0] - x) ** 2 + (b[1] - y) ** 2 ? q : b);
+      return flown(swarm({ n: 1.5, m: 1.5, where: (x, y) => Math.min(1, F.dens(x, y) * (.015 + 1.6 * pull(x, y))), whereM: (x, y) => F.fat(x, y) * (.22 + pull(x, y)), aim: home }), .6);
+    }
+    if (kind === 'tile') {                              // a rounded square of night sky behind it all, with a few far stars
+      const W = swarm({ n: 1.25, m: 1.3, size: .78 }), far = [];
+      for (let i = count(.2); i > 0; i--) { const x = 1.6 + R() * 20.8, y = 1.6 + R() * 20.8, ex = Math.min(x, 24 - x), ey = Math.min(y, 24 - y); if (!(ex < 5.4 && ey < 5.4 && Math.hypot(5.4 - ex, 5.4 - ey) > 4.2)) far.push({ x, y, k: R() }); }
+      const night = ga => { c.globalAlpha = ga * gray * .22; c.fillStyle = LUT[0]; c.beginPath(); if (c.roundRect) c.roundRect(.6 * sc, .6 * sc, 22.8 * sc, 22.8 * sc, 5.4 * sc); else c.rect(.6 * sc, .6 * sc, 22.8 * sc, 22.8 * sc); c.fill(); c.fillStyle = GL[7]; for (const o of far) { c.globalAlpha = ga * gray * (.25 + .6 * o.k); dot(o.x, o.y, .06 + .1 * o.k); } };
+      return [ga => { night(ga); haze(WF, ga * .1); W.rest(ga); core(ga); }, (p, ga) => { night(ga); fading(p, ga); core(ga * smooth(.3, .94, p)); W.fly(p, ga); }];
+    }
+    return flown(swarm({ n: 1.7 * WF / 6.6, m: 1.5 * WF / 6.6 }));   // the specks of the sixth way itself, as many as the fat letter has room for
   };
   let paint, still;                                   // paint(p, ga): the mark at progress p; still(ga): the still picture
 
@@ -663,6 +751,7 @@ function mount(cv) {
     cv, moving, seen: true,
     draw(p, back) {                                   // p: how far condensed; back: how far the fat letter has faded in again for the next round
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, px, px);
+      if (opt.slant) c.setTransform(1, 0, -opt.slant, 1, opt.slant * 13 * sc, 0);   // leaning to the right, about the middle of the letter's height
       if (!moving) still(1); else if (back > 0) { paint(1, 1 - back); paint(0, back); } else paint(p, 1);
     },
   };
@@ -711,23 +800,32 @@ function section(id, s, label, title, note, row, list, about) {
   }
   document.getElementById('subjects').append(sec); sec._show = () => show(list[0], 's');
 }
-const kinds = $('ol', 'ways'); kinds.append(...STARS.map(([name, , what], i) => $('li', '', `<b><i>6-${i + 1}</i>${name}</b><span>${what}</span>`)));
-section('stars', 'n', 'n-S6 × 12', '星座和星尘，再画十二种',
-  '以选中的 n-S6（几颗星连成 n，外面裹着星尘）为底，往十二个方向各走一步：每一种换一种画星座的办法，外面的尘也跟着换一种质感。编号是在 n-S6 后面加一个数，动态版是 n-D6 加同一个数；原样的 n-S6 在下面 n 的那一节里。',
-  'n · 第 6 种', STARS.map(([name], i) => [6, i + 1, name]), kinds);
+/* the variations of n-S6, the newest batches first: [id, label, title, what it is about, first, last] */
+const BATCHES = [
+  ['weights', 'n-S6 · 粗细', '粗细：从发丝到特粗', '星座的线原来只有一种粗细。这里从发丝一直试到比粗线还重，再加三种粗细不均匀的写法：两竖粗、拱细的高反差，越写越粗的流星笔，只留轮廓的空心。都以圆拱的星座（6-3）为底。', 13, 18],
+  ['skies', 'n-S6 · 星空', '星空：外面不只是星尘', '瘦字都是圆拱的星座（6-3），只换外面那片天：一扇星空的窗、星轨、银河、双色的星云、星团、一块夜空。', 19, 24],
+  ['tweaks', 'n-S6 · 别的', '别的调整：胖字的粗细、星的颜色和数目、倾斜', '胖字本身收窄或加宽，星换成文字的颜色，星只留一颗或三颗，整个标志向右倾斜。瘦字仍以圆拱的星座为底。', 25, 30],
+  ['stars', 'n-S6 × 12', '星座和星尘，再画十二种', '以选中的 n-S6（几颗星连成 n，外面裹着星尘）为底，往十二个方向各走一步：每一种换一种画星座的办法，外面的尘也跟着换一种质感。原样的 n-S6 在下面 n 的那一节里。', 1, 12],
+];
+for (const [id, label, title, note, first, last] of BATCHES) {
+  const part = STARS.slice(first - 1, last), kinds = $('ol', 'ways'); kinds.append(...part.map(([name, , what], i) => $('li', '', `<b><i>6-${first + i}</i>${name}</b><span>${what}</span>`)));
+  section(id, 'n', label, title, note + '编号是在 n-S6 后面加一个数，动态版是 n-D6 加同一个数。', 'n · 第 6 种', part.map(([name], i) => [6, first + i, name]), kinds);
+}
 for (const [s, label, title, note] of SUBJECTS) section(s, s, label, title, note, label, WAYS.map(([name], i) => [i + 1, 0, name]));
 
-/* every canvas is drawn at its own size; the moving ones are redrawn while they are in view */
+/* every canvas is drawn at its own size, when it comes near the window; the moving ones are redrawn while they are in view */
 const frozen = new URLSearchParams(location.search).get('t'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let items = [], playing = frozen == null && !calm, clock = 0, last = 0;
-const eye = new IntersectionObserver(es => { for (const e of es) if (e.target._it) e.target._it.seen = e.isIntersecting; }, { rootMargin: '120px' });
 const phase = () => {                                 // a round: .9s fat, 3s condensing, 2s thin, .7s back
   if (frozen != null) return [+frozen, 0]; if (!playing && clock === 0) return [STILL, 0];
   const t = clock % 6.6; return t < .9 ? [0, 0] : t < 3.9 ? [(t - .9) / 3, 0] : t < 5.9 ? [1, 0] : [1, (t - 5.9) / .7];
 };
-function remount(root = document) {
-  const [p, back] = phase(); items = items.filter(o => o.cv.isConnected);
-  for (const cv of root.querySelectorAll('canvas.cv')) { const it = mount(cv); if (!it) continue; items = items.filter(o => o.cv !== cv); cv._it = it; items.push(it); eye.observe(cv); it.draw(p, back); }
+const eager = new URLSearchParams(location.search).has('all');   // for checking: draw every mark at once, near the window or not
+const ready = cv => { const it = mount(cv); if (!it) return; items = items.filter(o => o.cv !== cv); cv._it = it; items.push(it); const [p, back] = phase(); it.draw(p, back); };
+const eye = new IntersectionObserver(es => { for (const e of es) { const cv = e.target; if (e.isIntersecting && !cv._it) ready(cv); if (cv._it) cv._it.seen = e.isIntersecting; } }, { rootMargin: '260px' });
+function remount(root = document) {                   // a mark is drawn when it first comes near the window, and again after a change of colour or size
+  items = items.filter(o => o.cv.isConnected && !root.contains(o.cv));
+  for (const cv of root.querySelectorAll('canvas.cv')) { cv._it = null; if (eager) ready(cv); else { eye.unobserve(cv); eye.observe(cv); } }
 }
 function tick(now) {
   const dt = Math.min((now - last) / 1000 || 0, .1); last = now;
