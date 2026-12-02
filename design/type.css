@@ -31,10 +31,14 @@
   --text-7:1.1875rem;  /* 19px  item titles */
   --text-8:1.3125rem;  /* 21px  panel titles */
   --text-9:1.5rem;     /* 24px  minor headings */
-  /* ----- sizes for display: four steps that grow with the window ----- */
+  /* ----- sizes for display: steps that grow with the window. The two small ones are the homepage's since design 23:
+     its statement and its section headlines stand clearly under its headline. A repository's page keeps
+     --display-3 for its headline and --display-2 for its section headlines. ----- */
+  --display-s1:clamp(1.375rem,2.5vw,2.125rem); /* the homepage's statement, 22 to 34px */
+  --display-s2:clamp(1.625rem,3.1vw,2.75rem);  /* the homepage's section headlines, 26 to 44px */
   --display-1:clamp(1.75rem,3.9vw,3rem);       /* big numbers */
-  --display-2:clamp(1.75rem,4.3vw,3.6rem);     /* the statement */
-  --display-3:clamp(2.1rem,5.2vw,4rem);        /* section headlines */
+  --display-2:clamp(1.75rem,4.3vw,3.6rem);     /* a repository page's section headlines (the statement, until design 22) */
+  --display-3:clamp(2.1rem,5.2vw,4rem);        /* a repository page's headline (section headlines, until design 22) */
   --display-4:clamp(2.75rem,7.2vw,5.9rem);     /* the page's headline */
 
   /* ----- line height, letter spacing, weight ----- */
