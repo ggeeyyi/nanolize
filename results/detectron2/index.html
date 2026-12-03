@@ -1292,6 +1292,7 @@ figure{margin:0}
             <li><span>Capabilities kept</span><b class="t">96 of 96</b></li>
             <li><span>Behavior checks pass</span><b>222 / 222</b></li>
           </ul>
+          <a class="btn gh sm" href="https://github.com/nanolize/detectron2-nano" target="_blank" rel="noopener">Nano code<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
         </div>
         <div class="rule"></div>
         <div class="shots">
@@ -1465,13 +1466,14 @@ figure{margin:0}
         <li><span class="m">performance</span><span>2 of 2 criteria of the run pass, both on loading data</span></li>
         <li><span class="m">installation</span><span>3 of 3 checks: the package builds, installs and imports</span></li>
         <li><span class="m">tests the run designed</span><span>180 files, beside the code</span></li>
+        <li><span class="m">cost of the run</span><span>$468.85</span></li>
         <li><span class="m">measured here with</span><span>CPython 3.10.12, torch 2.3.1+cpu, torchvision 0.18.1+cpu, linux/x86_64</span></li>
         <li><span class="m">its own tests, run here</span><span>307 passed, 1 failed, 29 skipped on the original; 303 passed, 1 failed, 29 skipped, 1 file cannot be imported on the nano code</span></li>
         <li><span class="m">note</span><span>Kept as the original's bytes: 181 configuration files in YAML, the operators in C++ and CUDA, three tables of LVIS categories, and four parts the run could not test where it checked (the Caffe2 exporter, the MMDetection wrapper, one operator of TensorMask and the Lightning training script).</span></li>
         <li><span class="m">note</span><span>The run checked on CPU: tests that need a GPU were not part of its acceptance. It was delivered with one gap: 42 test functions of the original were not verified.</span></li>
         <li><span class="m">note</span><span>One of the repository's test files imports a private helper that the rewritten module no longer has, so its 4 tests cannot run on the nano code. The one test that fails is the same on both.</span></li>
       </ul>
-      <p class="src"><a class="ln" href="https://github.com/facebookresearch/detectron2" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>facebookresearch/detectron2</a> at commit 247691a1.</p>
+      <p class="src"><a class="ln" href="https://github.com/facebookresearch/detectron2" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>facebookresearch/detectron2</a> at commit 247691a1. The nano code: <a class="ln" href="https://github.com/nanolize/detectron2-nano" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>nanolize/detectron2-nano</a>.</p>
     </div>
   </section>
 </main>

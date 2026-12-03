@@ -1294,6 +1294,7 @@ figure{margin:0}
             <li><span>Written in</span><b class="t">C++</b></li>
             <li><span>Behavior checks pass</span><b>104 / 104</b></li>
           </ul>
+          <a class="btn gh sm" href="https://github.com/nanolize/llama.cpp-nano" target="_blank" rel="noopener">Nano code<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
         </div>
         <div class="rule"></div>
         <div class="shots viz">
@@ -1502,16 +1503,18 @@ model: NULL</pre></div>
 
       <ul class="kv">
         <li><span class="m">language</span><span>C++</span></li>
+        <li><span class="m">source of the repository</span><span>8,820,651 to 462,473 tokens <em>(−94.8%; the files kept as the original's not counted, what was left out counted)</em></span></li>
         <li><span class="m">written again</span><span>648,656 to 462,473 tokens <em>(−28.7%)</em></span></li>
         <li><span class="m">frozen first</span><span>104 behavior checks; the nano code passes 104</span></li>
         <li><span class="m">performance</span><span>9 of 9 criteria of the run pass</span></li>
         <li><span class="m">tests the run designed</span><span>80 files, beside the code</span></li>
+        <li><span class="m">cost of the run</span><span>$437.60</span></li>
         <li><span class="m">measured here with</span><span>gcc and g++ 11.4.0, CMake 4.4.5, Ninja 1.13.2, linux/x86-64; CPU only, AVX2</span></li>
         <li><span class="m">its own tests, run here</span><span>63 passed, 1 failed, on both</span></li>
         <li><span class="m">note</span><span>This edition keeps the core for x86 CPU and CUDA. Written again: the library's own source, the files of <code>src/</code>. Kept as the original's bytes: ggml with its CPU and CUDA back ends, the model definitions and <code>common/</code>. Left out: other back ends, other processors, the tools, the server and the web UI.</span></li>
         <li><span class="m">note</span><span>Everything here ran on CPU with one small model (stories15M, 19 MB). The nano tree has no command-line tool, so both libraries were driven by one small program on the public header <code>llama.h</code>.</span></li>
       </ul>
-      <p class="src"><a class="ln" href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>ggml-org/llama.cpp</a> at commit 115deee8.</p>
+      <p class="src"><a class="ln" href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>ggml-org/llama.cpp</a> at commit 115deee8. The nano code: <a class="ln" href="https://github.com/nanolize/llama.cpp-nano" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>nanolize/llama.cpp-nano</a>.</p>
     </div>
   </section>
 </main>

@@ -1291,6 +1291,7 @@ figure{margin:0}
             <li><span>Kept as the original</span><b class="t">the CUDA extension</b></li>
             <li><span>Behavior check groups pass</span><b>35 / 35</b></li>
           </ul>
+          <a class="btn gh sm" href="https://github.com/nanolize/llm-awq-nano" target="_blank" rel="noopener">Nano code<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
         </div>
         <div class="rule"></div>
         <div class="shots viz">
@@ -1388,14 +1389,14 @@ figure{margin:0}
         <table class="rt">
           <thead><tr><th scope="col">workload</th><th scope="col">time to first token</th><th scope="col">decoding speed</th><th scope="col">vision encoder</th><th scope="col">whole run</th><th scope="col">peak memory</th><th scope="col">criteria met</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Text<span>a context of 128 tokens</span></th><td data-l="time to first token"><span class="v"><b>11.21 ms</b><i>11.32 ms</i></span></td><td data-l="decoding speed"><span class="v"><b>252.98 tok/s</b><i>253.07 tok/s</i></span></td><td></td><td></td><td data-l="peak memory"><span class="v"><b>6.684 GB</b><i>6.683 GB</i></span></td><td data-l="criteria met"><span class="v"><b class="ok">3 / 3</b></span></td></tr>
-            <tr><th scope="row">Text, cached<span>512 tokens cached, 16 more added</span></th><td data-l="time to first token"><span class="v"><b>7.29 ms</b><i>7.05 ms</i></span></td><td></td><td></td><td></td><td></td><td data-l="criteria met"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
-            <tr><th scope="row">NVILA, an image<span>vision and language</span></th><td data-l="time to first token"><span class="v"><b>17.926 ms</b><i>17.983 ms</i></span></td><td data-l="decoding speed"><span class="v"><b>275.75 tok/s</b><i>275.68 tok/s</i></span></td><td data-l="vision encoder"><span class="v"><b>43.68 ms</b><i>44.36 ms</i></span></td><td data-l="whole run"><span class="v"><b>11.545 s</b><i>12.635 s</i></span></td><td></td><td data-l="criteria met"><span class="v"><b class="ok">4 / 4</b></span></td></tr>
-            <tr><th scope="row">NVILA, a video<span>vision and language</span></th><td data-l="time to first token"><span class="v"><b>14.373 ms</b><i>14.446 ms</i></span></td><td data-l="decoding speed"><span class="v"><b>300.41 tok/s</b><i>314.36 tok/s</i></span></td><td data-l="vision encoder"><span class="v"><b>32.61 ms</b><i>32.97 ms</i></span></td><td data-l="whole run"><span class="v"><b>11.675 s</b><i>12.724 s</i></span></td><td></td><td data-l="criteria met"><span class="v"><b class="ok">4 / 4</b></span></td></tr>
+            <tr><th scope="row">Text<span>a context of 128 tokens</span></th><td data-l="time to first token"><span class="v"><b>11.71 ms</b><i>11.84 ms</i></span></td><td data-l="decoding speed"><span class="v"><b>242.56 tok/s</b><i>242.25 tok/s</i></span></td><td></td><td></td><td data-l="peak memory"><span class="v"><b>6.684 GB</b><i>6.683 GB</i></span></td><td data-l="criteria met"><span class="v"><b class="ok">3 / 3</b></span></td></tr>
+            <tr><th scope="row">Text, cached<span>512 tokens cached, 16 more added</span></th><td data-l="time to first token"><span class="v"><b>7.11 ms</b><i>7.05 ms</i></span></td><td></td><td></td><td></td><td></td><td data-l="criteria met"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
+            <tr><th scope="row">NVILA, an image<span>vision and language</span></th><td data-l="time to first token"><span class="v"><b>18.675 ms</b><i>18.797 ms</i></span></td><td data-l="decoding speed"><span class="v"><b>270.15 tok/s</b><i>270.22 tok/s</i></span></td><td data-l="vision encoder"><span class="v"><b>45.72 ms</b><i>46.33 ms</i></span></td><td data-l="whole run"><span class="v"><b>12.533 s</b><i>12.672 s</i></span></td><td></td><td data-l="criteria met"><span class="v"><b class="ok">4 / 4</b></span></td></tr>
+            <tr><th scope="row">NVILA, a video<span>vision and language</span></th><td data-l="time to first token"><span class="v"><b>15.200 ms</b><i>15.224 ms</i></span></td><td data-l="decoding speed"><span class="v"><b>281.42 tok/s</b><i>309.19 tok/s</i></span></td><td data-l="vision encoder"><span class="v"><b>34.21 ms</b><i>34.50 ms</i></span></td><td data-l="whole run"><span class="v"><b>12.506 s</b><i>12.799 s</i></span></td><td></td><td data-l="criteria met"><span class="v"><b class="ok">4 / 4</b></span></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="after">The largest change is in the video run, which decodes 4.4% slower, inside the tolerance. Served with real weights, Llama-2-7B peaks at 13.76 GB in 16 bits and 4.30 GB in 4 bits.</p>
+      <p class="after">The largest change is in the video run, which decodes 9.0% slower, inside the tolerance. Served with real weights, Llama-2-7B peaks at 13.76 GB in 16 bits and 4.30 GB in 4 bits.</p>
 
       <h3 class="sub-h">The same answers</h3>
       <div class="scroll">
@@ -1439,8 +1440,8 @@ figure{margin:0}
   <section class="rsec" id="checks" data-reveal>
     <div class="wrap">
       <div class="head">
-        <h2 class="h2 grad">Thirty check groups, nine capabilities.</h2>
-        <p class="lede">The run began with 9 check groups that pass on the original. The test designer added 21 files of checks, and all 30 groups were frozen before the nano code was compared.</p>
+        <h2 class="h2 grad">Thirty-five check groups, nine capabilities.</h2>
+        <p class="lede">The run began with 9 check groups that pass on the original. The test designer added 15 test files and 5 scenario files, and all 35 groups were frozen before the nano code was compared.</p>
       </div>
       <div class="scroll">
         <table class="rt">
@@ -1468,32 +1469,18 @@ figure{margin:0}
         <h2 class="h2 grad">Half the Python, the same CUDA.</h2>
         <p class="lede">Eight capabilities were written again. The ninth, the CUDA extension, is the original's.</p>
       </div>
-      <p class="legend m"><span><i></i>nano</span><span class="t"><i></i>full track = the original, bar = tokens left</span></p>
-      <div class="scroll">
-        <table class="rt">
-          <thead><tr><th scope="col">part of the code open to rewriting</th><th scope="col">tokens left</th><th scope="col">tokens, nano over original</th><th scope="col">change</th></tr></thead>
-          <tbody>
-            <tr><th scope="row"><code>tinychat/models/</code><span>TinyChat model definitions</span></th><td class="mtc"><span class="mt" style="--w:50.81%"><i></i></span></td><td data-l="tokens"><span class="v"><b>24,091</b><i>47,415</i></span></td><td data-l="change"><span class="v"><b class="ok">−49.2%</b></span></td></tr>
-            <tr><th scope="row"><code>tinychat/serve/</code><span>controller, worker and web interface</span></th><td class="mtc"><span class="mt" style="--w:52.68%"><i></i></span></td><td data-l="tokens"><span class="v"><b>11,331</b><i>21,508</i></span></td><td data-l="change"><span class="v"><b class="ok">−47.3%</b></span></td></tr>
-            <tr><th scope="row"><code>tinychat/modules/</code><span>fused attention, MLP and norm modules</span></th><td class="mtc"><span class="mt" style="--w:40.63%"><i></i></span></td><td data-l="tokens"><span class="v"><b>5,349</b><i>13,166</i></span></td><td data-l="change"><span class="v"><b class="ok">−59.4%</b></span></td></tr>
-            <tr><th scope="row"><code>awq/</code><span>the files of the quantizer that were open to rewriting</span></th><td class="mtc"><span class="mt" style="--w:60.44%"><i></i></span></td><td data-l="tokens"><span class="v"><b>11,545</b><i>19,101</i></span></td><td data-l="change"><span class="v"><b class="ok">−39.6%</b></span></td></tr>
-          </tbody>
-          <tfoot>
-            <tr><th scope="row">All code open to rewriting</th><td class="mtc"><span class="mt" style="--w:51.15%"><i></i></span></td><td data-l="tokens"><span class="v"><b>70,032</b><i>136,902</i></span></td><td data-l="change"><span class="v"><b class="ok">−48.8%</b></span></td></tr>
-          </tfoot>
-        </table>
-      </div>
-      <p class="after">The five chat demo programs shrank from 10,306 tokens to 433; what they share is now in two new modules of 4,538 tokens, which the totals include.</p>
-
       <ul class="kv">
-        <li><span class="m">open to rewriting</span><span>136,902 to 70,032 tokens <em>(−48.8%)</em></span></li>
-        <li><span class="m">whole repository</span><span>528,659 to 461,789 tokens <em>(−12.6%, documentation and configuration included)</em></span></li>
+        <li><span class="m">open to rewriting</span><span>136,902 to 68,728 tokens of source and configuration <em>(−49.8%; the source alone −50.1%)</em></span></li>
+        <li><span class="m">whole repository</span><span>528,659 to 460,485 tokens <em>(−12.9%, documentation and configuration included)</em></span></li>
         <li><span class="m">kept byte for byte</span><span>93 files: the CUDA extension <em>(41 files, 106,085 tokens)</em>, documentation, assets and configuration</span></li>
-        <li><span class="m">source lines</span><span>26,816 to 16,910 <em>(−36.9%; Python alone 16,857 to 7,200)</em></span></li>
-        <li><span class="m">frozen first</span><span>30 check groups, 21 of them added for this rewrite</span></li>
-        <li><span class="m">repairs</span><span>1: the first candidate passed 23 of 30 groups</span></li>
+        <li><span class="m">source lines</span><span>26,816 to 16,600 <em>(−38.1%; Python alone 16,857 to 6,890)</em></span></li>
+        <li><span class="m">frozen first</span><span>35 check groups: 9 of the repository, the others designed for this rewrite</span></li>
+        <li><span class="m">on a GPU</span><span>2 of 2 delivery checks: a question about an image is answered, and the peak memory is in bounds</span></li>
+        <li><span class="m">installation</span><span>3 of 3 checks: the package builds, installs and imports</span></li>
+        <li><span class="m">agent</span><span>GPT-6.2 Astra</span></li>
+        <li><span class="m">cost of the run</span><span>$67.15</span></li>
       </ul>
-      <p class="src"><a class="ln" href="https://github.com/mit-han-lab/llm-awq" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>mit-han-lab/llm-awq</a> at commit d6e797a. Speed is from the rewrite's own run on an RTX 5090; the quantization comparison was made afterwards on NVIDIA H100s.</p>
+      <p class="src"><a class="ln" href="https://github.com/mit-han-lab/llm-awq" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>mit-han-lab/llm-awq</a> at commit d6e797a. Speed is from the rewrite's own run on an RTX 5090; the quantization comparison was made afterwards on NVIDIA H100s. The nano code: <a class="ln" href="https://github.com/nanolize/llm-awq-nano" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>nanolize/llm-awq-nano</a>.</p>
     </div>
   </section>
 </main>
