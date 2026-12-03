@@ -144,8 +144,8 @@ button{font:inherit;color:inherit}
    The phase line is centred on its dot, like a credit: the dot stands on the middle of the measure, the
    repository's name ends at its left and the phase begins at its right, so a longer phase does not push the
    name. The rows are a readout (medium weight, 13px) of six cells: the name, the bar, then each figure in a
-   cell of its own, set right, with its word in the next, set left, so that the 382 of "382 behavior checks"
-   stands over the 382 of "96 / 382 pass" and the units stand under one another. The names start on one edge of
+   cell of its own, set right, with its word in the next, set left, so that the 222 of "222 behavior checks"
+   stands over the 222 of "96 / 222 pass" and the units stand under one another. The names start on one edge of
    the measure, and no figure shifts while it counts. The phase is neutral and turns green only when the nano
    code is delivered. A version's script sets #orb-phase, #orb-lines, #orb-checks and the width of #orb-bar, and
    adds .still to #cmp in a frozen scene, where no colour may be on its way. The star version's also sets, once
@@ -155,8 +155,8 @@ button{font:inherit;color:inherit}
    row shows a dash in the figure's place, without its word (never a zero: nothing has failed), and the word
    comes in softly with the first figure.
    Under 760px a row is two lines: the name and the figures above, the bar below, the whole measure wide, so
-   that the two bars can be compared on one scale. On a phone (under 520px) the type is a size smaller, "382
-   behavior checks" is "382 checks", and the phase line has the name on the left edge and the phase on the
+   that the two bars can be compared on one scale. On a phone (under 520px) the type is a size smaller, "222
+   behavior checks" is "222 checks", and the phase line has the name on the left edge and the phase on the
    right one, with no dot: half the measure is too short there for the longest phase. Under 360px the phase
    line is a size smaller still and the cells are closer, so that "more-itertools" and "running the behavior
    checks" share a line. */
@@ -166,12 +166,12 @@ button{font:inherit;color:inherit}
 .cmp .ph i{font-style:normal;color:var(--ink-3)}
 .cmp .ph .pz{text-transform:uppercase}
 .cmp.done .ph .pz{color:var(--green)}
-.cmp .row{display:grid;grid-template-columns:4.9em minmax(0,1fr) 3.8em 3.75em 6.5em 9.3em;align-items:center;column-gap:.62em;white-space:nowrap;font-weight:var(--w-medium);font-size:var(--text-3);line-height:1.35}
+.cmp .row{display:grid;grid-template-columns:4.9em minmax(0,1fr) 4.5em 3.75em 6.5em 9.3em;align-items:center;column-gap:.62em;white-space:nowrap;font-weight:var(--w-medium);font-size:var(--text-3);line-height:1.35}
 .cmp .k{font-weight:var(--w-regular);font-size:var(--text-1);letter-spacing:var(--tracking-wide);text-transform:uppercase}
 .cmp .bar{display:block;height:3px;margin-inline:8px;border-radius:99px}
 .cmp .bar i{display:block;height:100%;width:100%;border-radius:99px;background:var(--mute)}
 .cmp .nano .bar{background:rgba(var(--hi),.07)}
-.cmp .nano .bar i{width:47.4%;background:var(--green-f)}
+.cmp .nano .bar i{width:64.0%;background:var(--green-f)}
 .cmp b{font-weight:inherit;text-align:right;color:var(--ink);transition:color .35s}
 .cmp .nano .k{color:var(--green)}
 .cmp.done .nano b{color:var(--green)}
@@ -179,10 +179,10 @@ button{font:inherit;color:inherit}
 .cmp .nano .u,.cmp .nano .w{transition:opacity .2s}
 .cmp.wait .nano .u,.cmp.idle .nano .w{opacity:0}
 .cmp.still *,.cmp.still .nano *{transition:none}
-@media (max-width:759px){.cmp .row{grid-template-columns:minmax(0,1fr) 3.8em 3.75em 6.5em 9.3em;row-gap:6px}.cmp .k{grid-area:1/1}.cmp .bar{grid-area:2/1/3/-1;margin-inline:0}}
+@media (max-width:759px){.cmp .row{grid-template-columns:minmax(0,1fr) 4.5em 3.75em 6.5em 9.3em;row-gap:6px}.cmp .k{grid-area:1/1}.cmp .bar{grid-area:2/1/3/-1;margin-inline:0}}
 @media (max-width:519px){.cmp{gap:13px}.cmp .ph{grid-template-columns:auto minmax(0,1fr);margin-bottom:1px}.cmp .ph i{display:none}.cmp .ph .rp{justify-self:start}.cmp .ph .pz{justify-self:end}
-  .cmp .row{grid-template-columns:minmax(0,1fr) 3.8em 3.75em 6.2em 3.7em;font-size:var(--text-2)}.cmp .x{display:none}}
-@media (max-width:359px){.cmp .ph{font-size:.625rem;letter-spacing:.02em}.cmp .row{grid-template-columns:minmax(0,1fr) 3.7em 3.7em 5.6em 3.7em;column-gap:.4em}}
+  .cmp .row{grid-template-columns:minmax(0,1fr) 4.5em 3.75em 6.2em 3.7em;font-size:var(--text-2)}.cmp .x{display:none}}
+@media (max-width:359px){.cmp .ph{font-size:.625rem;letter-spacing:.02em}.cmp .row{grid-template-columns:minmax(0,1fr) 4.4em 3.7em 5.6em 3.7em;column-gap:.4em}}
 
 /* ---------- ticker ----------
    A repository is named one way wherever the page names one (design 20): the GitHub mark in green, the owner, a slash,
@@ -747,6 +747,10 @@ button{font:inherit;color:inherit}
 .lane.o .rbar i{background:linear-gradient(90deg,var(--mute) 63.51%,var(--ink-2) 0)}   /* past the tick: what the original cost more */
 .lane.n .rbar i{background:var(--green-f)}
 .rbar u{position:absolute;left:63.51%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--green-f)}
+.race-sum{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px clamp(18px,2.6vw,30px);padding:clamp(14px,1.8vw,19px) clamp(18px,2.6vw,30px);border-top:1px solid var(--line)}
+.race-sum ul{display:flex;gap:clamp(20px,3.4vw,44px)}
+.race-sum li{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.race-sum b{font-family:var(--mono);font-weight:var(--w-medium);font-size:var(--text-3);letter-spacing:var(--tracking-small);color:var(--green);font-variant-numeric:tabular-nums}
 @media (max-width:759px){
   .race>header{grid-template-columns:minmax(0,1fr) auto}
   .race-key{grid-area:2/1/3/-1}
@@ -754,6 +758,7 @@ button{font:inherit;color:inherit}
 @media (max-width:519px){
   .race{border-radius:18px}
   .race>header,.lane-top,.lane .meter{padding-inline:12px}
+  .race-sum{padding-inline:12px} .race-sum ul{flex:1;justify-content:space-between;gap:10px} .race-sum li{flex-direction:column;gap:3px}
   .race>header{padding-block:14px;column-gap:10px}
   .race h3{font-size:var(--text-7)}
   .race-key{gap:4px 10px;font-size:var(--text-1);letter-spacing:0} .race-key span{gap:5px} .race-key i{width:14px}
@@ -918,6 +923,7 @@ main code{font-family:var(--mono);font-size:.88em;letter-spacing:var(--tracking-
 .rhead .sub{max-width:41em;margin:20px auto 0;color:var(--ink-sub);text-wrap:balance}
 @media (min-width:760px){.rhead .sub{font-size:var(--text-7);line-height:var(--leading-lede)}}
 .rhead .case{margin-top:clamp(36px,5vw,60px)}      /* the repository's frame, as on the homepage, opens its page */
+.rhead .asof{max-width:44em;margin-top:clamp(16px,2vw,22px);text-wrap:balance}      /* what the page below the frame was measured on, where the frame's figures are the report's */
 
 /* the standard: three gates in one frame */
 .gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:1080px;margin:clamp(36px,5vw,60px) auto 0;border:1px solid var(--line);border-radius:24px;background:var(--card)}
