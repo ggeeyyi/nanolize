@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>lz4, nanolized · nanolize</title>
-<meta name="description" content="nanolize rewrote the block compressor of lz4 (C): 60.7% fewer source tokens in the repository, files kept unchanged not counted. The nano code passes 31 of 31 frozen behavior checks and answers the same inputs the same way.">
+<meta name="description" content="nanolize rewrote the library of lz4 (C): 60.7% fewer source tokens in the repository, files kept unchanged not counted. The nano code passes 31 of 31 frozen behavior checks and answers the same inputs the same way.">
 <meta name="theme-color" content="#050607">
 <link rel="icon" href="data:image/png;base64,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">
 <style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -1274,7 +1274,7 @@ figure{margin:0}
     <div class="wrap">
       <p class="chip"><i></i><a href="../../#repos">Demos</a><span>/</span>lz4</p>
       <h1 class="h2 grad">A rewritten lz4 compresses to the same bytes.</h1>
-      <p class="sub">lz4 is C code. <i class="nz">nanolize</i> kept the block compressor and rewrote it: the repository's source has 60.7% fewer tokens, files kept unchanged not counted. The nano code passes all 31 frozen behavior checks, and answers 6 of 6 inputs tried here exactly as the original does.</p>
+      <p class="sub">lz4 is C code. <i class="nz">nanolize</i> kept the library and rewrote it: the repository's source has 60.7% fewer tokens, files kept unchanged not counted. The nano code passes all 31 frozen behavior checks, and answers 6 of 6 inputs tried here exactly as the original does.</p>
       <article class="case" data-reveal>
         <header>
           <div><h3>lz4</h3><span class="m">Lossless compression library</span></div>
@@ -1287,42 +1287,42 @@ figure{margin:0}
             <div class="nano"><span class="k">nano</span><span class="track" style="--w:39.29%"><i></i></span><b>105,925 tokens</b></div>
           </div>
           <ul class="gate">
-            <li><span>Written again</span><b class="t">2 files</b></li>
-            <li><span>Kept as the original</span><b class="t">15 files</b></li>
+            <li><span>Written again</span><b class="t">11 files</b></li>
+            <li><span>Kept as the original</span><b class="t">6 files</b></li>
             <li><span>Left out of this edition</span><b class="t">11 files</b></li>
-            <li><span>Tests the run designed</span><b class="t">3 files</b></li>
+            <li><span>Tests the run designed</span><b class="t">23 files</b></li>
             <li><span>Written in</span><b class="t">C</b></li>
             <li><span>Behavior checks pass</span><b>31 / 31</b></li>
           </ul>
+          <a class="btn gh sm" href="https://github.com/nanolize/lz4-nano" target="_blank" rel="noopener">Nano code<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
         </div>
         <div class="rule"></div>
         <div class="shots viz">
-          <div class="io" data-io style="--il:10;--ol:11">
+          <div class="io" data-io style="--il:11;--ol:11">
             <p class="m">The same input, given to the original and to the nano code</p>
             <div class="io-pick" role="group" aria-label="An input"><button type="button" aria-pressed="true">Compress a file</button><button type="button" aria-pressed="false">Fast acceleration</button><button type="button" aria-pressed="false">Six kinds of data</button><button type="button" aria-pressed="false">Stream with dictionary</button><button type="button" aria-pressed="false">Buffer too small</button><button type="button" aria-pressed="false">Corrupted block</button></div>
-            <div class="io-in"><span class="k">input<em>LZ4_compress_default on lib/lz4hc.c (97,637 bytes, the same in both trees), then LZ4_decompress_safe</em></span><pre>/* src: the 97,637 bytes of lib/lz4hc.c */
+            <div class="io-in"><span class="k">input<em>LZ4_compress_default on lib/lz4hc.c of the original tree (98,472 bytes), then LZ4_decompress_safe</em></span><pre>/* src: the 98,472 bytes of the original&#x27;s lib/lz4hc.c */
           int bound = LZ4_compressBound(srcSize);
           int n = LZ4_compress_default(src, dst, srcSize, bound);
           int m = LZ4_decompress_safe(dst, back, n, srcSize);</pre></div>
             <div class="ab">
-              <div><span class="k">original</span><pre>liblz4 1.11.2; LZ4_compressBound(97637) = 98035
-          in 97637 B -&gt; out 36922 B (37.8% of the input)
-          sha256 of the block 7301f37c65e9da6a…
-          LZ4_decompress_safe -&gt; 97637, the same bytes as the input
+              <div><span class="k">original</span><pre>liblz4 1.12.0; LZ4_compressBound(98472) = 98874
+          in 98472 B -&gt; out 37277 B (37.9% of the input)
+          sha256 of the block ce1b7ac68992ca70…
+          LZ4_decompress_safe -&gt; 98472, the same bytes as the input
           blocks made by the other build, decoded here: 1 of 1 give the input back</pre></div>
-              <div class="n"><span class="k">nano</span><pre>liblz4 1.11.2; LZ4_compressBound(97637) = 98035
-          in 97637 B -&gt; out 36922 B (37.8% of the input)
-          sha256 of the block 7301f37c65e9da6a…
-          LZ4_decompress_safe -&gt; 97637, the same bytes as the input
+              <div class="n"><span class="k">nano</span><pre>liblz4 1.12.0; LZ4_compressBound(98472) = 98874
+          in 98472 B -&gt; out 37277 B (37.9% of the input)
+          sha256 of the block ce1b7ac68992ca70…
+          LZ4_decompress_safe -&gt; 98472, the same bytes as the input
           blocks made by the other build, decoded here: 1 of 1 give the input back</pre></div>
             </div>
             <p class="eq m ok"><i></i><span>identical, byte for byte</span></p>
-            <script type="application/json">[{"t":"Compress a file","w":"LZ4_compress_default on lib/lz4hc.c (97,637 bytes, the same in both trees), then LZ4_decompress_safe","i":"/* src: the 97,637 bytes of lib/lz4hc.c */\nint bound = LZ4_compressBound(srcSize);\nint n = LZ4_compress_default(src, dst, srcSize, bound);\nint m = LZ4_decompress_safe(dst, back, n, srcSize);","o":"liblz4 1.11.2; LZ4_compressBound(97637) = 98035\nin 97637 B -> out 36922 B (37.8% of the input)\nsha256 of the block 7301f37c65e9da6a…\nLZ4_decompress_safe -> 97637, the same bytes as the input\nblocks made by the other build, decoded here: 1 of 1 give the input back"},{"t":"Fast acceleration","w":"LZ4_compress_fast on the same file at six accelerations: each step trades size for speed","i":"/* src: the 97,637 bytes of lib/lz4hc.c */\nstatic const int accel[] = { 1, 2, 4, 8, 16, 64 };\nfor (i = 0; i < 6; i++)\n    n = LZ4_compress_fast(src, dst, srcSize, bound, accel[i]);","o":"acceleration  1: 97637 B -> 36922 B, sha256 7301f37c65e9da6a…, round trip ok\nacceleration  2: 97637 B -> 38270 B, sha256 52453960b31c5faf…, round trip ok\nacceleration  4: 97637 B -> 41713 B, sha256 573424f8f0da7c12…, round trip ok\nacceleration  8: 97637 B -> 47938 B, sha256 f2807c442e957fd4…, round trip ok\nacceleration 16: 97637 B -> 57025 B, sha256 c896ae84ab2a7a66…, round trip ok\nacceleration 64: 97637 B -> 83849 B, sha256 9940a9f015fb3c8e…, round trip ok\nblocks made by the other build, decoded here: 6 of 6 give the input back"},{"t":"Six kinds of data","w":"LZ4_compress_default on 64 KB each of five kinds of data, and on an empty input","i":"zeros : 65,536 bytes of 0\nrandom: 65,536 bytes of xorshift64*, seed 0x9E3779B97F4A7C15\ntext  : \"It was the best of times, it was the worst of times, ...\"\n        repeated up to 65,536 bytes\nmix   : 16 KB each of lz4hc.c, random bytes, zeros and the sentence\nbinary: 2,048 records of 32 bytes (counters, codes, names, drifting values)\nempty : 0 bytes","o":"zeros : 65536 B ->   267 B, sha256 463e3441b25245b9…, round trip ok\nrandom: 65536 B -> 65794 B, sha256 5081203d4f4f0477…, round trip ok\ntext  : 65536 B ->   335 B, sha256 57345b5cd229ac18…, round trip ok\nmix   : 65536 B -> 25178 B, sha256 5cf8b73f3f19761e…, round trip ok\nbinary: 65536 B -> 35618 B, sha256 dfa89fdc747ee9c0…, round trip ok\nempty :     0 B ->     1 B, sha256 6e340b9cffb37a98…, round trip ok\nblocks made by the other build, decoded here: 6 of 6 give the input back"},{"t":"Stream with dictionary","w":"lib/lz4hc.c as 4 KB blocks: each alone, as one stream, and with a 64 KB dictionary","i":"LZ4_loadDict(stream, dict, 65536);  /* the first 64 KB of lz4frame.c */\nfor (each 4096-byte block of lib/lz4hc.c)\n    n = LZ4_compress_fast_continue(stream, block, dst, 4096, bound, 1);\n\nLZ4_setStreamDecode(decoder, dict, 65536);\nfor (each compressed block)\n    LZ4_decompress_safe_continue(decoder, dst, out, n, 4096);\n\n/* \"attached dictionary\": each block on its own, after\n   LZ4_attach_dictionary(work, dictStream) */","o":"97637 B as 24 blocks of 4096 B (the last one 3429 B)\neach block on its own            -> 48717 B\neach block + attached dictionary -> 42408 B, round trip ok\n    sha256 f90324ccfca49423…\none stream                       -> 37069 B\none stream + 64 KB dictionary    -> 36699 B\n    sha256 aef3cc9a4888abee…\n    its first six blocks: 2448, 1863, 2129, 1751, 1480, 1457 B\ndecoded block by block with the dictionary -> 97637 B, the input\ndecoded without the dictionary -> the first block returns -3\nstream made by the other build, decoded here: gives the input back"},{"t":"Buffer too small","w":"What each call returns when the destination is too small; guard bytes after each buffer are checked","i":"/* src: lib/lz4hc.c; blk: its compressed block of n bytes */\nLZ4_compress_default(src, dst, srcSize, 1000);\nLZ4_compress_default(src, dst, srcSize, n - 1);\nLZ4_compress_default(src, dst, srcSize, n);\nLZ4_decompress_safe(blk, out, n, srcSize - 1);\nLZ4_decompress_safe(blk, out, n, 100);\nLZ4_compress_destSize(src, dst, &consumed, 1000);\nLZ4_decompress_safe_partial(blk, out, n, 1000, 1000);","o":"the input is 97637 B, its block 36922 B\ncompress into 1000 B    -> 0\ncompress into 36921 B   -> 0\ncompress into 36922 B   -> 36922\ndecompress into 97636 B -> -2\ndecompress into 100 B   -> -2\nLZ4_compress_destSize, 1000 B -> 1000 B that hold the first 1289 B of the input\n    sha256 b08f30ab90293620…\n    round trip ok\nLZ4_decompress_safe_partial, 1000 B -> 1000, the first 1000 B of the input\nthe 64 guard bytes after each buffer: untouched in all 7 calls"},{"t":"Corrupted block","w":"LZ4_decompress_safe on blocks damaged in eight ways: -1 malformed, -2 output too small, -3 match before the start","i":"blk: lib/lz4hc.c compressed; out has room for its 97,637 bytes\n- blk cut at half; without its last byte; with one byte added\n- 10 hand-made bytes: 1 literal, then a match 5 bytes back\n- F0 FF FF FF: a literal length that never ends\n- 4,096 pseudo-random bytes given as a block\n- blk with a compressed size of -1\n- blk with one bit flipped, at 500 fixed places, one at a time","o":"the valid block: 36922 B -> LZ4_decompress_safe returns 97637\ncut at half (18461 B)             -> -1\nthe last byte missing            -> -1\none byte too many                -> -2\na match before the start         -> -3\na length that never ends         -> -1\n4096 pseudo-random bytes         -> -3\na compressed size of -1          -> -1\none bit flipped, at 500 places   -> -1: 0 times, -2: 45, -3: 36, other errors: 0,\n    accepted, giving other bytes: 419\n    sha256 of the 500 results 209bc6cf9518ab51…"}]</script>
+            <script type="application/json">[{"t":"Compress a file","w":"LZ4_compress_default on lib/lz4hc.c of the original tree (98,472 bytes), then LZ4_decompress_safe","i":"/* src: the 98,472 bytes of the original's lib/lz4hc.c */\nint bound = LZ4_compressBound(srcSize);\nint n = LZ4_compress_default(src, dst, srcSize, bound);\nint m = LZ4_decompress_safe(dst, back, n, srcSize);","o":"liblz4 1.12.0; LZ4_compressBound(98472) = 98874\nin 98472 B -> out 37277 B (37.9% of the input)\nsha256 of the block ce1b7ac68992ca70…\nLZ4_decompress_safe -> 98472, the same bytes as the input\nblocks made by the other build, decoded here: 1 of 1 give the input back"},{"t":"Fast acceleration","w":"LZ4_compress_fast on the same file at six accelerations: each step trades size for speed","i":"/* src: the 98,472 bytes of the original's lib/lz4hc.c */\nstatic const int accel[] = { 1, 2, 4, 8, 16, 64 };\nfor (i = 0; i < 6; i++)\n    n = LZ4_compress_fast(src, dst, srcSize, bound, accel[i]);","o":"acceleration  1: 98472 B -> 37277 B, sha256 ce1b7ac68992ca70…, round trip ok\nacceleration  2: 98472 B -> 38665 B, sha256 1d86ecf2ed4cdcac…, round trip ok\nacceleration  4: 98472 B -> 42323 B, sha256 f569c7a5b7869611…, round trip ok\nacceleration  8: 98472 B -> 48517 B, sha256 bf0a705dd8765a6f…, round trip ok\nacceleration 16: 98472 B -> 57427 B, sha256 b6bcbb153e3316d8…, round trip ok\nacceleration 64: 98472 B -> 83900 B, sha256 2110e8db362d13ca…, round trip ok\nblocks made by the other build, decoded here: 6 of 6 give the input back"},{"t":"Six kinds of data","w":"LZ4_compress_default on 64 KB each of five kinds of data, and on an empty input","i":"zeros : 65,536 bytes of 0\nrandom: 65,536 bytes of xorshift64*, seed 0x9E3779B97F4A7C15\ntext  : \"It was the best of times, it was the worst of times, ...\"\n        repeated up to 65,536 bytes\nmix   : 16 KB each of the original's lz4hc.c, random bytes, zeros\n        and the sentence\nbinary: 2,048 records of 32 bytes (counters, codes, names, drifting values)\nempty : 0 bytes","o":"zeros : 65536 B ->   267 B, sha256 463e3441b25245b9…, round trip ok\nrandom: 65536 B -> 65794 B, sha256 5081203d4f4f0477…, round trip ok\ntext  : 65536 B ->   335 B, sha256 57345b5cd229ac18…, round trip ok\nmix   : 65536 B -> 25203 B, sha256 8a82aeecbee86726…, round trip ok\nbinary: 65536 B -> 35618 B, sha256 dfa89fdc747ee9c0…, round trip ok\nempty :     0 B ->     1 B, sha256 6e340b9cffb37a98…, round trip ok\nblocks made by the other build, decoded here: 6 of 6 give the input back"},{"t":"Stream with dictionary","w":"lib/lz4hc.c of the original tree as 4 KB blocks: each alone, as one stream, and with a 64 KB dictionary","i":"/* dict: the first 64 KB of the original's lib/lz4frame.c */\nLZ4_loadDict(stream, dict, 65536);\nfor (each 4096-byte block of the original's lib/lz4hc.c)\n    n = LZ4_compress_fast_continue(stream, block, dst, 4096, bound, 1);\n\nLZ4_setStreamDecode(decoder, dict, 65536);\nfor (each compressed block)\n    LZ4_decompress_safe_continue(decoder, dst, out, n, 4096);\n\n/* \"attached dictionary\": each block on its own, after\n   LZ4_attach_dictionary(work, dictStream) */","o":"98472 B as 25 blocks of 4096 B (the last one 168 B)\neach block on its own            -> 49324 B\neach block + attached dictionary -> 42832 B, round trip ok\n    sha256 52f6bda5c83ef3ea…\none stream                       -> 37435 B\none stream + 64 KB dictionary    -> 37043 B\n    sha256 9561202107b57516…\n    its first six blocks: 2448, 1863, 2129, 1773, 1511, 1407 B\ndecoded block by block with the dictionary -> 98472 B, the input\ndecoded without the dictionary -> the first block returns -3\nstream made by the other build, decoded here: gives the input back"},{"t":"Buffer too small","w":"What each call returns when the destination is too small; guard bytes after each buffer are checked","i":"/* src: the original's lib/lz4hc.c; blk: its block of n bytes */\nLZ4_compress_default(src, dst, srcSize, 1000);\nLZ4_compress_default(src, dst, srcSize, n - 1);\nLZ4_compress_default(src, dst, srcSize, n);\nLZ4_decompress_safe(blk, out, n, srcSize - 1);\nLZ4_decompress_safe(blk, out, n, 100);\nLZ4_compress_destSize(src, dst, &consumed, 1000);\nLZ4_decompress_safe_partial(blk, out, n, 1000, 1000);","o":"the input is 98472 B, its block 37277 B\ncompress into 1000 B    -> 0\ncompress into 37276 B   -> 0\ncompress into 37277 B   -> 37277\ndecompress into 98471 B -> -2\ndecompress into 100 B   -> -2\nLZ4_compress_destSize, 1000 B -> 1000 B that hold the first 1289 B of the input\n    sha256 b08f30ab90293620…\n    round trip ok\nLZ4_decompress_safe_partial, 1000 B -> 1000, the first 1000 B of the input\nthe 64 guard bytes after each buffer: untouched in all 7 calls"},{"t":"Corrupted block","w":"LZ4_decompress_safe on blocks damaged in eight ways: -1 malformed, -2 output too small, -3 match before the start","i":"blk: the original's lib/lz4hc.c, compressed; out: room for 98,472 bytes\n- blk cut at half; without its last byte; with one byte added\n- 10 hand-made bytes: 1 literal, then a match 5 bytes back\n- F0 FF FF FF: a literal length that never ends\n- 4,096 pseudo-random bytes given as a block\n- blk with a compressed size of -1\n- blk with one bit flipped, at 500 fixed places, one at a time","o":"the valid block: 37277 B -> LZ4_decompress_safe returns 98472\ncut at half (18638 B)             -> 42561\nthe last byte missing            -> -1\none byte too many                -> -2\na match before the start         -> -3\na length that never ends         -> -1\n4096 pseudo-random bytes         -> -3\na compressed size of -1          -> -1\none bit flipped, at 500 places   -> -1: 0 times, -2: 49, -3: 41, other errors: 0,\n    accepted, giving other bytes: 410\n    sha256 of the 500 results f0e0696965a43be7…"}]</script>
           </div>
           <ul class="gate">
             <li><span>Inputs that both answer the same</span><b>6 / 6</b></li>
-            <li><span>Performance criteria of the run pass</span><b>9 / 9</b></li>
-            <li><span>Speed measured here, against the original</span><b class="t">0.93× to 1.03×</b></li>
+            <li><span>Speed measured here, against the original</span><b class="t">0.96× to 1.02×</b></li>
           </ul>
         </div>
       </article>
@@ -1336,29 +1336,29 @@ figure{margin:0}
         <p class="lede">6 inputs were given to the original and to the nano code, each built from its own tree in the same way. A script compared what they answered.</p>
       </div>
       <div class="cs">
-        <div class="cs-h"><b>Compress a file</b><span>LZ4_compress_default on lib/lz4hc.c (97,637 bytes, the same in both trees), then LZ4_decompress_safe</span></div>
-        <pre class="cs-in">/* src: the 97,637 bytes of lib/lz4hc.c */
+        <div class="cs-h"><b>Compress a file</b><span>LZ4_compress_default on lib/lz4hc.c of the original tree (98,472 bytes), then LZ4_decompress_safe</span></div>
+        <pre class="cs-in">/* src: the 98,472 bytes of the original&#x27;s lib/lz4hc.c */
 int bound = LZ4_compressBound(srcSize);
 int n = LZ4_compress_default(src, dst, srcSize, bound);
 int m = LZ4_decompress_safe(dst, back, n, srcSize);</pre>
-        <div class="cs-out"><span class="k">original and nano, identical</span><pre>liblz4 1.11.2; LZ4_compressBound(97637) = 98035
-in 97637 B -&gt; out 36922 B (37.8% of the input)
-sha256 of the block 7301f37c65e9da6a…
-LZ4_decompress_safe -&gt; 97637, the same bytes as the input
+        <div class="cs-out"><span class="k">original and nano, identical</span><pre>liblz4 1.12.0; LZ4_compressBound(98472) = 98874
+in 98472 B -&gt; out 37277 B (37.9% of the input)
+sha256 of the block ce1b7ac68992ca70…
+LZ4_decompress_safe -&gt; 98472, the same bytes as the input
 blocks made by the other build, decoded here: 1 of 1 give the input back</pre></div>
       </div>
       <div class="cs">
         <div class="cs-h"><b>Fast acceleration</b><span>LZ4_compress_fast on the same file at six accelerations: each step trades size for speed</span></div>
-        <pre class="cs-in">/* src: the 97,637 bytes of lib/lz4hc.c */
+        <pre class="cs-in">/* src: the 98,472 bytes of the original&#x27;s lib/lz4hc.c */
 static const int accel[] = { 1, 2, 4, 8, 16, 64 };
 for (i = 0; i &lt; 6; i++)
     n = LZ4_compress_fast(src, dst, srcSize, bound, accel[i]);</pre>
-        <div class="cs-out"><span class="k">original and nano, identical</span><pre>acceleration  1: 97637 B -&gt; 36922 B, sha256 7301f37c65e9da6a…, round trip ok
-acceleration  2: 97637 B -&gt; 38270 B, sha256 52453960b31c5faf…, round trip ok
-acceleration  4: 97637 B -&gt; 41713 B, sha256 573424f8f0da7c12…, round trip ok
-acceleration  8: 97637 B -&gt; 47938 B, sha256 f2807c442e957fd4…, round trip ok
-acceleration 16: 97637 B -&gt; 57025 B, sha256 c896ae84ab2a7a66…, round trip ok
-acceleration 64: 97637 B -&gt; 83849 B, sha256 9940a9f015fb3c8e…, round trip ok
+        <div class="cs-out"><span class="k">original and nano, identical</span><pre>acceleration  1: 98472 B -&gt; 37277 B, sha256 ce1b7ac68992ca70…, round trip ok
+acceleration  2: 98472 B -&gt; 38665 B, sha256 1d86ecf2ed4cdcac…, round trip ok
+acceleration  4: 98472 B -&gt; 42323 B, sha256 f569c7a5b7869611…, round trip ok
+acceleration  8: 98472 B -&gt; 48517 B, sha256 bf0a705dd8765a6f…, round trip ok
+acceleration 16: 98472 B -&gt; 57427 B, sha256 b6bcbb153e3316d8…, round trip ok
+acceleration 64: 98472 B -&gt; 83900 B, sha256 2110e8db362d13ca…, round trip ok
 blocks made by the other build, decoded here: 6 of 6 give the input back</pre></div>
       </div>
       <div class="cs">
@@ -1367,21 +1367,23 @@ blocks made by the other build, decoded here: 6 of 6 give the input back</pre></
 random: 65,536 bytes of xorshift64*, seed 0x9E3779B97F4A7C15
 text  : &quot;It was the best of times, it was the worst of times, ...&quot;
         repeated up to 65,536 bytes
-mix   : 16 KB each of lz4hc.c, random bytes, zeros and the sentence
+mix   : 16 KB each of the original&#x27;s lz4hc.c, random bytes, zeros
+        and the sentence
 binary: 2,048 records of 32 bytes (counters, codes, names, drifting values)
 empty : 0 bytes</pre>
         <div class="cs-out"><span class="k">original and nano, identical</span><pre>zeros : 65536 B -&gt;   267 B, sha256 463e3441b25245b9…, round trip ok
 random: 65536 B -&gt; 65794 B, sha256 5081203d4f4f0477…, round trip ok
 text  : 65536 B -&gt;   335 B, sha256 57345b5cd229ac18…, round trip ok
-mix   : 65536 B -&gt; 25178 B, sha256 5cf8b73f3f19761e…, round trip ok
+mix   : 65536 B -&gt; 25203 B, sha256 8a82aeecbee86726…, round trip ok
 binary: 65536 B -&gt; 35618 B, sha256 dfa89fdc747ee9c0…, round trip ok
 empty :     0 B -&gt;     1 B, sha256 6e340b9cffb37a98…, round trip ok
 blocks made by the other build, decoded here: 6 of 6 give the input back</pre></div>
       </div>
       <div class="cs">
-        <div class="cs-h"><b>Stream with dictionary</b><span>lib/lz4hc.c as 4 KB blocks: each alone, as one stream, and with a 64 KB dictionary</span></div>
-        <pre class="cs-in">LZ4_loadDict(stream, dict, 65536);  /* the first 64 KB of lz4frame.c */
-for (each 4096-byte block of lib/lz4hc.c)
+        <div class="cs-h"><b>Stream with dictionary</b><span>lib/lz4hc.c of the original tree as 4 KB blocks: each alone, as one stream, and with a 64 KB dictionary</span></div>
+        <pre class="cs-in">/* dict: the first 64 KB of the original&#x27;s lib/lz4frame.c */
+LZ4_loadDict(stream, dict, 65536);
+for (each 4096-byte block of the original&#x27;s lib/lz4hc.c)
     n = LZ4_compress_fast_continue(stream, block, dst, 4096, bound, 1);
 
 LZ4_setStreamDecode(decoder, dict, 65536);
@@ -1390,21 +1392,21 @@ for (each compressed block)
 
 /* &quot;attached dictionary&quot;: each block on its own, after
    LZ4_attach_dictionary(work, dictStream) */</pre>
-        <div class="cs-out"><span class="k">original and nano, identical</span><pre>97637 B as 24 blocks of 4096 B (the last one 3429 B)
-each block on its own            -&gt; 48717 B
-each block + attached dictionary -&gt; 42408 B, round trip ok
-    sha256 f90324ccfca49423…
-one stream                       -&gt; 37069 B
-one stream + 64 KB dictionary    -&gt; 36699 B
-    sha256 aef3cc9a4888abee…
-    its first six blocks: 2448, 1863, 2129, 1751, 1480, 1457 B
-decoded block by block with the dictionary -&gt; 97637 B, the input
+        <div class="cs-out"><span class="k">original and nano, identical</span><pre>98472 B as 25 blocks of 4096 B (the last one 168 B)
+each block on its own            -&gt; 49324 B
+each block + attached dictionary -&gt; 42832 B, round trip ok
+    sha256 52f6bda5c83ef3ea…
+one stream                       -&gt; 37435 B
+one stream + 64 KB dictionary    -&gt; 37043 B
+    sha256 9561202107b57516…
+    its first six blocks: 2448, 1863, 2129, 1773, 1511, 1407 B
+decoded block by block with the dictionary -&gt; 98472 B, the input
 decoded without the dictionary -&gt; the first block returns -3
 stream made by the other build, decoded here: gives the input back</pre></div>
       </div>
       <div class="cs">
         <div class="cs-h"><b>Buffer too small</b><span>What each call returns when the destination is too small; guard bytes after each buffer are checked</span></div>
-        <pre class="cs-in">/* src: lib/lz4hc.c; blk: its compressed block of n bytes */
+        <pre class="cs-in">/* src: the original&#x27;s lib/lz4hc.c; blk: its block of n bytes */
 LZ4_compress_default(src, dst, srcSize, 1000);
 LZ4_compress_default(src, dst, srcSize, n - 1);
 LZ4_compress_default(src, dst, srcSize, n);
@@ -1412,11 +1414,11 @@ LZ4_decompress_safe(blk, out, n, srcSize - 1);
 LZ4_decompress_safe(blk, out, n, 100);
 LZ4_compress_destSize(src, dst, &amp;consumed, 1000);
 LZ4_decompress_safe_partial(blk, out, n, 1000, 1000);</pre>
-        <div class="cs-out"><span class="k">original and nano, identical</span><pre>the input is 97637 B, its block 36922 B
+        <div class="cs-out"><span class="k">original and nano, identical</span><pre>the input is 98472 B, its block 37277 B
 compress into 1000 B    -&gt; 0
-compress into 36921 B   -&gt; 0
-compress into 36922 B   -&gt; 36922
-decompress into 97636 B -&gt; -2
+compress into 37276 B   -&gt; 0
+compress into 37277 B   -&gt; 37277
+decompress into 98471 B -&gt; -2
 decompress into 100 B   -&gt; -2
 LZ4_compress_destSize, 1000 B -&gt; 1000 B that hold the first 1289 B of the input
     sha256 b08f30ab90293620…
@@ -1426,24 +1428,24 @@ the 64 guard bytes after each buffer: untouched in all 7 calls</pre></div>
       </div>
       <div class="cs">
         <div class="cs-h"><b>Corrupted block</b><span>LZ4_decompress_safe on blocks damaged in eight ways: -1 malformed, -2 output too small, -3 match before the start</span></div>
-        <pre class="cs-in">blk: lib/lz4hc.c compressed; out has room for its 97,637 bytes
+        <pre class="cs-in">blk: the original&#x27;s lib/lz4hc.c, compressed; out: room for 98,472 bytes
 - blk cut at half; without its last byte; with one byte added
 - 10 hand-made bytes: 1 literal, then a match 5 bytes back
 - F0 FF FF FF: a literal length that never ends
 - 4,096 pseudo-random bytes given as a block
 - blk with a compressed size of -1
 - blk with one bit flipped, at 500 fixed places, one at a time</pre>
-        <div class="cs-out"><span class="k">original and nano, identical</span><pre>the valid block: 36922 B -&gt; LZ4_decompress_safe returns 97637
-cut at half (18461 B)             -&gt; -1
+        <div class="cs-out"><span class="k">original and nano, identical</span><pre>the valid block: 37277 B -&gt; LZ4_decompress_safe returns 98472
+cut at half (18638 B)             -&gt; 42561
 the last byte missing            -&gt; -1
 one byte too many                -&gt; -2
 a match before the start         -&gt; -3
 a length that never ends         -&gt; -1
 4096 pseudo-random bytes         -&gt; -3
 a compressed size of -1          -&gt; -1
-one bit flipped, at 500 places   -&gt; -1: 0 times, -2: 45, -3: 36, other errors: 0,
-    accepted, giving other bytes: 419
-    sha256 of the 500 results 209bc6cf9518ab51…</pre></div>
+one bit flipped, at 500 places   -&gt; -1: 0 times, -2: 49, -3: 41, other errors: 0,
+    accepted, giving other bytes: 410
+    sha256 of the 500 results f0e0696965a43be7…</pre></div>
       </div>
     </div>
   </section>
@@ -1451,19 +1453,19 @@ one bit flipped, at 500 places   -&gt; -1: 0 times, -2: 45, -3: 36, other errors
   <section class="rsec" id="speed" data-reveal>
     <div class="wrap">
       <div class="head">
-        <h2 class="h2 grad">Speed, measured on both.</h2>
+        <h2 class="h2 grad">As fast as the original.</h2>
         <p class="lede">6 benchmarks of what lz4 is for, run on both in alternation.</p>
       </div>
       <div class="scroll">
         <table class="rt">
           <thead><tr><th scope="col">what is timed</th><th scope="col">unit</th><th scope="col">original</th><th scope="col">nano</th><th scope="col">nano against the original</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Compress C source, default</th><td data-l="unit">MB/s</td><td data-l="original">454</td><td data-l="nano">467</td><td data-l="nano against the original">1.03× the speed</td></tr>
-            <tr><th scope="row">Compress C source, acceleration 8</th><td data-l="unit">MB/s</td><td data-l="original">542</td><td data-l="nano">556</td><td data-l="nano against the original">1.02× the speed</td></tr>
-            <tr><th scope="row">Decompress C source</th><td data-l="unit">MB/s</td><td data-l="original">3,968</td><td data-l="nano">3,687</td><td data-l="nano against the original">0.93× the speed</td></tr>
-            <tr><th scope="row">Compress binary records, default</th><td data-l="unit">MB/s</td><td data-l="original">572</td><td data-l="nano">580</td><td data-l="nano against the original">1.01× the speed</td></tr>
-            <tr><th scope="row">Decompress binary records</th><td data-l="unit">MB/s</td><td data-l="original">3,801</td><td data-l="nano">3,720</td><td data-l="nano against the original">0.98× the speed</td></tr>
-            <tr><th scope="row">Compress random bytes, default</th><td data-l="unit">MB/s</td><td data-l="original">20,374</td><td data-l="nano">20,495</td><td data-l="nano against the original">1.01× the speed</td></tr>
+            <tr><th scope="row">Compress C source, default</th><td data-l="unit">MB/s</td><td data-l="original">456</td><td data-l="nano">450</td><td data-l="nano against the original">0.99× the speed</td></tr>
+            <tr><th scope="row">Compress C source, acceleration 8</th><td data-l="unit">MB/s</td><td data-l="original">541</td><td data-l="nano">530</td><td data-l="nano against the original">0.98× the speed</td></tr>
+            <tr><th scope="row">Decompress C source</th><td data-l="unit">MB/s</td><td data-l="original">3,938</td><td data-l="nano">3,762</td><td data-l="nano against the original">0.96× the speed</td></tr>
+            <tr><th scope="row">Compress binary records, default</th><td data-l="unit">MB/s</td><td data-l="original">569</td><td data-l="nano">575</td><td data-l="nano against the original">1.01× the speed</td></tr>
+            <tr><th scope="row">Decompress binary records</th><td data-l="unit">MB/s</td><td data-l="original">3,779</td><td data-l="nano">3,846</td><td data-l="nano against the original">1.02× the speed</td></tr>
+            <tr><th scope="row">Compress random bytes, default</th><td data-l="unit">MB/s</td><td data-l="original">19,961</td><td data-l="nano">20,166</td><td data-l="nano against the original">1.01× the speed</td></tr>
           </tbody>
         </table>
       </div>
@@ -1475,33 +1477,41 @@ one bit flipped, at 500 places   -&gt; -1: 0 times, -2: 45, -3: 36, other errors
     <div class="wrap">
       <div class="head">
         <h2 class="h2 grad">What was written again.</h2>
-        <p class="lede">The size of the block compressor, before and after, counted in tokens of source code.</p>
+        <p class="lede">The size of the library, before and after, counted in tokens.</p>
       </div>
       <div class="scroll">
         <table class="rt">
-          <thead><tr><th scope="col">part of the library</th><th scope="col">files</th><th scope="col">tokens</th><th scope="col">lines</th></tr></thead>
+          <thead><tr><th scope="col">part of the repository</th><th scope="col">files</th><th scope="col">tokens</th><th scope="col">lines</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Written again<span>the block compressor</span></th><td data-l="files"><span class="v"><b>2</b><i>2</i></span></td><td data-l="tokens"><span class="v"><b>24,165</b><i>44,287</i></span></td><td data-l="lines"><span class="v"><b>2,052</b><i>3,937</i></span></td></tr>
-            <tr><th scope="row">Kept as the original<span>the same bytes in both</span></th><td data-l="files">15</td><td data-l="tokens">124,319</td><td data-l="lines">11,078</td></tr>
-            <tr><th scope="row">Left out<span>not in this edition</span></th><td data-l="files">11</td><td data-l="tokens">67,016</td><td data-l="lines">6,562</td></tr>
+            <tr><th scope="row">Written again<span>the library</span></th><td data-l="files"><span class="v"><b>11</b><i>11</i></span></td><td data-l="tokens"><span class="v"><b>105,925</b><i>156,934</i></span></td><td data-l="lines"><span class="v"><b>8,940</b><i>13,661</i></span></td></tr>
+            <tr><th scope="row">Examples and fuzzers<span>not in the nano repository</span></th><td data-l="files">33</td><td data-l="tokens">44,626</td><td></td></tr>
+            <tr><th scope="row">Left out<span>not in this edition</span></th><td data-l="files">11</td><td data-l="tokens">68,040</td><td data-l="lines">6,615</td></tr>
+            <tr><th scope="row">Kept as the original<span>the same bytes in both; not counted</span></th><td data-l="files">6</td><td data-l="tokens">14,690</td><td data-l="lines">1,610</td></tr>
           </tbody>
+          <tfoot>
+            <tr><th scope="row">Counted in the figure above</th><td></td><td data-l="tokens"><span class="v"><b>105,925</b><i>269,600</i></span></td><td></td></tr>
+          </tfoot>
         </table>
       </div>
       <p class="after">Source files only, without tests. Where two figures stand in a cell, the nano code's is over the original's.</p>
 
       <ul class="kv">
         <li><span class="m">language</span><span>C</span></li>
-        <li><span class="m">written again</span><span>44,287 to 24,165 tokens <em>(−45.4%)</em></span></li>
-        <li><span class="m">frozen first</span><span>7 behavior checks; the nano code passes 7</span></li>
-        <li><span class="m">performance</span><span>9 of 9 criteria of the run pass</span></li>
-        <li><span class="m">tests the run designed</span><span>3 files, beside the code</span></li>
+        <li><span class="m">the repository</span><span>269,600 to 105,925 tokens <em>(−60.7%)</em></span></li>
+        <li><span class="m">written again</span><span>156,934 to 105,925 tokens <em>(−32.5%)</em></span></li>
+        <li><span class="m">frozen first</span><span>31 behavior checks; the nano code passes all</span></li>
+        <li><span class="m">capabilities</span><span>7 of 11 kept</span></li>
+        <li><span class="m">installation</span><span>1 of 1 check: the library builds and links</span></li>
+        <li><span class="m">cost of the run</span><span>$118.42</span></li>
+        <li><span class="m">tests the run designed</span><span>23 files, beside the code</span></li>
         <li><span class="m">measured here with</span><span>gcc 11.4.0, linux/x86_64</span></li>
-        <li><span class="m">its own tests, run here</span><span>209 of 209 unit tests passed; 209 of 209 unit tests built with threads passed; fuzzer passed; frametest passed; 5 of 5 Makefile checks passed, on both</span></li>
-        <li><span class="m">note</span><span>Nothing of the block API is gone: the compiled library exports the same 50 functions in both. The high-compression mode, the frame format and xxhash are kept as the original's bytes. Left out is what lies outside the library: the command-line program, the examples and the fuzzers.</span></li>
-        <li><span class="m">note</span><span>Decompressing text measured 7% slower in the nano code, and the repository's own benchmark agrees. Compression measured 1% to 3% faster.</span></li>
-        <li><span class="m">note</span><span>The size counts comments too: the description of each function, which the original's <code>lz4.h</code> carries as comments, is not in the nano header.</span></li>
+        <li><span class="m">its own tests, run here</span><span>214 of 214 unit tests passed; 214 of 214 unit tests built with threads passed; fuzzer passed; frametest passed; 5 of 5 Makefile checks passed, on both</span></li>
+        <li><span class="m">note</span><span>This edition keeps the whole library, written again: the block format, high compression, the frame format, the file interface and xxhash. Built the same way, the library exports the same 149 names in both. Left out is what lies outside the library: the command-line program, the examples, the manual generator and the fuzzers.</span></li>
+        <li><span class="m">note</span><span>Beyond the six inputs, 733,750 library calls were compared, every return value and every byte written, on the block format, high compression, frames, files and xxhash: all the same.</span></li>
+        <li><span class="m">note</span><span>Decompressing C source measured 4% slower in the nano code; the other five benchmarks are within 2% of the original. The repository's own benchmark program times the frame format 6% to 8% slower. The run had no performance criteria.</span></li>
+        <li><span class="m">note</span><span>The size counts comments too: the descriptions of the functions, which the original's headers carry as comments, are not in the nano headers.</span></li>
       </ul>
-      <p class="src"><a class="ln" href="https://github.com/lz4/lz4" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>lz4/lz4</a> at commit e71b4266.</p>
+      <p class="src"><a class="ln" href="https://github.com/lz4/lz4" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>lz4/lz4</a> at commit 78e6fdcf. The nano code: <a class="ln" href="https://github.com/nanolize/lz4-nano" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#gh"/></svg>nanolize/lz4-nano</a>.</p>
     </div>
   </section>
 </main>
