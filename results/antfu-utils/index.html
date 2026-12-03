@@ -923,7 +923,6 @@ main code{font-family:var(--mono);font-size:.88em;letter-spacing:var(--tracking-
 .rhead .sub{max-width:41em;margin:20px auto 0;color:var(--ink-sub);text-wrap:balance}
 @media (min-width:760px){.rhead .sub{font-size:var(--text-7);line-height:var(--leading-lede)}}
 .rhead .case{margin-top:clamp(36px,5vw,60px)}      /* the repository's frame, as on the homepage, opens its page */
-.rhead .asof{max-width:44em;margin-top:clamp(16px,2vw,22px);text-wrap:balance}      /* what the page below the frame was measured on, where the frame's figures are the report's */
 
 /* the standard: three gates in one frame */
 .gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:1080px;margin:clamp(36px,5vw,60px) auto 0;border:1px solid var(--line);border-radius:24px;background:var(--card)}
@@ -1284,8 +1283,8 @@ figure{margin:0}
         <div class="figs">
           <p class="big"><b class="num">−39.9<small>%</small></b><span class="m">tokens of source code in the repository</span></p>
           <div class="sz">
-            <div class="o"><span class="k">original</span><span class="track" style="--w:100%"><i></i></span><b>100%</b></div>
-            <div class="nano"><span class="k">nano</span><span class="track" style="--w:60.10%"><i></i></span><b>60.1%</b></div>
+            <div class="o"><span class="k">original</span><span class="track" style="--w:100%"><i></i></span><b>8,597 tokens</b></div>
+            <div class="nano"><span class="k">nano</span><span class="track" style="--w:60.13%"><i></i></span><b>5,169 tokens</b></div>
           </div>
           <ul class="gate">
             <li><span>Written again</span><b class="t">9 files</b></li>
@@ -1335,7 +1334,6 @@ figure{margin:0}
           </ul>
         </div>
       </article>
-      <p class="after asof">The size and the checks above are the technical report's. Everything else on this page was measured on a nano code of @antfu/utils with 44.5% fewer tokens in the modules kept, which passes 9 behavior checks.</p>
     </div>
   </section>
 
