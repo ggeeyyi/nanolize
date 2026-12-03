@@ -551,6 +551,11 @@ button{font:inherit;color:inherit}
 .swp-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
 .swp-side figure{margin:0}
 .swp-side img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:10px;background:#fff}
+.swp-side canvas{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:10px;background:#000;box-shadow:inset 0 0 0 1px var(--line)}      /* the pixels in which the two pictures differ (detectron2): white on black, */
+.swp-side .dif{position:relative}      /* and over the black, while there are none, a word that says so */
+.swp-side .dif i{position:absolute;left:0;right:0;top:0;aspect-ratio:1;display:grid;place-items:center;font-family:var(--mono);font-style:normal;font-size:var(--text-1);letter-spacing:var(--tracking-micro);color:var(--green)}
+.swp-side .dif i[hidden]{display:none}
+.swp-side figcaption b{display:block;font-weight:var(--w-medium);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .swp-side figcaption{margin-top:6px;font-family:var(--mono);font-size:var(--text-1);line-height:var(--leading-label);letter-spacing:var(--tracking-micro);color:var(--ink-3)}
 .swp-side .seg,.swp-num{grid-column:1/-1}
 .swp-side .seg{display:none} .js .swp-side .seg{display:flex}
@@ -669,7 +674,7 @@ button{font:inherit;color:inherit}
   .figs{grid-template-rows:none}
 }
 @media (max-width:519px){
-  /* a phone: the tabs are one row that scrolls (fifteen of two lines would fill the screen), the mark and the name as in
+  /* a phone: the tabs are one row that scrolls (seventeen of two lines would fill the screen), the mark and the name as in
      the terminal's line; the homepage's script brings the tab that is shown to the middle of the row */
   .tabs{flex-wrap:nowrap;justify-content:flex-start;gap:6px;margin-inline:-16px;padding:2px 16px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
   .tabs::-webkit-scrollbar{display:none}
@@ -824,7 +829,7 @@ button{font:inherit;color:inherit}
 
 /* foot */
 /* ---------- the film (design 28): the last section. Its ground is the film's own black, and the section fades into it
-   from the page's ground, so the picture has no edge; the film itself begins on its title, on that black ---------- */
+   from the page's ground, so the picture has no edge; the film itself begins as stars coming up out of that black ---------- */
 .film{padding-bottom:0}
 .film-stage{margin-top:clamp(4px,1vw,12px);padding:clamp(48px,7vw,96px) 0 clamp(40px,6vw,80px);background:linear-gradient(var(--bg),#000 clamp(48px,7vw,96px),#000 calc(100% - clamp(40px,6vw,80px)),var(--bg))}      /* the ground is black before the picture begins and until the bar has ended: no edge on any side */
 .film-view{position:relative;max-width:1216px;margin-inline:auto;background:#000}
@@ -1178,13 +1183,13 @@ button{font:inherit;color:inherit}
       </div>
     </div>
     <div class="film-stage">
-      <div class="film-view idle" data-film data-s1080="../film/nanolize-film-1080.mp4" data-s720="../film/nanolize-film-720.mp4" data-s480="../film/nanolize-film-480.mp4" data-kbps="2200,650,240">
-        <video playsinline muted controls preload="none" aria-label="Introducing nanolize in 100 seconds: a film of one minute and fifteen seconds, with subtitles in the picture"><source src="../film/nanolize-film-720.mp4" type="video/mp4"></video>
+      <div class="film-view idle" data-film data-s1080="../film/nanolize-film-1080.mp4" data-s720="../film/nanolize-film-720.mp4" data-s480="../film/nanolize-film-480.mp4" data-kbps="2560,840,320">
+        <video playsinline muted controls preload="none" aria-label="Introducing nanolize in 100 seconds: a film of one minute and forty seconds, with subtitles in the picture"><source src="../film/nanolize-film-720.mp4" type="video/mp4"></video>
         <button type="button" class="film-start" aria-label="Play the film" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></span></button>
       </div>
       <div class="film-bar" hidden>
         <button type="button" class="film-play" aria-label="Play"><svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="pa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-        <span class="film-time" aria-live="off">0:00 / 1:15</span>
+        <span class="film-time" aria-live="off">0:00 / 1:40</span>
         <div class="film-line"><i class="buf"></i><i class="at"></i><input type="range" min="0" max="1000" step="1" value="0" aria-label="Position in the film"></div>
         <button type="button" class="film-sound" aria-pressed="false" aria-label="Sound"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path class="ln" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path class="ln" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/></svg><span>Sound off</span></button>
         <button type="button" class="film-q" aria-label="Picture: chosen by the connection. Activate for another size">auto</button>
@@ -1270,9 +1275,11 @@ button{font:inherit;color:inherit}
       <div id="cases">
         <div class="tabs" role="tablist" aria-label="Repositories">
           <button type="button" role="tab" id="tab-nerfstudio" aria-controls="case-nerfstudio" aria-selected="true"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">nerfstudio-project</span><span class="s">/</span><b>nerfstudio</b></span><span class="r2"><span>3D reconstruction</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
+          <button type="button" role="tab" id="tab-detectron2" aria-controls="case-detectron2" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">facebookresearch</span><span class="s">/</span><b>detectron2</b></span><span class="r2"><span>Object detection</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
           <button type="button" role="tab" id="tab-llama-cpp" aria-controls="case-llama-cpp" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">ggml-org</span><span class="s">/</span><b>llama.cpp</b></span><span class="r2"><span>LLM inference</span><i><svg aria-hidden="true"><use href="#lg-cplusplus"/></svg>C++</i></span></button>
           <button type="button" role="tab" id="tab-longlive" aria-controls="case-longlive" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">NVlabs</span><span class="s">/</span><b>LongLive</b></span><span class="r2"><span>Video generation</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
           <button type="button" role="tab" id="tab-react" aria-controls="case-react" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">facebook</span><span class="s">/</span><b>react</b></span><span class="r2"><span>Web UI</span><i><svg aria-hidden="true"><use href="#lg-javascript"/></svg>JavaScript</i></span></button>
+          <button type="button" role="tab" id="tab-accelerate" aria-controls="case-accelerate" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">huggingface</span><span class="s">/</span><b>accelerate</b></span><span class="r2"><span>Model training</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
           <button type="button" role="tab" id="tab-llm-awq" aria-controls="case-llm-awq" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">mit-han-lab</span><span class="s">/</span><b>llm-awq</b></span><span class="r2"><span>LLM quantization</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
           <button type="button" role="tab" id="tab-deepinfer" aria-controls="case-deepinfer" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">deepseek-ai</span><span class="s">/</span><b>DeepInfer</b></span><span class="r2"><span>LLM serving</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
           <button type="button" role="tab" id="tab-lz4" aria-controls="case-lz4" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">lz4</span><span class="s">/</span><b>lz4</b></span><span class="r2"><span>Compression</span><i><svg aria-hidden="true"><use href="#lg-c"/></svg>C</i></span></button>
@@ -1284,8 +1291,6 @@ button{font:inherit;color:inherit}
           <button type="button" role="tab" id="tab-superjson" aria-controls="case-superjson" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">flightcontrolhq</span><span class="s">/</span><b>superjson</b></span><span class="r2"><span>Serialization</span><i><svg aria-hidden="true"><use href="#lg-typescript"/></svg>TypeScript</i></span></button>
           <button type="button" role="tab" id="tab-antfu-utils" aria-controls="case-antfu-utils" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">antfu</span><span class="s">/</span><b>utils</b></span><span class="r2"><span>Utilities</span><i><svg aria-hidden="true"><use href="#lg-typescript"/></svg>TypeScript</i></span></button>
           <button type="button" role="tab" id="tab-python-dotenv" aria-controls="case-python-dotenv" aria-selected="false"><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">theskumar</span><span class="s">/</span><b>python-dotenv</b></span><span class="r2"><span>Configuration</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
-          <button type="button" role="tab" disabled><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">facebookresearch</span><span class="s">/</span><b>detectron2</b><small>soon</small></span><span class="r2"><span>Object detection</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
-          <button type="button" role="tab" disabled><span class="r1"><svg aria-hidden="true"><use href="#gh"/></svg><span class="o">huggingface</span><span class="s">/</span><b>accelerate</b><small>soon</small></span><span class="r2"><span>Model training</span><i><svg aria-hidden="true"><use href="#lg-python"/></svg>Python</i></span></button>
         </div>
         <article class="case" id="case-nerfstudio" role="tabpanel" aria-labelledby="tab-nerfstudio" data-reveal>
           <header>
@@ -1327,6 +1332,51 @@ button{font:inherit;color:inherit}
             <ul class="gate">
               <li><span>Largest gap to the original in held-out PSNR, three training runs</span><b>0.18 dB</b></li>
               <li><span>Installation checks pass</span><b>2 / 2</b></li>
+            </ul>
+          </div>
+        </article>
+        <article class="case" id="case-detectron2" role="tabpanel" aria-labelledby="tab-detectron2" data-dwell="12" data-reveal hidden>
+          <header>
+            <div><h3>detectron2</h3><span class="m">Object detection and segmentation platform</span></div>
+            <p class="std"><span class="m">accepted on</span>Finds the same objects in the same photograph</p>
+          </header>
+          <div class="figs">
+            <p class="big"><b class="num">−35.4<small>%</small></b><span class="m">tokens of source code written again</span></p>
+            <div class="sz">
+              <div class="o"><span class="k">original</span><span class="track" style="--w:100%"><i></i></span><b>554,091 tokens</b></div>
+              <div class="nano"><span class="k">nano</span><span class="track" style="--w:64.64%"><i></i></span><b>358,184 tokens</b></div>
+            </div>
+            <ul class="gate">
+              <li><span>Written again</span><b class="t">381 files into 351</b></li>
+              <li><span>Kept as the original</span><b class="t">54 files</b></li>
+              <li><span>Capabilities kept</span><b class="t">96 of 96</b></li>
+              <li><span>Behavior checks pass</span><b>222 / 222</b></li>
+            </ul>
+            <a class="btn gh sm" href="../results/detectron2/">Full verification<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
+          </div>
+          <div class="rule"></div>
+          <div class="shots">
+            <p class="m">The same photograph, the same pretrained model: drag the line</p>
+            <div class="swp" data-swp="../results/detectron2/img/" data-psnr="{&quot;mask-v1&quot;: [&quot;24 instances&quot;, &quot;24 instances&quot;, &quot;Mask R-CNN&quot;, &quot;Five cyclists in helmets and matching jerseys stand with their bicycles on a paved city plaza, with more people, trees and an office building behind them.&quot;], &quot;mask-v2&quot;: [&quot;15 instances&quot;, &quot;15 instances&quot;, &quot;Mask R-CNN&quot;, &quot;A team of sled dogs pulls a musher wearing bib number 12 through falling snow, past a row of spectators in winter coats.&quot;], &quot;keypoint-v1&quot;: [&quot;18 people, 17 keypoints each&quot;, &quot;18 people, 17 keypoints each&quot;, &quot;Keypoint R-CNN&quot;, &quot;Five cyclists in helmets and matching jerseys stand with their bicycles on a paved city plaza, with more people, trees and an office building behind them.&quot;], &quot;keypoint-v2&quot;: [&quot;8 people, 17 keypoints each&quot;, &quot;8 people, 17 keypoints each&quot;, &quot;Keypoint R-CNN&quot;, &quot;A team of sled dogs pulls a musher wearing bib number 12 through falling snow, past a row of spectators in winter coats.&quot;], &quot;panoptic-v1&quot;: [&quot;17 things, 4 kinds of stuff&quot;, &quot;17 things, 4 kinds of stuff&quot;, &quot;Panoptic FPN&quot;, &quot;Five cyclists in helmets and matching jerseys stand with their bicycles on a paved city plaza, with more people, trees and an office building behind them.&quot;], &quot;panoptic-v2&quot;: [&quot;15 things, 1 kind of stuff&quot;, &quot;15 things, 1 kind of stuff&quot;, &quot;Panoptic FPN&quot;, &quot;A team of sled dogs pulls a musher wearing bib number 12 through falling snow, past a row of spectators in winter coats.&quot;]}" data-alt="{&quot;orig&quot;: &quot;What %m of the original detectron2 finds in the photograph, drawn on it.&quot;, &quot;nano&quot;: &quot;What %m of the nano detectron2 finds in the same photograph: the same, drawn the same.&quot;, &quot;photo&quot;: &quot;%p&quot;}">
+              <div class="swp-view">
+                <img data-k="orig" src="../results/detectron2/img/mask-v1-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="What Mask R-CNN of the original detectron2 finds in the photograph, drawn on it.">
+                <img data-k="nano" src="../results/detectron2/img/mask-v1-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="What Mask R-CNN of the nano detectron2 finds in the same photograph: the same, drawn the same.">
+                <span class="swp-tag o">original</span><span class="swp-tag n">nano</span>
+                <i class="swp-bar" aria-hidden="true"></i>
+                <input type="range" min="0" max="100" step="0.5" value="50" aria-label="Where the original's detections end and the nano code's begin, from left to right">
+              </div>
+              <div class="swp-side">
+                <figure><img data-k="photo" data-per="v" src="../results/detectron2/img/v1-photo.webp" width="375" height="375" loading="lazy" decoding="async" alt="Five cyclists in helmets and matching jerseys stand with their bicycles on a paved city plaza, with more people, trees and an office building behind them."><figcaption>the photograph</figcaption></figure>
+                <figure class="dif"><canvas data-diff width="375" height="375" role="img" aria-label="The pixels in which the two drawings differ, in white on black, compared in this page: none, the picture is black."></canvas><i data-same>identical</i><figcaption>differing pixels<b data-d>none</b></figcaption></figure>
+                <div class="seg" role="group" aria-label="Model"><button type="button" data-m="mask" aria-pressed="true" title="Mask R-CNN: instance segmentation">Masks</button><button type="button" data-m="keypoint" aria-pressed="false" title="Keypoint R-CNN: person keypoint detection">Keypoints</button><button type="button" data-m="panoptic" aria-pressed="false" title="Panoptic FPN: panoptic segmentation">Panoptic</button></div>
+                <div class="seg" role="group" aria-label="Photograph"><button type="button" data-v="v1" aria-pressed="true" title="Bike to Work Day">Photo 1</button><button type="button" data-v="v2" aria-pressed="false" title="Sled dog team">Photo 2</button></div>
+                <p class="swp-num"><span>Found in the photograph</span><span>original<b data-p="o">24 instances</b></span><span class="n">nano<b data-p="n">24 instances</b></span></p>
+              </div>
+            </div>
+            <ul class="gate">
+              <li><span>Outputs identical, 3 models on 2 photographs</span><b>6 / 6</b></li>
+              <li><span>Training losses identical, 30 iterations</span><b>180 / 180</b></li>
+              <li><span>Performance criteria of the run pass</span><b>2 / 2</b></li>
             </ul>
           </div>
         </article>
@@ -1489,6 +1539,82 @@ button{font:inherit;color:inherit}
             <ul class="gate">
               <li><span>Kept packages' tests match the original <small>(3 packages put back)</small></span><b>6,625 / 6,625</b></li>
               <li><span>Install steps pass, React's own build among them</span><b>6 / 6</b></li>
+            </ul>
+          </div>
+        </article>
+        <article class="case" id="case-accelerate" role="tabpanel" aria-labelledby="tab-accelerate" data-dwell="14" data-reveal hidden>
+          <header>
+            <div><h3>accelerate</h3><span class="m">PyTorch training on any device setup</span></div>
+            <p class="std"><span class="m">accepted on</span>Trains to the same losses, to the last digit</p>
+          </header>
+          <div class="figs">
+            <p class="big"><b class="num">−39.1<small>%</small></b><span class="m">tokens of source code written again</span></p>
+            <div class="sz">
+              <div class="o"><span class="k">original</span><span class="track" style="--w:100%"><i></i></span><b>310,053 tokens</b></div>
+              <div class="nano"><span class="k">nano</span><span class="track" style="--w:60.93%"><i></i></span><b>188,925 tokens</b></div>
+            </div>
+            <ul class="gate">
+              <li><span>Written again</span><b class="t">79 files into 76</b></li>
+              <li><span>Kept as the original</span><b class="t">4 files</b></li>
+              <li><span>Tests the run designed</span><b class="t">137 files</b></li>
+              <li><span>Written in</span><b class="t">Python</b></li>
+              <li><span>Behavior checks pass</span><b>144 / 144</b></li>
+            </ul>
+            <a class="btn gh sm" href="../results/accelerate/">Full verification<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
+          </div>
+          <div class="rule"></div>
+          <div class="shots viz">
+            <div class="io" data-io style="--il:16;--ol:12">
+              <p class="m">The same input, given to the original and to the nano code</p>
+              <div class="io-pick" role="group" aria-label="An input"><button type="button" aria-pressed="true">Train on one GPU</button><button type="button" aria-pressed="false">Mixed precision</button><button type="button" aria-pressed="false">Two GPUs</button><button type="button" aria-pressed="false">Split a big model</button><button type="button" aria-pressed="false">Save and resume</button><button type="button" aria-pressed="false">Refused inputs</button></div>
+              <div class="io-in"><span class="k">input<em>A linear model learns 1,920 synthetic rows; Accelerator puts model, optimizer and batches on the GPU</em></span><pre>import torch
+            from accelerate import Accelerator
+
+            torch.manual_seed(0)
+            x = torch.randn(1920, 8); y = x.sum(1, keepdim=True)
+            data = torch.utils.data.DataLoader(list(zip(x, y)), 32, shuffle=True)
+            model = torch.nn.Linear(8, 1)
+            opt = torch.optim.AdamW(model.parameters(), lr=0.05)
+            accelerator = Accelerator()
+            model, opt, data = accelerator.prepare(model, opt, data)
+            for step, (xb, yb) in enumerate(data):
+                loss = (model(xb) - yb).pow(2).mean()
+                accelerator.backward(loss); opt.step(); opt.zero_grad()
+                if step % 5 == 0:
+                    print(f&quot;step {step:2d}  {loss.device}  loss {loss.item()}&quot;)</pre></div>
+              <div class="ab">
+                <div><span class="k">original</span><pre>step  0  cuda:0  loss 7.8953938484191895
+            step  5  cuda:0  loss 5.95732307434082
+            step 10  cuda:0  loss 3.7768709659576416
+            step 15  cuda:0  loss 1.7586714029312134
+            step 20  cuda:0  loss 1.07981276512146
+            step 25  cuda:0  loss 0.27136367559432983
+            step 30  cuda:0  loss 0.0680992603302002
+            step 35  cuda:0  loss 0.09577058255672455
+            step 40  cuda:0  loss 0.06081822142004967
+            step 45  cuda:0  loss 0.037433870136737823
+            step 50  cuda:0  loss 0.03347990661859512
+            step 55  cuda:0  loss 0.012621991336345673</pre></div>
+                <div class="n"><span class="k">nano</span><pre>step  0  cuda:0  loss 7.8953938484191895
+            step  5  cuda:0  loss 5.95732307434082
+            step 10  cuda:0  loss 3.7768709659576416
+            step 15  cuda:0  loss 1.7586714029312134
+            step 20  cuda:0  loss 1.07981276512146
+            step 25  cuda:0  loss 0.27136367559432983
+            step 30  cuda:0  loss 0.0680992603302002
+            step 35  cuda:0  loss 0.09577058255672455
+            step 40  cuda:0  loss 0.06081822142004967
+            step 45  cuda:0  loss 0.037433870136737823
+            step 50  cuda:0  loss 0.03347990661859512
+            step 55  cuda:0  loss 0.012621991336345673</pre></div>
+              </div>
+              <p class="eq m ok"><i></i><span>identical, byte for byte</span></p>
+              <script type="application/json">[{"t":"Train on one GPU","w":"A linear model learns 1,920 synthetic rows; Accelerator puts model, optimizer and batches on the GPU","i":"import torch\nfrom accelerate import Accelerator\n\ntorch.manual_seed(0)\nx = torch.randn(1920, 8); y = x.sum(1, keepdim=True)\ndata = torch.utils.data.DataLoader(list(zip(x, y)), 32, shuffle=True)\nmodel = torch.nn.Linear(8, 1)\nopt = torch.optim.AdamW(model.parameters(), lr=0.05)\naccelerator = Accelerator()\nmodel, opt, data = accelerator.prepare(model, opt, data)\nfor step, (xb, yb) in enumerate(data):\n    loss = (model(xb) - yb).pow(2).mean()\n    accelerator.backward(loss); opt.step(); opt.zero_grad()\n    if step % 5 == 0:\n        print(f\"step {step:2d}  {loss.device}  loss {loss.item()}\")","o":"step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002\nstep 35  cuda:0  loss 0.09577058255672455\nstep 40  cuda:0  loss 0.06081822142004967\nstep 45  cuda:0  loss 0.037433870136737823\nstep 50  cuda:0  loss 0.03347990661859512\nstep 55  cuda:0  loss 0.012621991336345673","f":["step  0  cuda:0  loss 7.8953938484191895","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002\nstep 35  cuda:0  loss 0.09577058255672455","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002\nstep 35  cuda:0  loss 0.09577058255672455\nstep 40  cuda:0  loss 0.06081822142004967","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002\nstep 35  cuda:0  loss 0.09577058255672455\nstep 40  cuda:0  loss 0.06081822142004967\nstep 45  cuda:0  loss 0.037433870136737823","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002\nstep 35  cuda:0  loss 0.09577058255672455\nstep 40  cuda:0  loss 0.06081822142004967\nstep 45  cuda:0  loss 0.037433870136737823\nstep 50  cuda:0  loss 0.03347990661859512","step  0  cuda:0  loss 7.8953938484191895\nstep  5  cuda:0  loss 5.95732307434082\nstep 10  cuda:0  loss 3.7768709659576416\nstep 15  cuda:0  loss 1.7586714029312134\nstep 20  cuda:0  loss 1.07981276512146\nstep 25  cuda:0  loss 0.27136367559432983\nstep 30  cuda:0  loss 0.0680992603302002\nstep 35  cuda:0  loss 0.09577058255672455\nstep 40  cuda:0  loss 0.06081822142004967\nstep 45  cuda:0  loss 0.037433870136737823\nstep 50  cuda:0  loss 0.03347990661859512\nstep 55  cuda:0  loss 0.012621991336345673"],"ms":350},{"t":"Mixed precision","w":"The same loop in fp16 mixed precision, gradients accumulated over 4 batches for each optimizer step","i":"import torch\nfrom accelerate import Accelerator\n\ntorch.manual_seed(0)\nx = torch.randn(1920, 8); y = x.sum(1, keepdim=True)\ndata = torch.utils.data.DataLoader(list(zip(x, y)), 32, shuffle=True)\nmodel = torch.nn.Linear(8, 1)\nopt = torch.optim.AdamW(model.parameters(), lr=0.05)\naccelerator = Accelerator(mixed_precision=\"fp16\",\n                          gradient_accumulation_steps=4)\nmodel, opt, data = accelerator.prepare(model, opt, data)\nupdates = 0\nfor step, (xb, yb) in enumerate(data):\n    with accelerator.accumulate(model):\n        loss = (model(xb).float() - yb).pow(2).mean()\n        accelerator.backward(loss); opt.step(); opt.zero_grad()\n    updates += accelerator.sync_gradients\n    if step % 5 == 4:\n        print(f\"step {step:2d}  loss {loss.item()}  updates {updates}\")","o":"step  4  loss 9.623525619506836  updates 1\nstep  9  loss 7.194709300994873  updates 2\nstep 14  loss 6.722470283508301  updates 3\nstep 19  loss 6.391111373901367  updates 5\nstep 24  loss 5.737590789794922  updates 6\nstep 29  loss 4.957829475402832  updates 7\nstep 34  loss 4.8716721534729  updates 8\nstep 39  loss 4.595644950866699  updates 10\nstep 44  loss 2.3442342281341553  updates 11\nstep 49  loss 3.788447618484497  updates 12\nstep 54  loss 1.644627332687378  updates 13\nstep 59  loss 1.9773609638214111  updates 15"},{"t":"Two GPUs","w":"accelerate launch --num_processes 2: two GPUs train together; gather_for_metrics then collects 70 test rows","i":"import torch\nfrom accelerate import Accelerator\n\ntorch.manual_seed(0)\nx = torch.randn(710, 8); rows = list(zip(x, x.sum(1, keepdim=True)))\ntrain = torch.utils.data.DataLoader(rows[:640], 16, shuffle=True)\ntest = torch.utils.data.DataLoader(rows[640:], 16)        # 70 rows\nmodel = torch.nn.Linear(8, 1)\nopt = torch.optim.AdamW(model.parameters(), lr=0.05)\naccelerator = Accelerator()\nmodel, opt, train, test = accelerator.prepare(model, opt, train, test)\nfor step, (xb, yb) in enumerate(train):         # 20 steps on each GPU\n    loss = (model(xb) - yb).pow(2).mean()\n    accelerator.backward(loss); opt.step(); opt.zero_grad()\n    if step % 4 == 3:\n        accelerator.print(f\"step {step:2d}  loss {loss.item()}\")\nfor xb, yb in test:\n    pred, true = accelerator.gather_for_metrics((model(xb), yb))\n    error = (pred - true).abs().sum().item()\n    accelerator.print(f\"gathered {len(true)} rows  error {error}\")","o":"step  3  loss 3.3162572383880615\nstep  7  loss 4.517239093780518\nstep 11  loss 3.3894102573394775\nstep 15  loss 0.8801403045654297\nstep 19  loss 0.6769273281097412\ngathered 32 rows  error 14.496440887451172\ngathered 32 rows  error 12.574211120605469\ngathered 6 rows  error 2.3241209983825684"},{"t":"Split a big model","w":"infer_auto_device_map splits six 4.2 MB blocks over GPU, CPU and disk under memory limits; dispatch_model runs them","i":"import hashlib, os, torch\nfrom accelerate import dispatch_model, infer_auto_device_map\n\ntorch.manual_seed(0)\nmodel = torch.nn.Sequential()\nfor name in (\"embed\", \"block1\", \"block2\", \"block3\", \"block4\", \"head\"):\n    model.add_module(name, torch.nn.Linear(1024, 1024))  # 4.2 MB each\nlimits = {0: \"13MB\", \"cpu\": \"9MB\"}                       # the rest: disk\ndevice_map = infer_auto_device_map(model, max_memory=limits)\nprint(dict(device_map))\nmodel = dispatch_model(model, device_map, offload_dir=\"offload\")\nprint(\"on disk:\", sorted(os.listdir(\"offload\")))\nwith torch.no_grad():\n    out = model(torch.ones(2, 1024))\ndigest = hashlib.sha256(out.cpu().numpy().tobytes()).hexdigest()\nprint(\"output\", tuple(out.shape), \"sha256\", digest[:32])","o":"{'embed': 0, 'block1': 0, 'block2': 'cpu', 'block3': 'disk', 'block4': 'disk', 'head': 'disk'}\non disk: ['block3.bias.dat', 'block3.weight.dat', 'block4.bias.dat', 'block4.weight.dat', 'head.bias.dat', 'head.weight.dat', 'index.json']\noutput (2, 1024) sha256 f7e524bc22109296ffd021627e57b418"},{"t":"Save and resume","w":"save_state, one epoch of training, load_state, the same epoch again: the losses repeat","i":"import torch\nfrom accelerate import Accelerator\n\ntorch.manual_seed(0)\nx = torch.randn(640, 8); y = x.sum(1, keepdim=True)\ndata = torch.utils.data.DataLoader(list(zip(x, y)), 32, shuffle=True)\nmodel = torch.nn.Linear(8, 1)\nopt = torch.optim.AdamW(model.parameters(), lr=0.05)\naccelerator = Accelerator()\nmodel, opt, data = accelerator.prepare(model, opt, data)\naccelerator.save_state(\"checkpoint\")\nfor attempt in (\"first\", \"again\"):\n    for step, (xb, yb) in enumerate(data):\n        loss = (model(xb) - yb).pow(2).mean()\n        accelerator.backward(loss); opt.step(); opt.zero_grad()\n        if step % 5 == 4:\n            print(f\"{attempt}  step {step:2d}  loss {loss.item()}\")\n    accelerator.load_state(\"checkpoint\")      # back to the saved state","o":"first  step  4  loss 8.634312629699707\nfirst  step  9  loss 3.8940281867980957\nfirst  step 14  loss 2.1404125690460205\nfirst  step 19  loss 1.102839469909668\nagain  step  4  loss 8.634312629699707\nagain  step  9  loss 3.8940281867980957\nagain  step 14  loss 2.1404125690460205\nagain  step 19  loss 1.102839469909668"},{"t":"Refused inputs","w":"Three mistakes a user can make, and the message each one gets","i":"import torch\nfrom accelerate import Accelerator, dispatch_model\n\ndef attempt(call):\n    try:\n        call()\n        print(\"accepted\")\n    except Exception as error:\n        print(f\"{type(error).__name__}: {error}\")\n\nattempt(lambda: Accelerator(mixed_precision=\"float16\"))\nattempt(lambda: Accelerator().load_state(\"no-such-folder\"))\nmodel = torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.Linear(4, 4))\nattempt(lambda: dispatch_model(model, {\"0\": \"cpu\", \"1\": \"disk\"}))","o":"ValueError: Unknown mixed_precision mode: float16. Choose between ['no', 'fp8', 'fp16', 'bf16']\nValueError: Tried to find no-such-folder but folder does not exist\nValueError: We need an `offload_dir` to dispatch this model according to this `device_map`, the following submodules need to be offloaded: 1."}]</script>
+            </div>
+            <ul class="gate">
+              <li><span>Inputs that both answer the same</span><b>6 / 6</b></li>
+              <li><span>Performance criteria of the run pass</span><b>4 / 4</b></li>
+              <li><span>Speed measured here, against the original</span><b class="t">0.96× to 1.05×</b></li>
             </ul>
           </div>
         </article>
@@ -5445,8 +5571,8 @@ def loads(s: str, /, *, parse_float: ParseFloat = float) -> dict[str, Any]:
      Which size. At first: the largest the window can show, held down to what the connection gives (how fast this
      page itself arrived, or else what the connection says of itself), with room to spare. As it plays: it steps down
      before it stalls (the film arrives slower than it plays and under two seconds are left), or after two stalls, or
-     when nothing has moved for eight seconds; it steps up only where no one sees a seam (in the first second, where
-     the film stands on its title, or when the visitor moves in the film or starts it again), and only if what arrived
+     when nothing has moved for eight seconds; it steps up only where no one sees a seam (in the first second, which
+     is black and silent, or when the visitor moves in the film or starts it again), and only if what arrived
      shows room for the larger size. A size the visitor chose is kept. While another size is fetched the picture as it
      stood is held on a canvas over the film, so that a change of size is not a moment of black. */
   (() => {
@@ -5464,7 +5590,7 @@ def loads(s: str, /, *, parse_float: ParseFloat = float) -> dict[str, Any]:
     let size = -1, chosen = -1, auto = !calm && !net.saveData, held = false, inView = false, moving = false, changing = false, stalls = [], seen = null, slow = 0, stuck = 0, gave = 0;
     v.removeAttribute('controls'); v.textContent = ''; v.muted = true; bar.hidden = false; start.hidden = false;      // the page's own bar takes the place of the browser's controls
     const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-    const length = () => v.duration || 75;
+    const length = () => v.duration || 100.6;
     const still = document.createElement('canvas'); still.hidden = true; still.setAttribute('aria-hidden', 'true'); view.insertBefore(still, start);      // the picture as it stood, over the film while another size is fetched
     const keep = () => { if (!v.videoWidth) return; try { still.width = v.videoWidth; still.height = v.videoHeight; still.getContext('2d').drawImage(v, 0, 0); still.hidden = false; } catch (e) {} };
     const shown = () => { if (!still.hidden && !changing && !v.seeking && v.readyState >= 2) still.hidden = true; };      // the new size has its picture of that moment
@@ -5490,7 +5616,7 @@ def loads(s: str, /, *, parse_float: ParseFloat = float) -> dict[str, Any]:
     let asked = null;      // when the film was last started, and how far it had arrived then
     const heard = () => { if (!asked || changing) return; const dt = (performance.now() - asked.now) / 1000; if (dt < .2) return;
       gave = Math.max(gave, (end() - asked.e) / dt * sizes[size].kbps);                               // what the connection gave since then: at a start the browser takes all it can get
-      if (v.currentTime < .9 && !v.paused && up()) asked = null; };                                   // in the first second the film stands on its title: a larger size there shows no seam
+      if (v.currentTime < .9 && !v.paused && up()) asked = null; };                                   // the first second is black and silent: a larger size there shows no seam
     v.addEventListener('play', () => { asked = { now: performance.now(), e: end() }; });
     ['progress', 'timeupdate'].forEach(e => v.addEventListener(e, heard));
     v.addEventListener('playing', () => view.classList.remove('busy'));
@@ -5754,7 +5880,8 @@ def loads(s: str, /, *, parse_float: ParseFloat = float) -> dict[str, Any]:
    Nothing here is needed to read a frame: without it the pictures stand at their middle, the first question stands
    answered, and the two frames that run code show the figures they showed before.
      [data-swp]   two renders of one view under a line that can be dragged (an <input type=range> over the picture,
-                  so it also answers to the keyboard); buttons choose the method and the view.
+                  so it also answers to the keyboard); buttons choose the method and the view (nerfstudio), or the
+                  model and the photograph (detectron2, where the page also counts the pixels in which the two differ).
      [data-chat]  recorded questions and the two programs' recorded answers, written out side by side, word by word.
      [data-rx]    the same small React app twice, on the original react package and on the rewritten one. What is done
                   in one is done in the other, and after each step the two documents are compared.
@@ -5785,8 +5912,19 @@ def loads(s: str, /, *, parse_float: ParseFloat = float) -> dict[str, Any]:
     range.addEventListener('pointerdown', hold); range.addEventListener('keydown', hold);
     root.addEventListener('click', e => { const b = e.target.closest('button[data-m],button[data-v]'); if (!b) return;
       if (b.dataset.m) { m = b.dataset.m; press(ms, b); } else { v = b.dataset.v; press(vs, b); }
-      $$('img[data-k]', root).forEach(i => { i.src = `${at}${m}-${v}-${i.dataset.k}.webp`; i.alt = alt[i.dataset.k].replace('%m', psnr[m][2]); });
-      root.querySelector('[data-p=o]').textContent = psnr[m][0]; root.querySelector('[data-p=n]').textContent = psnr[m][1]; });
+      const p = psnr[m + '-' + v] || psnr[m];      // the figures and names of this method on this view, or of the method on every view
+      $$('img[data-k]', root).forEach(i => { i.src = i.dataset.per === 'v' ? `${at}${v}-${i.dataset.k}.webp` : `${at}${m}-${v}-${i.dataset.k}.webp`; i.alt = alt[i.dataset.k].replace('%m', p[2]).replace('%p', p[3] || ''); });      // data-per="v": a picture of the view alone, the same for every method
+      root.querySelector('[data-p=o]').textContent = p[0]; root.querySelector('[data-p=n]').textContent = p[1]; });
+    /* canvas[data-diff] (detectron2): the pixels in which the two pictures under the line differ, white on black, and
+       how many they are, counted here from the pictures as this page shows them. Where the browser will not let a
+       page read its pictures (a page opened from a file), the count the experiment found stays. */
+    const cv = root.querySelector('canvas[data-diff]'), told = root.querySelector('[data-d]'), none = root.querySelector('[data-same]'), pair = ['orig', 'nano'].map(k => view.querySelector(`img[data-k=${k}]`));
+    const diff = () => { const [a, b] = pair; if (!(a.complete && b.complete && a.naturalWidth && a.naturalWidth === b.naturalWidth && a.naturalHeight === b.naturalHeight)) return;
+      try { const w = a.naturalWidth, h = a.naturalHeight, px = i => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, w, h).data; };
+        const p = px(a), q = px(b); cv.width = w; cv.height = h; const g = cv.getContext('2d'), out = g.createImageData(w, h), o = out.data; let d = 0;
+        for (let k = 0; k < p.length; k += 4) { const x = p[k] !== q[k] || p[k + 1] !== q[k + 1] || p[k + 2] !== q[k + 2]; if (x) d++; o[k] = o[k + 1] = o[k + 2] = x ? 255 : 0; o[k + 3] = 255; }
+        g.putImageData(out, 0, 0); told.textContent = `${n(d)} of ${n(w * h)}`; none.hidden = d > 0; } catch (e) {} };
+    if (cv) { pair.forEach(i => i.addEventListener('load', diff)); diff(); }
     if (!still) view.classList.add('auto');
   });
 

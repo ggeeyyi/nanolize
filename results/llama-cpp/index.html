@@ -555,6 +555,11 @@ button{font:inherit;color:inherit}
 .swp-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
 .swp-side figure{margin:0}
 .swp-side img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:10px;background:#fff}
+.swp-side canvas{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:10px;background:#000;box-shadow:inset 0 0 0 1px var(--line)}      /* the pixels in which the two pictures differ (detectron2): white on black, */
+.swp-side .dif{position:relative}      /* and over the black, while there are none, a word that says so */
+.swp-side .dif i{position:absolute;left:0;right:0;top:0;aspect-ratio:1;display:grid;place-items:center;font-family:var(--mono);font-style:normal;font-size:var(--text-1);letter-spacing:var(--tracking-micro);color:var(--green)}
+.swp-side .dif i[hidden]{display:none}
+.swp-side figcaption b{display:block;font-weight:var(--w-medium);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .swp-side figcaption{margin-top:6px;font-family:var(--mono);font-size:var(--text-1);line-height:var(--leading-label);letter-spacing:var(--tracking-micro);color:var(--ink-3)}
 .swp-side .seg,.swp-num{grid-column:1/-1}
 .swp-side .seg{display:none} .js .swp-side .seg{display:flex}
@@ -673,7 +678,7 @@ button{font:inherit;color:inherit}
   .figs{grid-template-rows:none}
 }
 @media (max-width:519px){
-  /* a phone: the tabs are one row that scrolls (fifteen of two lines would fill the screen), the mark and the name as in
+  /* a phone: the tabs are one row that scrolls (seventeen of two lines would fill the screen), the mark and the name as in
      the terminal's line; the homepage's script brings the tab that is shown to the middle of the row */
   .tabs{flex-wrap:nowrap;justify-content:flex-start;gap:6px;margin-inline:-16px;padding:2px 16px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
   .tabs::-webkit-scrollbar{display:none}
@@ -828,7 +833,7 @@ button{font:inherit;color:inherit}
 
 /* foot */
 /* ---------- the film (design 28): the last section. Its ground is the film's own black, and the section fades into it
-   from the page's ground, so the picture has no edge; the film itself begins on its title, on that black ---------- */
+   from the page's ground, so the picture has no edge; the film itself begins as stars coming up out of that black ---------- */
 .film{padding-bottom:0}
 .film-stage{margin-top:clamp(4px,1vw,12px);padding:clamp(48px,7vw,96px) 0 clamp(40px,6vw,80px);background:linear-gradient(var(--bg),#000 clamp(48px,7vw,96px),#000 calc(100% - clamp(40px,6vw,80px)),var(--bg))}      /* the ground is black before the picture begins and until the bar has ended: no edge on any side */
 .film-view{position:relative;max-width:1216px;margin-inline:auto;background:#000}
@@ -1087,6 +1092,23 @@ figure{margin:0}
 .cs-out.two>div{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .cs-out.two .k{color:var(--ink-3)}
 @media (max-width:640px){.cs-out.two{grid-template-columns:minmax(0,1fr)}}
+
+/* a chart of two series over the same steps (the repositories that train: detectron2, accelerate): the original's
+   values as a broad grey line, the nano code's as a thin green one with a dot at each value, on top of it */
+.lcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,24px);max-width:1080px;margin:clamp(30px,4vw,52px) auto 0}
+.lcs.one{grid-template-columns:minmax(0,1fr);max-width:720px}
+.lc{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:clamp(14px,1.8vw,20px)}
+.lc svg{display:block;width:100%;height:auto;overflow:visible}
+.lc .grid{stroke:var(--line-2);stroke-width:1}
+.lc text{font-family:var(--mono);font-size:10.5px;fill:var(--ink-3)}
+.lc .o{fill:none;stroke:var(--mute);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.lc .n{fill:none;stroke:var(--green);stroke-width:1.5;stroke-linejoin:round}
+.lc circle{fill:var(--green)}
+.lc figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin-top:12px}
+.lc figcaption b{font-weight:var(--w-medium);color:var(--ink-2)}
+.lc figcaption span{color:var(--green)}
+.lcs+.legend,.legend+.lcs{margin-top:clamp(16px,2vw,24px)}
+@media (max-width:759px){.lcs{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -1521,7 +1543,8 @@ model: NULL</pre></div>
    Nothing here is needed to read a frame: without it the pictures stand at their middle, the first question stands
    answered, and the two frames that run code show the figures they showed before.
      [data-swp]   two renders of one view under a line that can be dragged (an <input type=range> over the picture,
-                  so it also answers to the keyboard); buttons choose the method and the view.
+                  so it also answers to the keyboard); buttons choose the method and the view (nerfstudio), or the
+                  model and the photograph (detectron2, where the page also counts the pixels in which the two differ).
      [data-chat]  recorded questions and the two programs' recorded answers, written out side by side, word by word.
      [data-rx]    the same small React app twice, on the original react package and on the rewritten one. What is done
                   in one is done in the other, and after each step the two documents are compared.
@@ -1552,8 +1575,19 @@ model: NULL</pre></div>
     range.addEventListener('pointerdown', hold); range.addEventListener('keydown', hold);
     root.addEventListener('click', e => { const b = e.target.closest('button[data-m],button[data-v]'); if (!b) return;
       if (b.dataset.m) { m = b.dataset.m; press(ms, b); } else { v = b.dataset.v; press(vs, b); }
-      $$('img[data-k]', root).forEach(i => { i.src = `${at}${m}-${v}-${i.dataset.k}.webp`; i.alt = alt[i.dataset.k].replace('%m', psnr[m][2]); });
-      root.querySelector('[data-p=o]').textContent = psnr[m][0]; root.querySelector('[data-p=n]').textContent = psnr[m][1]; });
+      const p = psnr[m + '-' + v] || psnr[m];      // the figures and names of this method on this view, or of the method on every view
+      $$('img[data-k]', root).forEach(i => { i.src = i.dataset.per === 'v' ? `${at}${v}-${i.dataset.k}.webp` : `${at}${m}-${v}-${i.dataset.k}.webp`; i.alt = alt[i.dataset.k].replace('%m', p[2]).replace('%p', p[3] || ''); });      // data-per="v": a picture of the view alone, the same for every method
+      root.querySelector('[data-p=o]').textContent = p[0]; root.querySelector('[data-p=n]').textContent = p[1]; });
+    /* canvas[data-diff] (detectron2): the pixels in which the two pictures under the line differ, white on black, and
+       how many they are, counted here from the pictures as this page shows them. Where the browser will not let a
+       page read its pictures (a page opened from a file), the count the experiment found stays. */
+    const cv = root.querySelector('canvas[data-diff]'), told = root.querySelector('[data-d]'), none = root.querySelector('[data-same]'), pair = ['orig', 'nano'].map(k => view.querySelector(`img[data-k=${k}]`));
+    const diff = () => { const [a, b] = pair; if (!(a.complete && b.complete && a.naturalWidth && a.naturalWidth === b.naturalWidth && a.naturalHeight === b.naturalHeight)) return;
+      try { const w = a.naturalWidth, h = a.naturalHeight, px = i => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, w, h).data; };
+        const p = px(a), q = px(b); cv.width = w; cv.height = h; const g = cv.getContext('2d'), out = g.createImageData(w, h), o = out.data; let d = 0;
+        for (let k = 0; k < p.length; k += 4) { const x = p[k] !== q[k] || p[k + 1] !== q[k + 1] || p[k + 2] !== q[k + 2]; if (x) d++; o[k] = o[k + 1] = o[k + 2] = x ? 255 : 0; o[k + 3] = 255; }
+        g.putImageData(out, 0, 0); told.textContent = `${n(d)} of ${n(w * h)}`; none.hidden = d > 0; } catch (e) {} };
+    if (cv) { pair.forEach(i => i.addEventListener('load', diff)); diff(); }
     if (!still) view.classList.add('auto');
   });
 
