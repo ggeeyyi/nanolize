@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>rea, nanolized · nanolize</title>
-<meta name="description" content="nanolize kept the core of rea, with the modules that read executable headers, and rewrote it: 96.9% fewer source tokens in the repository. The nano code passes 8 of 8 frozen behavior check groups and reads ELF, PE, Mach-O and universal binaries as the original does.">
+<meta name="description" content="nanolize kept the core of rea and rewrote 72 modules of its domain and kernel layers: 96.9% fewer source tokens in the repository. The nano code passes 8 of 8 frozen behavior check groups, and its functions that read ELF, PE and DOS MZ headers answer 26 released executables as the original's do.">
 <meta name="theme-color" content="#050607">
 <link rel="icon" href="data:image/png;base64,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">
 <style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -1273,12 +1273,12 @@ figure{margin:0}
   <section class="rhead">
     <div class="wrap">
       <p class="chip"><i></i><a href="../../#repos">Demos</a><span>/</span>rea</p>
-      <h1 class="h2 grad">A rewritten header reader reads executables the same.</h1>
-      <p class="sub">rea is a reverse-engineering toolkit of a million lines. Asked for its core only, <i class="nz">nanolize</i> kept the domain core: the modules that read from the first bytes of an executable what format it is and which machine it is for, with the values they rest on. It rewrote those 72 modules and left the rest out: the repository's source has 96.9% fewer tokens. The nano code passes all 8 frozen check groups. Handed 26 released executables that no test uses, it answers each one as the original does.</p>
+      <h1 class="h2 grad">Rewritten header functions read executables the same.</h1>
+      <p class="sub">rea is a reverse-engineering toolkit of a million lines. Asked for its core only, <i class="nz">nanolize</i> rewrote 72 modules of its domain and kernel layers, kept what they lean on and left the rest out: the repository's source has 96.9% fewer tokens. The nano code passes all 8 frozen check groups. Handed 26 released executables that no test uses, its functions that read ELF, PE and DOS MZ headers answer each one as the original's do.</p>
       <article class="case" data-reveal>
         <header>
           <div><h3>rea</h3><span class="m">Reverse-engineering toolkit, one CLI and MCP server</span></div>
-          <p class="std"><span class="m">accepted on</span>Reads the same format and architecture from an executable</p>
+          <p class="std"><span class="m">accepted on</span>The same answers from its header functions, for the same executable</p>
         </header>
         <div class="figs">
           <p class="big"><b class="num">−96.9<small>%</small></b><span class="m">tokens of source code in the repository</span></p>
@@ -1296,7 +1296,7 @@ figure{margin:0}
         <div class="rule"></div>
         <div class="shots viz">
           <div class="rl" data-rea="img/">
-            <p class="m">The two readers, running here: pick an executable, or try one of your own</p>
+            <p class="m">The header functions of each, running here: pick an executable, or try one of your own</p>
             <div class="rl-pick seg" role="group" aria-label="An executable to read"><label class="rl-drop"><input type="file" aria-label="An executable of your own: it is read in this window and sent nowhere">your own file</label></div>
             <div class="rl-hex"><code></code><span class="m"></span></div>
             <div class="ab">
@@ -1306,19 +1306,18 @@ figure{margin:0}
             <p class="eq m"><i></i><span></span></p>
           </div>
           <div class="was">
-          <p class="m">26 released executables, none of them in a test: read as the original reads them</p>
-          <div class="hx" role="img" aria-label="A row for each format: the bytes its files begin with, the architectures the nano code read, and how many files gave the original's answer. ELF, 18 files: x86_64 (1), arm64 (1), arm (3), x86 (1), mips (8), powerpc (2), riscv (1), one for s390x, refused by both; PE, 4 files: x86_64 (1), arm64 (1), x86 (2); DOS MZ, 1 files: x86 (1); Mach-O, 2 files: x86_64 (1), arm64 (1); universal, 1 files: x86_64 + arm64 (1).">
-            <div><code>7F 45 4C 46</code><b>ELF</b><span><i>x86_64</i><i>arm64</i><i>arm ×3</i><i>x86</i><i>mips ×8</i><i>powerpc ×2</i><i>riscv</i><i class="no">s390x: refused by both</i></span><em>18 / 18</em></div>
+          <p class="m">26 released executables, none of them in a test: the header functions answer as the original's</p>
+          <div class="hx" role="img" aria-label="A row for each format: the bytes its files begin with, what the nano code's functions read, and how many files gave the original's answers. ELF, 18 files: x86_64 (1), arm64 (1), arm (3), x86 (1), mips (8), powerpc (2), riscv (1), and one for s390x, whose family neither names; PE, 4 files: x86_64 (1), arm64 (1), x86 (2); DOS MZ, 1 file; Mach-O, 3 files, which these functions do not read: both refuse them the same way.">
+            <div><code>7F 45 4C 46</code><b>ELF</b><span><i>x86_64</i><i>arm64</i><i>arm ×3</i><i>x86</i><i>mips ×8</i><i>powerpc ×2</i><i>riscv</i><i class="no">s390x: no family named by either</i></span><em>18 / 18</em></div>
             <div><code>4D 5A</code><b>PE</b><span><i>x86_64</i><i>arm64</i><i>x86 ×2</i></span><em>4 / 4</em></div>
-            <div><code>4D 5A</code><b>DOS MZ</b><span><i>x86</i></span><em>1 / 1</em></div>
-            <div><code>CF FA ED FE</code><b>Mach-O</b><span><i>x86_64</i><i>arm64</i></span><em>2 / 2</em></div>
-            <div><code>CA FE BA BE</code><b>universal</b><span><i>x86_64 + arm64</i></span><em>1 / 1</em></div>
+            <div><code>4D 5A</code><b>DOS MZ</b><span><i>no Windows header</i></span><em>1 / 1</em></div>
+            <div><code>CF FA ED FE</code><b>Mach-O</b><span><i class="no">not read by these functions: refused by both</i></span><em>3 / 3</em></div>
           </div>
           </div>
           <ul class="gate">
             <li><span>Released executables answered as the original answers</span><b>26 / 26</b></li>
-            <li><span>Damaged headers refused in the original's words</span><b>26 / 26</b></li>
-            <li><span>Install steps pass: dependencies, pack, install the package</span><b>3 / 3</b></li>
+            <li><span>Damaged headers answered as the original answers</span><b>26 / 26</b></li>
+            <li><span>Domain and kernel tests that start there: cases with the original's result</span><b>961 / 961</b></li>
           </ul>
         </div>
       </article>
@@ -1329,11 +1328,11 @@ figure{margin:0}
     <div class="wrap">
       <div class="head">
         <h2 class="h2 grad">Twenty-six released executables, read the same.</h2>
-        <p class="lede">None of them is in any test. The original and the nano code were handed the same files and the same damaged headers, afterwards, and their answers were compared in full.</p>
+        <p class="lede">None of them is in any test. The original and the nano code were handed the same files and the same damaged headers, and the answers of their header functions were compared in full.</p>
       </div>
       <div class="scroll">
         <table class="rt">
-          <thead><tr><th scope="col">format</th><th scope="col">architecture, as read</th><th scope="col">executables</th><th scope="col">against the original</th></tr></thead>
+          <thead><tr><th scope="col">format</th><th scope="col">what the functions read</th><th scope="col">executables</th><th scope="col">against the original</th></tr></thead>
           <tbody>
             <tr><th scope="row">ELF</th><td data-l="read as">x86_64</td><td class="w" data-l="executables"><code>jq-linux-amd64</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
             <tr><th scope="row">ELF</th><td data-l="read as">arm64</td><td class="w" data-l="executables"><code>jq-linux-arm64</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
@@ -1342,21 +1341,19 @@ figure{margin:0}
             <tr><th scope="row">ELF</th><td data-l="read as">mips</td><td class="w" data-l="executables"><code>jq-linux-mips</code>, <code>jq-linux-mips64</code>, <code>jq-linux-mips64el</code>, <code>jq-linux-mips64r6</code>, <code>jq-linux-mips64r6el</code>, <code>jq-linux-mipsel</code>, <code>jq-linux-mipsr6</code>, <code>jq-linux-mipsr6el</code></td><td data-l="against the original"><span class="v"><b class="ok">8 / 8</b></span></td></tr>
             <tr><th scope="row">ELF</th><td data-l="read as">powerpc</td><td class="w" data-l="executables"><code>jq-linux-powerpc</code>, <code>jq-linux-ppc64el</code></td><td data-l="against the original"><span class="v"><b class="ok">2 / 2</b></span></td></tr>
             <tr><th scope="row">ELF</th><td data-l="read as">riscv</td><td class="w" data-l="executables"><code>jq-linux-riscv64</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
-            <tr><th scope="row">ELF</th><td data-l="read as">refused: not an architecture rea reads</td><td class="w" data-l="executables"><code>jq-linux-s390x</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
+            <tr><th scope="row">ELF</th><td data-l="read as">no family named: machine 22</td><td class="w" data-l="executables"><code>jq-linux-s390x</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
             <tr><th scope="row">PE</th><td data-l="read as">x86_64</td><td class="w" data-l="executables"><code>jq-windows-amd64.exe</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
             <tr><th scope="row">PE</th><td data-l="read as">arm64</td><td class="w" data-l="executables"><code>jq-windows-arm64.exe</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
             <tr><th scope="row">PE</th><td data-l="read as">x86</td><td class="w" data-l="executables"><code>jq-windows-i386.exe</code>, <code>Newtonsoft.Json.dll</code></td><td data-l="against the original"><span class="v"><b class="ok">2 / 2</b></span></td></tr>
-            <tr><th scope="row">DOS MZ</th><td data-l="read as">x86</td><td class="w" data-l="executables"><code>upx-dos.exe</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
-            <tr><th scope="row">Mach-O</th><td data-l="read as">x86_64</td><td class="w" data-l="executables"><code>jq-macos-amd64</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
-            <tr><th scope="row">Mach-O</th><td data-l="read as">arm64</td><td class="w" data-l="executables"><code>jq-macos-arm64</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
-            <tr><th scope="row">Mach-O universal</th><td data-l="read as">x86_64 + arm64</td><td class="w" data-l="executables"><code>ninja-mac-universal</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
+            <tr><th scope="row">DOS MZ</th><td data-l="read as">the DOS header, no Windows header</td><td class="w" data-l="executables"><code>upx-dos.exe</code></td><td data-l="against the original"><span class="v"><b class="ok">1 / 1</b></span></td></tr>
+            <tr><th scope="row">Mach-O</th><td data-l="read as">not read: refused by both</td><td class="w" data-l="executables"><code>jq-macos-amd64</code>, <code>jq-macos-arm64</code>, <code>ninja-mac-universal</code></td><td data-l="against the original"><span class="v"><b class="ok">3 / 3</b></span></td></tr>
           </tbody>
           <tfoot>
             <tr><th scope="row">All executables</th><td></td><td></td><td data-l="against the original"><span class="v"><b class="ok">26 / 26</b></span></td></tr>
           </tfoot>
         </table>
       </div>
-      <p class="after">For MIPS, PowerPC and RISC-V the reader also reports the word size, the byte order and the ELF flags, and those are the same too. Neither version reads s390x: both refuse that file, in the same words.</p>
+      <p class="after">For an ELF file the functions give the word size, the byte order, the machine, the flags and every program header; for a PE file the machine and the optional header: 1,152 answers for the 26 files, each the same in both. The three Mach-O files are not read by these functions, which refuse them the same way in both.</p>
 
       <h3 class="sub-h">Damaged headers</h3>
       <div class="scroll">
@@ -1374,13 +1371,13 @@ figure{margin:0}
           </tfoot>
         </table>
       </div>
-      <p class="after">Every one is refused, and the nano code gives the original's message word for word, for example “truncated ELF header: an ELF64 header needs 64 bytes; the file has 20”.</p>
+      <p class="after">The functions answer every one of them the same in both, and where they refuse they say it in the same words, for example “truncated ELF header: an ELF64 header needs 64 bytes; the file has 20”.</p>
 
       <ul class="kv">
         <li><span class="m">executables</span><span>jq 1.8.2 (22), UPX 5.3.1 (2), ninja 1.13.2 (1), Json.NET 13.0.3 (1), as released</span></li>
-        <li><span class="m">compared</span><span>The complete answer of the reader, <code>parseExecutableHeader</code>, for an x86-64 host and for an arm64 host</span></li>
+        <li><span class="m">compared</span><span>The complete answers of the 16 header functions both have, <code>readElfFixedHeader</code>, <code>readElfProgramHeader</code>, <code>readPeCoffHeader</code> and <code>readPeOptionalHeader</code> among them; each file whole, and as its first 4,096 bytes</span></li>
+        <li><span class="m">every machine value</span><span><code>elfArchitecture</code> called with each value of the machine field, 196,608 calls: the same in both</span></li>
         <li><span class="m">the original twice</span><span>Its second run gives the same answers</span></li>
-        <li><span class="m">rea's four test files</span><span>Run again on both: all 75 cases pass</span></li>
         <li><span class="m">environment</span><span>Node 22.23.5, each version with the dependencies of its own lockfile</span></li>
       </ul>
     </div>
@@ -1392,21 +1389,17 @@ figure{margin:0}
         <h2 class="h2 grad">Eight check groups, frozen first.</h2>
         <p class="lede">Every group was frozen on the original before any nano code was written. The nano code passes all 8.</p>
       </div>
-      <h3 class="sub-h">Installed from nothing</h3>
+      <h3 class="sub-h">The repository's tests of the two layers</h3>
       <div class="scroll">
         <table class="rt">
-          <thead><tr><th scope="col">step</th><th scope="col">what it does</th><th scope="col">on the nano code</th></tr></thead>
+          <thead><tr><th scope="col">tests</th><th scope="col">test files</th><th scope="col">cases</th><th scope="col">with the original's result</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Install the dependencies</th><td class="w" data-l="what">npm, from the lockfile</td><td data-l="nano"><span class="v"><b class="ok">pass</b></span></td></tr>
-            <tr><th scope="row">Pack</th><td class="w" data-l="what"><code>npm pack</code> writes the package</td><td data-l="nano"><span class="v"><b class="ok">pass</b></span></td></tr>
-            <tr><th scope="row">Install the package</th><td class="w" data-l="what">From the file that was packed</td><td data-l="nano"><span class="v"><b class="ok">pass</b></span></td></tr>
+            <tr><th scope="row">Domain and kernel<span>every test file of the two layers that starts in the nano repository</span></th><td data-l="test files">70</td><td data-l="cases">961</td><td data-l="same"><span class="v"><b class="ok">961 / 961</b></span></td></tr>
+            <tr><th scope="row">Among them<span>the header, archive and kernel tests its README names</span></th><td data-l="test files">11</td><td data-l="cases">74</td><td data-l="same"><span class="v"><b class="ok">74 / 74</b></span></td></tr>
           </tbody>
-          <tfoot>
-            <tr><th scope="row">All steps</th><td></td><td data-l="nano"><span class="v"><b class="ok">3 / 3</b></span></td></tr>
-          </tfoot>
         </table>
       </div>
-      <p class="after">Every step runs in a new, empty directory. The release build is not among the steps: the original's own did not run on the machine that was used.</p>
+      <p class="after">Run afterwards on both. The other 575 test files of the two layers import a module that is not in the nano repository and do not start there.</p>
     </div>
   </section>
 
@@ -1623,12 +1616,7 @@ figure{margin:0}
   $$('[data-rea]').forEach(root => first(root, () => {
     const at = root.dataset.rea, pick = root.querySelector('.rl-pick'), hex = root.querySelector('.rl-hex code'), name = root.querySelector('.rl-hex span'),
       outs = $$('.ab [data-o]', root), eq = root.querySelector('.eq'), say = eq.querySelector('span'), file = root.querySelector('input[type=file]'), drop = root.querySelector('.rl-drop');
-    const FORMAT = { elf: 'ELF', pe: 'PE', 'dos-mz': 'DOS MZ', 'mach-o': 'Mach-O', 'mach-o-universal': 'Mach-O universal' }, hx = (v, w) => '0x' + v.toString(16).padStart(w, '0');
-    const words = r => { if (!r.ok) return ['not read', String(r.error)]; const v = r.value, uni = v.format === 'mach-o-universal', fam = v.mips || v.powerpc || v.riscv;      // the headline and the line under it
-      const more = v.format === 'elf' ? (fam ? `${fam.elfClass}-bit, ${fam.byteOrder}-endian, e_flags ${hx(fam.flags, 8)}` : '')
-        : v.format === 'pe' ? [`machine ${hx(v.peMachine, 4)}`, v.executableRole, v.managed ? 'managed (.NET)' : 'native'].filter(Boolean).join(', ')
-        : uni ? `${v.universalContainerKind}, ${v.universalSlices.length} slices` : '';
-      return [`${FORMAT[v.format] || v.format} · ${uni ? v.availableArchitectures.join(' + ') : v.architecture}`, more]; };
+    const words = r => r.says || ['not read', String(r.error || '')];      // what each bundle's driver says of its own tree's answers: a headline and the line under it
     Promise.all([load(at + 'rea-orig.js'), load(at + 'rea-nano.js'), load(at + 'rea-samples.js')]).then(() => {
       const R = window.__nanolizeRea, libs = [R.orig, R.nano], samples = R.samples; let timer = 0, k = -1, hands = false;
       const read = (bytes, size, label) => { const res = libs.map(lib => { try { return lib.read(bytes, size, 'x64'); } catch (err) { return { ok: false, error: 'the reader threw: ' + err.message }; } });

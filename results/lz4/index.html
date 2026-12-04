@@ -1696,12 +1696,7 @@ one bit flipped, at 500 places   -&gt; -1: 0 times, -2: 49, -3: 41, other errors
   $$('[data-rea]').forEach(root => first(root, () => {
     const at = root.dataset.rea, pick = root.querySelector('.rl-pick'), hex = root.querySelector('.rl-hex code'), name = root.querySelector('.rl-hex span'),
       outs = $$('.ab [data-o]', root), eq = root.querySelector('.eq'), say = eq.querySelector('span'), file = root.querySelector('input[type=file]'), drop = root.querySelector('.rl-drop');
-    const FORMAT = { elf: 'ELF', pe: 'PE', 'dos-mz': 'DOS MZ', 'mach-o': 'Mach-O', 'mach-o-universal': 'Mach-O universal' }, hx = (v, w) => '0x' + v.toString(16).padStart(w, '0');
-    const words = r => { if (!r.ok) return ['not read', String(r.error)]; const v = r.value, uni = v.format === 'mach-o-universal', fam = v.mips || v.powerpc || v.riscv;      // the headline and the line under it
-      const more = v.format === 'elf' ? (fam ? `${fam.elfClass}-bit, ${fam.byteOrder}-endian, e_flags ${hx(fam.flags, 8)}` : '')
-        : v.format === 'pe' ? [`machine ${hx(v.peMachine, 4)}`, v.executableRole, v.managed ? 'managed (.NET)' : 'native'].filter(Boolean).join(', ')
-        : uni ? `${v.universalContainerKind}, ${v.universalSlices.length} slices` : '';
-      return [`${FORMAT[v.format] || v.format} · ${uni ? v.availableArchitectures.join(' + ') : v.architecture}`, more]; };
+    const words = r => r.says || ['not read', String(r.error || '')];      // what each bundle's driver says of its own tree's answers: a headline and the line under it
     Promise.all([load(at + 'rea-orig.js'), load(at + 'rea-nano.js'), load(at + 'rea-samples.js')]).then(() => {
       const R = window.__nanolizeRea, libs = [R.orig, R.nano], samples = R.samples; let timer = 0, k = -1, hands = false;
       const read = (bytes, size, label) => { const res = libs.map(lib => { try { return lib.read(bytes, size, 'x64'); } catch (err) { return { ok: false, error: 'the reader threw: ' + err.message }; } });

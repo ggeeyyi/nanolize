@@ -1274,7 +1274,7 @@ figure{margin:0}
     <div class="wrap">
       <p class="chip"><i></i><a href="../../#repos">Demos</a><span>/</span>LongLive</p>
       <h1 class="h2 grad">LongLive generates the same video.</h1>
-      <p class="sub">The owner of LongLive asked for inference only. <i class="nz">nanolize</i> left training out and rewrote the rest with 72.3% fewer tokens. The nano code passes every frozen check and is no slower. Run again on one GPU, it hands the video encoder the same frames as the original, bit for bit, in all three inference modes.</p>
+      <p class="sub">The owner of LongLive asked for inference only. <i class="nz">nanolize</i> left training out and rewrote the rest with 72.3% fewer tokens. The nano code passes every frozen check and is no slower. On one GPU it hands the video encoder the same frames as the original, bit for bit, in all three inference modes.</p>
       <article class="case" data-reveal>
         <header>
           <div><h3>LongLive</h3><span class="m">Real-time interactive long video generation</span></div>
@@ -1314,8 +1314,8 @@ figure{margin:0}
           </div>
           <ul class="gate">
             <li><span>Frames before encoding, the same as the original's</span><b>5,730 / 5,730</b></li>
-            <li><span>Encoded videos, mean PSNR <small>(the original twice: 36.1 to 41.1 dB)</small></span><b class="t">35.7 to 41.2 dB</b></li>
-            <li><span>One block generated on an H100 <small>(original 0.582 s)</small></span><b>0.559 s</b></li>
+            <li><span>Encoded videos, mean PSNR <small>(the original twice: 35.9 to 41.3 dB)</small></span><b class="t">35.7 to 41.1 dB</b></li>
+            <li><span>One block generated on an H100 <small>(original 0.580 s)</small></span><b class="t">0.582 s</b></li>
           </ul>
         </div>
       </article>
@@ -1326,42 +1326,42 @@ figure{margin:0}
     <div class="wrap">
       <div class="head">
         <h2 class="h2 grad">Three modes, the same frames.</h2>
-        <p class="lede">The original and the nano code generate from the same prompts and seeds on one GPU. The run compared the two decoded videos of each mode. Afterwards the frames were compared before the encoder.</p>
+        <p class="lede">The original and the nano code generate from the same prompts and seeds on one GPU. The frames were compared before the video encoder, and the videos after it.</p>
       </div>
       <div class="scroll">
         <table class="rt">
           <thead><tr><th scope="col">mode</th><th scope="col">length</th><th scope="col">frames compared</th><th scope="col">mean PSNR</th><th scope="col">worst frame</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Base generation<span>one prompt</span></th><td data-l="length">30 s, 120 latent frames</td><td data-l="frames compared"><span class="v"><b class="ok">477 / 477</b></span></td><td data-l="mean PSNR">39.18 dB</td><td data-l="worst frame">37.58 dB</td></tr>
-            <tr><th scope="row">Interactive<span>the prompt changes five times</span></th><td data-l="length">60 s, 240 latent frames</td><td data-l="frames compared"><span class="v"><b class="ok">957 / 957</b></span></td><td data-l="mean PSNR">39.20 dB</td><td data-l="worst frame">36.13 dB</td></tr>
-            <tr><th scope="row">Infinity<span>one long video</span></th><td data-l="length">90 s, 360 latent frames</td><td data-l="frames compared"><span class="v"><b class="ok">1,431 / 1,431</b></span></td><td data-l="mean PSNR">41.32 dB</td><td data-l="worst frame">38.70 dB</td></tr>
+            <tr><th scope="row">Base generation<span>one prompt</span></th><td data-l="length">30 s, 120 latent frames</td><td data-l="frames compared"><span class="v"><b class="ok">477 / 477</b></span></td><td data-l="mean PSNR">39.18 dB</td><td data-l="worst frame">37.54 dB</td></tr>
+            <tr><th scope="row">Interactive<span>the prompt changes five times</span></th><td data-l="length">60 s, 240 latent frames</td><td data-l="frames compared"><span class="v"><b class="ok">957 / 957</b></span></td><td data-l="mean PSNR">39.30 dB</td><td data-l="worst frame">36.16 dB</td></tr>
+            <tr><th scope="row">Infinity<span>one long video</span></th><td data-l="length">90 s, 360 latent frames</td><td data-l="frames compared"><span class="v"><b class="ok">1,431 / 1,431</b></span></td><td data-l="mean PSNR">40.12 dB</td><td data-l="worst frame">38.67 dB</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="after">Both videos have the same number of frames, and every prompt change falls on the same frame. At about 40 dB the two cannot be told apart by eye.</p>
+      <p class="after">The first video of each mode, decoded. Both videos have the same number of frames, and every prompt change falls on the same frame. At about 40 dB the two cannot be told apart by eye.</p>
 
       <h3 class="sub-h">Before the encoder</h3>
       <div class="scroll">
         <table class="rt">
           <thead><tr><th scope="col">mode</th><th scope="col">frames handed to the encoder, nano against the original</th><th scope="col">the original against itself</th><th scope="col">decoded video, nano against the original</th><th scope="col">the original against itself</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Base generation</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">identical</b><i>2 videos of 477 frames</i></span></td><td data-l="frames, the original against itself"><span class="v"><b>identical</b><i>2 videos of 477 frames</i></span></td><td data-l="decoded, nano against the original"><span class="v"><b>39.2 and 35.7 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>39.3 and 36.1 dB</b></span></td></tr>
-            <tr><th scope="row">Interactive</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">identical</b><i>2 videos of 957 frames</i></span></td><td data-l="frames, the original against itself"><span class="v"><b>identical</b><i>2 videos of 957 frames</i></span></td><td data-l="decoded, nano against the original"><span class="v"><b>39.2 and 41.2 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>39.2 and 41.1 dB</b></span></td></tr>
-            <tr><th scope="row">Infinity</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">identical</b><i>2 videos of 1,431 frames</i></span></td><td data-l="frames, the original against itself"><span class="v"><b>identical</b><i>2 videos of 1,431 frames</i></span></td><td data-l="decoded, nano against the original"><span class="v"><b>40.2 and 36.9 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>40.1 and 36.9 dB</b></span></td></tr>
+            <tr><th scope="row">Base generation</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">identical</b><i>2 videos of 477 frames</i></span></td><td data-l="frames, the original against itself"><span class="v"><b>identical</b><i>2 videos of 477 frames</i></span></td><td data-l="decoded, nano against the original"><span class="v"><b>39.2 and 35.7 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>39.2 and 35.9 dB</b></span></td></tr>
+            <tr><th scope="row">Interactive</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">identical</b><i>2 videos of 957 frames</i></span></td><td data-l="frames, the original against itself"><span class="v"><b>identical</b><i>2 videos of 957 frames</i></span></td><td data-l="decoded, nano against the original"><span class="v"><b>39.3 and 41.1 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>39.4 and 41.3 dB</b></span></td></tr>
+            <tr><th scope="row">Infinity</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">identical</b><i>2 videos of 1,431 frames</i></span></td><td data-l="frames, the original against itself"><span class="v"><b>identical</b><i>2 videos of 1,431 frames</i></span></td><td data-l="decoded, nano against the original"><span class="v"><b>40.1 and 36.6 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>40.2 and 36.6 dB</b></span></td></tr>
           </tbody>
           <tfoot>
-            <tr><th scope="row">All six videos</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">5,730 / 5,730</b></span></td><td data-l="frames, the original against itself"><span class="v"><b>5,730 / 5,730</b></span></td><td data-l="decoded, nano against the original"><span class="v"><b>35.7 to 41.2 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>36.1 to 41.1 dB</b></span></td></tr>
+            <tr><th scope="row">All six videos</th><td data-l="frames, nano against the original"><span class="v"><b class="ok">5,730 / 5,730</b></span></td><td data-l="frames, the original against itself"><span class="v"><b>5,730 / 5,730</b></span></td><td data-l="decoded, nano against the original"><span class="v"><b>35.7 to 41.1 dB</b></span></td><td data-l="decoded, the original against itself"><span class="v"><b>35.9 to 41.3 dB</b></span></td></tr>
           </tfoot>
         </table>
       </div>
-      <p class="after">Run again afterwards on one H100: the original, the nano code, the original once more, each with the repository's first two example prompts in every mode. All three hand the video encoder the same frames, bit for bit. The files the encoder writes still decode 35.7 to 41.2 dB apart, the original against itself as much as the nano code against the original. So the 39.2 to 41.3 dB of the table above is the encoder, not the code.</p>
+      <p class="after">The original, the nano code and the original once more each generated the repository's first two example prompts in every mode. All three hand the video encoder the same frames, bit for bit. The files the encoder writes still decode 35.7 to 41.1 dB apart, the original against itself as much as the nano code against the original: the distance in the first table is the encoder's, not the code's.</p>
 
       <ul class="kv">
         <li><span class="m">modes</span><span><code>inference.py</code>, <code>interactive_inference.py</code> with six prompts, and the infinity long-video configuration</span></li>
         <li><span class="m">output</span><span>480 by 832 at 16 frames a second</span></li>
         <li><span class="m">measure</span><span>PSNR between the two decoded videos, every frame at full resolution; before the encoder, every value of every frame</span></li>
-        <li><span class="m">in the frame above</span><span>Base and interactive: the videos of the run itself. Infinity: the two generated afterwards</span></li>
-        <li><span class="m">machine</span><span>One NVIDIA H100 for both, in the run and afterwards</span></li>
+        <li><span class="m">in the frame above</span><span>The first video of each mode, the original's beside the nano's</span></li>
+        <li><span class="m">machine</span><span>One NVIDIA H100 for all three runs</span></li>
       </ul>
     </div>
   </section>
@@ -1385,21 +1385,21 @@ figure{margin:0}
           </tfoot>
         </table>
       </div>
-      <p class="after">An end-to-end test passes at 35 dB or more for the whole video and 29 dB for its worst frame, after 8-fold pooling. The original scores 48.8, 47.9 and 46.7 dB against its own recorded frames.</p>
+      <p class="after">An end-to-end test passes at 35 dB or more for the whole video and 29 dB for its worst frame, after 8-fold pooling. Against the recorded frames the original scores 48.6, 48.1 and 46.7 dB, the nano code 48.8, 48.1 and 46.6 dB.</p>
 
       <h3 class="sub-h">Speed</h3>
       <div class="scroll">
         <table class="rt">
           <thead><tr><th scope="col">benchmark</th><th scope="col">original</th><th scope="col">nano</th><th scope="col">change</th></tr></thead>
           <tbody>
-            <tr><th scope="row">One block generated<span>3 latent frames, 4 denoising steps, decoded to 480 by 832</span></th><td data-l="original">0.582 s</td><td data-l="nano"><span class="v"><b class="ok">0.559 s</b></span></td><td data-l="change"><span class="v"><b class="ok">−4.0%</b></span></td></tr>
-            <tr><th scope="row">A whole video, base generation<span>30 s, 477 frames</span></th><td data-l="original">12.8 and 12.8 frames/s</td><td data-l="nano"><span class="v"><b class="ok">13.4 frames/s</b></span></td><td data-l="change"><span class="v"><b class="ok">+4.7%</b></span></td></tr>
-            <tr><th scope="row">A whole video, interactive<span>60 s, 957 frames</span></th><td data-l="original">12.4 and 12.3 frames/s</td><td data-l="nano"><span class="v"><b class="ok">12.9 frames/s</b></span></td><td data-l="change"><span class="v"><b class="ok">+4.5%</b></span></td></tr>
-            <tr><th scope="row">A whole video, infinity<span>90 s, 1,431 frames</span></th><td data-l="original">11.5 and 11.5 frames/s</td><td data-l="nano"><span class="v"><b class="ok">12.0 frames/s</b></span></td><td data-l="change"><span class="v"><b class="ok">+4.8%</b></span></td></tr>
+            <tr><th scope="row">One block generated<span>3 latent frames, 4 denoising steps, decoded to 480 by 832</span></th><td data-l="original">0.580 s</td><td data-l="nano"><span class="v"><b>0.582 s</b></span></td><td data-l="change"><span class="v"><b>+0.4%</b></span></td></tr>
+            <tr><th scope="row">A whole video, base generation<span>30 s, 477 frames</span></th><td data-l="original">12.72 and 12.76 frames/s</td><td data-l="nano"><span class="v"><b>12.76 frames/s</b></span></td><td data-l="change"><span class="v"><b>+0.2%</b></span></td></tr>
+            <tr><th scope="row">A whole video, interactive<span>60 s, 957 frames</span></th><td data-l="original">12.36 and 12.33 frames/s</td><td data-l="nano"><span class="v"><b>12.39 frames/s</b></span></td><td data-l="change"><span class="v"><b>+0.4%</b></span></td></tr>
+            <tr><th scope="row">A whole video, infinity<span>90 s, 1,431 frames</span></th><td data-l="original">11.49 and 11.53 frames/s</td><td data-l="nano"><span class="v"><b>11.57 frames/s</b></span></td><td data-l="change"><span class="v"><b>+0.6%</b></span></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="after">All on one H100 in bfloat16. The first row is the run's own benchmark: its noise is 0.9%, and the check allows the nano code to be up to 20% slower. The other three were measured afterwards: frames a second from the noise being drawn to the frames being handed to the writer, with the text encoding and the decoding in it, the original run twice. None of them is the 20.7 frames a second of the repository's README.</p>
+      <p class="after">All on one H100 in bfloat16. One block is the median of five rounds of each. A whole video is counted in frames a second from the noise being drawn to the frames being handed to the writer, with the text encoding and the decoding in it; the original ran twice, and its two runs are 0.2 to 0.3% apart. None of them is the 20.7 frames a second of the repository's README.</p>
 
       <ul class="kv">
         <li><span class="m">installed from nothing</span><span>2 of 2 install checks pass: the dependencies install, and the modules that load without a GPU import</span></li>
@@ -1608,12 +1608,7 @@ figure{margin:0}
   $$('[data-rea]').forEach(root => first(root, () => {
     const at = root.dataset.rea, pick = root.querySelector('.rl-pick'), hex = root.querySelector('.rl-hex code'), name = root.querySelector('.rl-hex span'),
       outs = $$('.ab [data-o]', root), eq = root.querySelector('.eq'), say = eq.querySelector('span'), file = root.querySelector('input[type=file]'), drop = root.querySelector('.rl-drop');
-    const FORMAT = { elf: 'ELF', pe: 'PE', 'dos-mz': 'DOS MZ', 'mach-o': 'Mach-O', 'mach-o-universal': 'Mach-O universal' }, hx = (v, w) => '0x' + v.toString(16).padStart(w, '0');
-    const words = r => { if (!r.ok) return ['not read', String(r.error)]; const v = r.value, uni = v.format === 'mach-o-universal', fam = v.mips || v.powerpc || v.riscv;      // the headline and the line under it
-      const more = v.format === 'elf' ? (fam ? `${fam.elfClass}-bit, ${fam.byteOrder}-endian, e_flags ${hx(fam.flags, 8)}` : '')
-        : v.format === 'pe' ? [`machine ${hx(v.peMachine, 4)}`, v.executableRole, v.managed ? 'managed (.NET)' : 'native'].filter(Boolean).join(', ')
-        : uni ? `${v.universalContainerKind}, ${v.universalSlices.length} slices` : '';
-      return [`${FORMAT[v.format] || v.format} · ${uni ? v.availableArchitectures.join(' + ') : v.architecture}`, more]; };
+    const words = r => r.says || ['not read', String(r.error || '')];      // what each bundle's driver says of its own tree's answers: a headline and the line under it
     Promise.all([load(at + 'rea-orig.js'), load(at + 'rea-nano.js'), load(at + 'rea-samples.js')]).then(() => {
       const R = window.__nanolizeRea, libs = [R.orig, R.nano], samples = R.samples; let timer = 0, k = -1, hands = false;
       const read = (bytes, size, label) => { const res = libs.map(lib => { try { return lib.read(bytes, size, 'x64'); } catch (err) { return { ok: false, error: 'the reader threw: ' + err.message }; } });

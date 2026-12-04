@@ -1296,24 +1296,24 @@ figure{margin:0}
         <div class="rule"></div>
         <div class="shots">
           <p class="m">A view neither saw in training, after 1,000 steps: drag the line</p>
-          <div class="swp" data-swp="img/" data-psnr="{&quot;splat&quot;: [&quot;26.73 dB&quot;, &quot;26.90 dB&quot;, &quot;Splatfacto&quot;], &quot;nerf&quot;: [&quot;19.48 dB&quot;, &quot;19.38 dB&quot;, &quot;vanilla NeRF&quot;]}" data-alt="{&quot;orig&quot;: &quot;The view rendered by the original Nerfstudio after 1,000 steps of %m.&quot;, &quot;nano&quot;: &quot;The same view rendered by the nano Nerfstudio after 1,000 steps of %m: it looks the same.&quot;, &quot;truth&quot;: &quot;The photograph of the Lego bulldozer that neither saw in training.&quot;, &quot;init&quot;: &quot;The same view before training: no bulldozer yet.&quot;}">
+          <div class="swp" data-swp="img/" data-psnr="{&quot;splat&quot;: [&quot;26.92 dB&quot;, &quot;26.97 dB&quot;, &quot;Splatfacto&quot;], &quot;nerf&quot;: [&quot;19.24 dB&quot;, &quot;19.21 dB&quot;, &quot;vanilla NeRF&quot;]}" data-alt="{&quot;orig&quot;: &quot;The view rendered by the original Nerfstudio after 1,000 steps of %m.&quot;, &quot;nano&quot;: &quot;The same view rendered by the nano Nerfstudio after 1,000 steps of %m: it looks the same.&quot;, &quot;truth&quot;: &quot;The photograph of the Lego bulldozer that neither saw in training.&quot;, &quot;init&quot;: &quot;The same view before training: no bulldozer yet.&quot;}">
             <div class="swp-view">
-              <img data-k="orig" src="img/splat-v3-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="The view rendered by the original Nerfstudio after 1,000 steps of Splatfacto.">
-              <img data-k="nano" src="img/splat-v3-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio after 1,000 steps of Splatfacto: it looks the same.">
+              <img data-k="orig" src="img/splat-v3-orig.webp" width="400" height="400" loading="lazy" decoding="async" alt="The view rendered by the original Nerfstudio after 1,000 steps of Splatfacto.">
+              <img data-k="nano" src="img/splat-v3-nano.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio after 1,000 steps of Splatfacto: it looks the same.">
               <span class="swp-tag o">original</span><span class="swp-tag n">nano</span>
               <i class="swp-bar" aria-hidden="true"></i>
               <input type="range" min="0" max="100" step="0.5" value="50" aria-label="Where the original's render ends and the nano's begins, from left to right">
             </div>
             <div class="swp-side">
-              <figure><img data-k="truth" src="img/splat-v3-truth.webp" width="375" height="375" loading="lazy" decoding="async" alt="The photograph of the Lego bulldozer that neither saw in training."><figcaption>the photograph</figcaption></figure>
-              <figure><img data-k="init" src="img/splat-v3-init.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view before training: no bulldozer yet."><figcaption>before training</figcaption></figure>
+              <figure><img data-k="truth" src="img/splat-v3-truth.webp" width="400" height="400" loading="lazy" decoding="async" alt="The photograph of the Lego bulldozer that neither saw in training."><figcaption>the photograph</figcaption></figure>
+              <figure><img data-k="init" src="img/splat-v3-init.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view before training: no bulldozer yet."><figcaption>before training</figcaption></figure>
               <div class="seg" role="group" aria-label="Method"><button type="button" data-m="splat" aria-pressed="true">Splatfacto</button><button type="button" data-m="nerf" aria-pressed="false">Vanilla NeRF</button></div>
               <div class="seg" role="group" aria-label="View"><button type="button" data-v="v3" aria-pressed="true">View 1</button><button type="button" data-v="v0" aria-pressed="false">View 2</button></div>
-              <p class="swp-num"><span>PSNR on the held-out views</span><span>original<b data-p="o">26.73 dB</b></span><span class="n">nano<b data-p="n">26.90 dB</b></span></p>
+              <p class="swp-num"><span>PSNR on the held-out views</span><span>original<b data-p="o">26.92 dB</b></span><span class="n">nano<b data-p="n">26.97 dB</b></span></p>
             </div>
           </div>
           <ul class="gate">
-            <li><span>Largest gap to the original in held-out PSNR, three training runs</span><b>0.18 dB</b></li>
+            <li><span>Largest gap to the original in held-out PSNR, three training runs</span><b>0.24 dB</b></li>
             <li><span>Installation checks pass</span><b>2 / 2</b></li>
           </ul>
         </div>
@@ -1332,9 +1332,9 @@ figure{margin:0}
         <table class="libs runs">
           <thead><tr><th scope="col">run</th><th scope="col">PSNR on held-out views, higher is better</th><th scope="col">SSIM</th><th scope="col">training time</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Splatfacto<span>1,000 steps</span></th><td class="bars"><div class="pair"><div class="barline n"><span class="track" style="--w:89.68%"><i></i></span><b>26.90 dB</b></div><div class="barline g"><span class="track" style="--w:89.08%"><i></i></span><b>26.73 dB</b></div></div></td><td><div class="two"><span>0.9180</span><span class="g">0.9188</span></div></td><td><div class="two"><span>29.2 s</span><span class="g">28.7 s</span></div></td></tr>
-            <tr><th scope="row">Vanilla NeRF<span>1,000 steps</span></th><td class="bars"><div class="pair"><div class="barline n"><span class="track" style="--w:64.61%"><i></i></span><b>19.38 dB</b></div><div class="barline g"><span class="track" style="--w:64.93%"><i></i></span><b>19.48 dB</b></div></div></td><td><div class="two"><span>0.7274</span><span class="g">0.7242</span></div></td><td><div class="two"><span>26.9 s</span><span class="g">27.5 s</span></div></td></tr>
-            <tr><th scope="row">Vanilla NeRF<span>10,000 steps, continued from the run above</span></th><td class="bars"><div class="pair"><div class="barline n"><span class="track" style="--w:88.32%"><i></i></span><b>26.50 dB</b></div><div class="barline g"><span class="track" style="--w:88.19%"><i></i></span><b>26.46 dB</b></div></div></td><td><div class="two"><span>0.9136</span><span class="g">0.9115</span></div></td><td><div class="two"><span>+244.5 s</span><span class="g">+247.1 s</span></div></td></tr>
+            <tr><th scope="row">Splatfacto<span>1,000 steps</span></th><td class="bars"><div class="pair"><div class="barline n"><span class="track" style="--w:89.89%"><i></i></span><b>26.97 dB</b></div><div class="barline g"><span class="track" style="--w:89.73%"><i></i></span><b>26.92 dB</b></div></div></td><td><div class="two"><span>0.9212</span><span class="g">0.9201</span></div></td><td><div class="two"><span>36.3 s</span><span class="g">38.3 s</span></div></td></tr>
+            <tr><th scope="row">Vanilla NeRF<span>1,000 steps</span></th><td class="bars"><div class="pair"><div class="barline n"><span class="track" style="--w:64.02%"><i></i></span><b>19.21 dB</b></div><div class="barline g"><span class="track" style="--w:64.14%"><i></i></span><b>19.24 dB</b></div></div></td><td><div class="two"><span>0.7282</span><span class="g">0.7272</span></div></td><td><div class="two"><span>29.4 s</span><span class="g">27.7 s</span></div></td></tr>
+            <tr><th scope="row">Vanilla NeRF<span>10,000 steps, continued from the run above</span></th><td class="bars"><div class="pair"><div class="barline n"><span class="track" style="--w:89.55%"><i></i></span><b>26.86 dB</b></div><div class="barline g"><span class="track" style="--w:88.73%"><i></i></span><b>26.62 dB</b></div></div></td><td><div class="two"><span>0.9162</span><span class="g">0.9160</span></div></td><td><div class="two"><span>+252.0 s</span><span class="g">+252.9 s</span></div></td></tr>
           </tbody>
         </table>
       </div>
@@ -1344,27 +1344,27 @@ figure{margin:0}
         <div class="vset">
           <p class="m">Splatfacto after 1,000 steps, two held-out views</p>
           <div class="trio">
-            <figure><img src="img/splat-v3-truth.webp" width="375" height="375" loading="lazy" decoding="async" alt="A held-out photograph of the Lego bulldozer, seen from the side."><figcaption>ground truth</figcaption></figure>
-            <figure><img src="img/splat-v3-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio: sharp, close to the photograph."><figcaption>original</figcaption></figure>
-            <figure><img src="img/splat-v3-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: it looks the same as the original render."><figcaption class="n">nano</figcaption></figure>
+            <figure><img src="img/splat-v3-truth.webp" width="400" height="400" loading="lazy" decoding="async" alt="A held-out photograph of the Lego bulldozer, seen from the side."><figcaption>ground truth</figcaption></figure>
+            <figure><img src="img/splat-v3-orig.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio: sharp, close to the photograph."><figcaption>original</figcaption></figure>
+            <figure><img src="img/splat-v3-nano.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: it looks the same as the original render."><figcaption class="n">nano</figcaption></figure>
           </div>
           <div class="trio">
-            <figure><img src="img/splat-v0-truth.webp" width="375" height="375" loading="lazy" decoding="async" alt="A held-out photograph of the Lego bulldozer, seen from above."><figcaption>ground truth</figcaption></figure>
-            <figure><img src="img/splat-v0-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio."><figcaption>original</figcaption></figure>
-            <figure><img src="img/splat-v0-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: it looks the same as the original render."><figcaption class="n">nano</figcaption></figure>
+            <figure><img src="img/splat-v0-truth.webp" width="400" height="400" loading="lazy" decoding="async" alt="A held-out photograph of the Lego bulldozer, seen from above."><figcaption>ground truth</figcaption></figure>
+            <figure><img src="img/splat-v0-orig.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio."><figcaption>original</figcaption></figure>
+            <figure><img src="img/splat-v0-nano.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: it looks the same as the original render."><figcaption class="n">nano</figcaption></figure>
           </div>
         </div>
         <div class="vset">
           <p class="m">Vanilla NeRF after 1,000 steps, the same two views</p>
           <div class="trio">
-            <figure><img src="img/nerf-v3-truth.webp" width="375" height="375" loading="lazy" decoding="async" alt="The held-out photograph of the Lego bulldozer, seen from the side."><figcaption>ground truth</figcaption></figure>
-            <figure><img src="img/nerf-v3-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio: a blurred yellow shape after so few steps."><figcaption>original</figcaption></figure>
-            <figure><img src="img/nerf-v3-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: blurred in the same way."><figcaption class="n">nano</figcaption></figure>
+            <figure><img src="img/nerf-v3-truth.webp" width="400" height="400" loading="lazy" decoding="async" alt="The held-out photograph of the Lego bulldozer, seen from the side."><figcaption>ground truth</figcaption></figure>
+            <figure><img src="img/nerf-v3-orig.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio: a blurred yellow shape after so few steps."><figcaption>original</figcaption></figure>
+            <figure><img src="img/nerf-v3-nano.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: blurred in the same way."><figcaption class="n">nano</figcaption></figure>
           </div>
           <div class="trio">
-            <figure><img src="img/nerf-v0-truth.webp" width="375" height="375" loading="lazy" decoding="async" alt="The held-out photograph of the Lego bulldozer, seen from above."><figcaption>ground truth</figcaption></figure>
-            <figure><img src="img/nerf-v0-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio: blurred after so few steps."><figcaption>original</figcaption></figure>
-            <figure><img src="img/nerf-v0-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: blurred in the same way."><figcaption class="n">nano</figcaption></figure>
+            <figure><img src="img/nerf-v0-truth.webp" width="400" height="400" loading="lazy" decoding="async" alt="The held-out photograph of the Lego bulldozer, seen from above."><figcaption>ground truth</figcaption></figure>
+            <figure><img src="img/nerf-v0-orig.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the original Nerfstudio: blurred after so few steps."><figcaption>original</figcaption></figure>
+            <figure><img src="img/nerf-v0-nano.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio: blurred in the same way."><figcaption class="n">nano</figcaption></figure>
           </div>
         </div>
       </div>
@@ -1376,7 +1376,7 @@ figure{margin:0}
 
       <ul class="kv">
         <li><span class="m">data</span><span>The Lego scene of NeRF Synthetic at 200 by 200: 100 training views, 8 views held out</span></li>
-        <li><span class="m">machine</span><span>One NVIDIA RTX PRO 6000 Blackwell; one environment for both, seed 42</span></li>
+        <li><span class="m">machine</span><span>One NVIDIA H100; one environment for both, seed 42</span></li>
         <li><span class="m">what runs</span><span>Each implementation's own trainer, model, loss, optimizer and renderer, unchanged</span></li>
         <li><span class="m">scores</span><span>PSNR and SSIM, averaged over the eight held-out views</span></li>
       </ul>
@@ -1630,12 +1630,7 @@ figure{margin:0}
   $$('[data-rea]').forEach(root => first(root, () => {
     const at = root.dataset.rea, pick = root.querySelector('.rl-pick'), hex = root.querySelector('.rl-hex code'), name = root.querySelector('.rl-hex span'),
       outs = $$('.ab [data-o]', root), eq = root.querySelector('.eq'), say = eq.querySelector('span'), file = root.querySelector('input[type=file]'), drop = root.querySelector('.rl-drop');
-    const FORMAT = { elf: 'ELF', pe: 'PE', 'dos-mz': 'DOS MZ', 'mach-o': 'Mach-O', 'mach-o-universal': 'Mach-O universal' }, hx = (v, w) => '0x' + v.toString(16).padStart(w, '0');
-    const words = r => { if (!r.ok) return ['not read', String(r.error)]; const v = r.value, uni = v.format === 'mach-o-universal', fam = v.mips || v.powerpc || v.riscv;      // the headline and the line under it
-      const more = v.format === 'elf' ? (fam ? `${fam.elfClass}-bit, ${fam.byteOrder}-endian, e_flags ${hx(fam.flags, 8)}` : '')
-        : v.format === 'pe' ? [`machine ${hx(v.peMachine, 4)}`, v.executableRole, v.managed ? 'managed (.NET)' : 'native'].filter(Boolean).join(', ')
-        : uni ? `${v.universalContainerKind}, ${v.universalSlices.length} slices` : '';
-      return [`${FORMAT[v.format] || v.format} · ${uni ? v.availableArchitectures.join(' + ') : v.architecture}`, more]; };
+    const words = r => r.says || ['not read', String(r.error || '')];      // what each bundle's driver says of its own tree's answers: a headline and the line under it
     Promise.all([load(at + 'rea-orig.js'), load(at + 'rea-nano.js'), load(at + 'rea-samples.js')]).then(() => {
       const R = window.__nanolizeRea, libs = [R.orig, R.nano], samples = R.samples; let timer = 0, k = -1, hands = false;
       const read = (bytes, size, label) => { const res = libs.map(lib => { try { return lib.read(bytes, size, 'x64'); } catch (err) { return { ok: false, error: 'the reader threw: ' + err.message }; } });

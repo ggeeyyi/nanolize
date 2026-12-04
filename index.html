@@ -1318,24 +1318,24 @@ button{font:inherit;color:inherit}
           <div class="rule"></div>
           <div class="shots">
             <p class="m">A view neither saw in training, after 1,000 steps: drag the line</p>
-            <div class="swp" data-swp="results/nerfstudio/img/" data-psnr="{&quot;splat&quot;: [&quot;26.73 dB&quot;, &quot;26.90 dB&quot;, &quot;Splatfacto&quot;], &quot;nerf&quot;: [&quot;19.48 dB&quot;, &quot;19.38 dB&quot;, &quot;vanilla NeRF&quot;]}" data-alt="{&quot;orig&quot;: &quot;The view rendered by the original Nerfstudio after 1,000 steps of %m.&quot;, &quot;nano&quot;: &quot;The same view rendered by the nano Nerfstudio after 1,000 steps of %m: it looks the same.&quot;, &quot;truth&quot;: &quot;The photograph of the Lego bulldozer that neither saw in training.&quot;, &quot;init&quot;: &quot;The same view before training: no bulldozer yet.&quot;}">
+            <div class="swp" data-swp="results/nerfstudio/img/" data-psnr="{&quot;splat&quot;: [&quot;26.92 dB&quot;, &quot;26.97 dB&quot;, &quot;Splatfacto&quot;], &quot;nerf&quot;: [&quot;19.24 dB&quot;, &quot;19.21 dB&quot;, &quot;vanilla NeRF&quot;]}" data-alt="{&quot;orig&quot;: &quot;The view rendered by the original Nerfstudio after 1,000 steps of %m.&quot;, &quot;nano&quot;: &quot;The same view rendered by the nano Nerfstudio after 1,000 steps of %m: it looks the same.&quot;, &quot;truth&quot;: &quot;The photograph of the Lego bulldozer that neither saw in training.&quot;, &quot;init&quot;: &quot;The same view before training: no bulldozer yet.&quot;}">
               <div class="swp-view">
-                <img data-k="orig" src="results/nerfstudio/img/splat-v3-orig.webp" width="375" height="375" loading="lazy" decoding="async" alt="The view rendered by the original Nerfstudio after 1,000 steps of Splatfacto.">
-                <img data-k="nano" src="results/nerfstudio/img/splat-v3-nano.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio after 1,000 steps of Splatfacto: it looks the same.">
+                <img data-k="orig" src="results/nerfstudio/img/splat-v3-orig.webp" width="400" height="400" loading="lazy" decoding="async" alt="The view rendered by the original Nerfstudio after 1,000 steps of Splatfacto.">
+                <img data-k="nano" src="results/nerfstudio/img/splat-v3-nano.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view rendered by the nano Nerfstudio after 1,000 steps of Splatfacto: it looks the same.">
                 <span class="swp-tag o">original</span><span class="swp-tag n">nano</span>
                 <i class="swp-bar" aria-hidden="true"></i>
                 <input type="range" min="0" max="100" step="0.5" value="50" aria-label="Where the original's render ends and the nano's begins, from left to right">
               </div>
               <div class="swp-side">
-                <figure><img data-k="truth" src="results/nerfstudio/img/splat-v3-truth.webp" width="375" height="375" loading="lazy" decoding="async" alt="The photograph of the Lego bulldozer that neither saw in training."><figcaption>the photograph</figcaption></figure>
-                <figure><img data-k="init" src="results/nerfstudio/img/splat-v3-init.webp" width="375" height="375" loading="lazy" decoding="async" alt="The same view before training: no bulldozer yet."><figcaption>before training</figcaption></figure>
+                <figure><img data-k="truth" src="results/nerfstudio/img/splat-v3-truth.webp" width="400" height="400" loading="lazy" decoding="async" alt="The photograph of the Lego bulldozer that neither saw in training."><figcaption>the photograph</figcaption></figure>
+                <figure><img data-k="init" src="results/nerfstudio/img/splat-v3-init.webp" width="400" height="400" loading="lazy" decoding="async" alt="The same view before training: no bulldozer yet."><figcaption>before training</figcaption></figure>
                 <div class="seg" role="group" aria-label="Method"><button type="button" data-m="splat" aria-pressed="true">Splatfacto</button><button type="button" data-m="nerf" aria-pressed="false">Vanilla NeRF</button></div>
                 <div class="seg" role="group" aria-label="View"><button type="button" data-v="v3" aria-pressed="true">View 1</button><button type="button" data-v="v0" aria-pressed="false">View 2</button></div>
-                <p class="swp-num"><span>PSNR on the held-out views</span><span>original<b data-p="o">26.73 dB</b></span><span class="n">nano<b data-p="n">26.90 dB</b></span></p>
+                <p class="swp-num"><span>PSNR on the held-out views</span><span>original<b data-p="o">26.92 dB</b></span><span class="n">nano<b data-p="n">26.97 dB</b></span></p>
               </div>
             </div>
             <ul class="gate">
-              <li><span>Largest gap to the original in held-out PSNR, three training runs</span><b>0.18 dB</b></li>
+              <li><span>Largest gap to the original in held-out PSNR, three training runs</span><b>0.24 dB</b></li>
               <li><span>Installation checks pass</span><b>2 / 2</b></li>
             </ul>
           </div>
@@ -1492,8 +1492,8 @@ button{font:inherit;color:inherit}
             </div>
             <ul class="gate">
               <li><span>Frames before encoding, the same as the original's</span><b>5,730 / 5,730</b></li>
-              <li><span>Encoded videos, mean PSNR <small>(the original twice: 36.1 to 41.1 dB)</small></span><b class="t">35.7 to 41.2 dB</b></li>
-              <li><span>One block generated on an H100 <small>(original 0.582 s)</small></span><b>0.559 s</b></li>
+              <li><span>Encoded videos, mean PSNR <small>(the original twice: 35.9 to 41.3 dB)</small></span><b class="t">35.7 to 41.1 dB</b></li>
+              <li><span>One block generated on an H100 <small>(original 0.580 s)</small></span><b class="t">0.582 s</b></li>
             </ul>
           </div>
         </article>
@@ -1877,7 +1877,7 @@ button{font:inherit;color:inherit}
         <article class="case" id="case-rea" role="tabpanel" aria-labelledby="tab-rea" data-reveal hidden>
           <header>
             <div><h3>rea</h3><span class="m">Reverse-engineering toolkit, one CLI and MCP server</span></div>
-            <p class="std"><span class="m">accepted on</span>Reads the same format and architecture from an executable</p>
+            <p class="std"><span class="m">accepted on</span>The same answers from its header functions, for the same executable</p>
           </header>
           <div class="figs">
             <p class="big"><b class="num">−96.9<small>%</small></b><span class="m">tokens of source code in the repository</span></p>
@@ -1895,7 +1895,7 @@ button{font:inherit;color:inherit}
           <div class="rule"></div>
           <div class="shots viz">
             <div class="rl" data-rea="results/rea/img/">
-              <p class="m">The two readers, running here: pick an executable, or try one of your own</p>
+              <p class="m">The header functions of each, running here: pick an executable, or try one of your own</p>
               <div class="rl-pick seg" role="group" aria-label="An executable to read"><label class="rl-drop"><input type="file" aria-label="An executable of your own: it is read in this window and sent nowhere">your own file</label></div>
               <div class="rl-hex"><code></code><span class="m"></span></div>
               <div class="ab">
@@ -1905,19 +1905,18 @@ button{font:inherit;color:inherit}
               <p class="eq m"><i></i><span></span></p>
             </div>
             <div class="was">
-            <p class="m">26 released executables, none of them in a test: read as the original reads them</p>
-            <div class="hx" role="img" aria-label="A row for each format: the bytes its files begin with, the architectures the nano code read, and how many files gave the original's answer. ELF, 18 files: x86_64 (1), arm64 (1), arm (3), x86 (1), mips (8), powerpc (2), riscv (1), one for s390x, refused by both; PE, 4 files: x86_64 (1), arm64 (1), x86 (2); DOS MZ, 1 files: x86 (1); Mach-O, 2 files: x86_64 (1), arm64 (1); universal, 1 files: x86_64 + arm64 (1).">
-              <div><code>7F 45 4C 46</code><b>ELF</b><span><i>x86_64</i><i>arm64</i><i>arm ×3</i><i>x86</i><i>mips ×8</i><i>powerpc ×2</i><i>riscv</i><i class="no">s390x: refused by both</i></span><em>18 / 18</em></div>
+            <p class="m">26 released executables, none of them in a test: the header functions answer as the original's</p>
+            <div class="hx" role="img" aria-label="A row for each format: the bytes its files begin with, what the nano code's functions read, and how many files gave the original's answers. ELF, 18 files: x86_64 (1), arm64 (1), arm (3), x86 (1), mips (8), powerpc (2), riscv (1), and one for s390x, whose family neither names; PE, 4 files: x86_64 (1), arm64 (1), x86 (2); DOS MZ, 1 file; Mach-O, 3 files, which these functions do not read: both refuse them the same way.">
+              <div><code>7F 45 4C 46</code><b>ELF</b><span><i>x86_64</i><i>arm64</i><i>arm ×3</i><i>x86</i><i>mips ×8</i><i>powerpc ×2</i><i>riscv</i><i class="no">s390x: no family named by either</i></span><em>18 / 18</em></div>
               <div><code>4D 5A</code><b>PE</b><span><i>x86_64</i><i>arm64</i><i>x86 ×2</i></span><em>4 / 4</em></div>
-              <div><code>4D 5A</code><b>DOS MZ</b><span><i>x86</i></span><em>1 / 1</em></div>
-              <div><code>CF FA ED FE</code><b>Mach-O</b><span><i>x86_64</i><i>arm64</i></span><em>2 / 2</em></div>
-              <div><code>CA FE BA BE</code><b>universal</b><span><i>x86_64 + arm64</i></span><em>1 / 1</em></div>
+              <div><code>4D 5A</code><b>DOS MZ</b><span><i>no Windows header</i></span><em>1 / 1</em></div>
+              <div><code>CF FA ED FE</code><b>Mach-O</b><span><i class="no">not read by these functions: refused by both</i></span><em>3 / 3</em></div>
             </div>
             </div>
             <ul class="gate">
               <li><span>Released executables answered as the original answers</span><b>26 / 26</b></li>
-              <li><span>Damaged headers refused in the original's words</span><b>26 / 26</b></li>
-              <li><span>Install steps pass: dependencies, pack, install the package</span><b>3 / 3</b></li>
+              <li><span>Damaged headers answered as the original answers</span><b>26 / 26</b></li>
+              <li><span>Domain and kernel tests that start there: cases with the original's result</span><b>961 / 961</b></li>
             </ul>
           </div>
         </article>
@@ -6035,12 +6034,7 @@ def loads(s: str, /, *, parse_float: ParseFloat = float) -> dict[str, Any]:
   $$('[data-rea]').forEach(root => first(root, () => {
     const at = root.dataset.rea, pick = root.querySelector('.rl-pick'), hex = root.querySelector('.rl-hex code'), name = root.querySelector('.rl-hex span'),
       outs = $$('.ab [data-o]', root), eq = root.querySelector('.eq'), say = eq.querySelector('span'), file = root.querySelector('input[type=file]'), drop = root.querySelector('.rl-drop');
-    const FORMAT = { elf: 'ELF', pe: 'PE', 'dos-mz': 'DOS MZ', 'mach-o': 'Mach-O', 'mach-o-universal': 'Mach-O universal' }, hx = (v, w) => '0x' + v.toString(16).padStart(w, '0');
-    const words = r => { if (!r.ok) return ['not read', String(r.error)]; const v = r.value, uni = v.format === 'mach-o-universal', fam = v.mips || v.powerpc || v.riscv;      // the headline and the line under it
-      const more = v.format === 'elf' ? (fam ? `${fam.elfClass}-bit, ${fam.byteOrder}-endian, e_flags ${hx(fam.flags, 8)}` : '')
-        : v.format === 'pe' ? [`machine ${hx(v.peMachine, 4)}`, v.executableRole, v.managed ? 'managed (.NET)' : 'native'].filter(Boolean).join(', ')
-        : uni ? `${v.universalContainerKind}, ${v.universalSlices.length} slices` : '';
-      return [`${FORMAT[v.format] || v.format} · ${uni ? v.availableArchitectures.join(' + ') : v.architecture}`, more]; };
+    const words = r => r.says || ['not read', String(r.error || '')];      // what each bundle's driver says of its own tree's answers: a headline and the line under it
     Promise.all([load(at + 'rea-orig.js'), load(at + 'rea-nano.js'), load(at + 'rea-samples.js')]).then(() => {
       const R = window.__nanolizeRea, libs = [R.orig, R.nano], samples = R.samples; let timer = 0, k = -1, hands = false;
       const read = (bytes, size, label) => { const res = libs.map(lib => { try { return lib.read(bytes, size, 'x64'); } catch (err) { return { ok: false, error: 'the reader threw: ' + err.message }; } });
