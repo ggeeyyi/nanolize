@@ -1518,10 +1518,10 @@ button{font:inherit;color:inherit}
           <div class="rule"></div>
           <div class="shots viz">
             <div class="rxl" data-rx="../results/react/img/">
-              <p class="m">One small app on each react, over the same react-dom: act in either</p>
+              <p class="m">One small app on each React, built from its own tree: act in either</p>
               <div class="ab">
-                <div><span class="k">original react</span><div class="rxl-app"></div></div>
-                <div class="n"><span class="k">nano react<em>rewritten</em></span><div class="rxl-app"></div></div>
+                <div><span class="k">original React</span><div class="rxl-app"></div></div>
+                <div class="n"><span class="k">nano React<em>rewritten</em></span><div class="rxl-app"></div></div>
               </div>
               <p class="eq m"><i></i><span>the two documents are identical</span></p>
             </div>
@@ -1531,18 +1531,19 @@ button{font:inherit;color:inherit}
               <div class="n"><b>react · react-dom · react-reconciler · scheduler</b><span>and two more</span><em>254 files, rewritten</em></div>
               <div><b>the server · Flight · the other renderers</b><em>645 files, the original's</em></div>
             </div>
-            <p class="m">Every test of what was kept, afterwards: cases with the original's result</p>
-            <div class="pk" role="img" aria-label="A bar for each group of tests, as long as it has cases; the green part is the cases that give the original's result on the nano code. react-dom, 3,763 of 4,101; react-reconciler, 1,120 of 1,129; react, 398 of 398; Flight, 549 of 549; the rest, 444 of 448. The grey part is 351 cases in 7 test files that load a package left out of the nano repository.">
-              <div><span class="k">react-dom</span><span class="bar" style="--w:100.00%;--s:91.76%"><i></i></span><b>3,763<em> / 4,101</em></b></div>
+            <p class="m">Every test of its packages, afterwards: cases with the original's result</p>
+            <div class="pk" role="img" aria-label="A bar for each group of tests, as long as it has cases; the green part is the cases that give the original's result on the nano code. react-dom, 3,948 of 4,101; react-reconciler, 1,120 of 1,129; react, 398 of 398; scheduler, 53 of 64; Flight, 549 of 549; the rest, 496 of 585. The grey part is 262 cases in 12 test files that load something the nano repository does not have.">
+              <div><span class="k">react-dom</span><span class="bar" style="--w:100.00%;--s:96.27%"><i></i></span><b>3,948<em> / 4,101</em></b></div>
               <div><span class="k">react-reconciler</span><span class="bar" style="--w:27.53%;--s:99.20%"><i></i></span><b>1,120<em> / 1,129</em></b></div>
               <div><span class="k">react</span><span class="bar" style="--w:9.70%;--s:100.00%"><i></i></span><b>398<em> / 398</em></b></div>
+              <div><span class="k">scheduler</span><span class="bar" style="--w:1.56%;--s:82.81%"><i></i></span><b>53<em> / 64</em></b></div>
               <div><span class="k">Flight</span><span class="bar" style="--w:13.39%;--s:100.00%"><i></i></span><b>549<em> / 549</em></b></div>
-              <div><span class="k">the rest</span><span class="bar" style="--w:10.92%;--s:99.11%"><i></i></span><b>444<em> / 448</em></b></div>
+              <div><span class="k">the rest</span><span class="bar" style="--w:14.26%;--s:84.79%"><i></i></span><b>496<em> / 585</em></b></div>
             </div>
-            <p class="m note">grey: 351 cases in 7 test files that load a package left out</p>
+            <p class="m note">grey: 262 cases in 12 test files that load something the nano repository does not have</p>
             </div>
             <ul class="gate">
-              <li><span>Kept packages' tests match the original <small>(3 packages put back)</small></span><b>6,625 / 6,625</b></li>
+              <li><span>Its packages' tests give the original's result <small>(3 left-out parts put back)</small></span><b>6,815 / 6,826</b></li>
               <li><span>Install steps pass, React's own build among them</span><b>6 / 6</b></li>
             </ul>
           </div>
