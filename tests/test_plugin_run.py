@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from nanolize.operations import OPERATIONS
+from nanolize.runners import _agy_session as agy_session
 from nanolize.runners import _claude_session as claude_session
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -154,6 +155,8 @@ class PluginRunTests(unittest.TestCase):
         # What the page tells the agent to write without model= and effort= is what the adapters use by themselves.
         self.assertIn("`%s` and `%s`" % (claude_session.MODEL, claude_session.EFFORT), text)
         self.assertIn("`effort=low|medium|high|xhigh|max` (default `%s`;" % claude_session.EFFORT, text)
+        self.assertIn("`model`=`%s`, `effort`=`%s`" % (agy_session.MODEL, agy_session.EFFORT), text)
+        self.assertIn("`%s` for `agent=agy`" % agy_session.EFFORT, text)
         self.assertIn("[effort=LEVEL]", front.group(0))
         self.assertIn("Never push, merge, or press\nSubmit for the user", text)
         self.assertIn("never stash, reset, commit or clean", text)

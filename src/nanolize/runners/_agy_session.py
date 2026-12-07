@@ -72,8 +72,8 @@ OFFLINE = "Do not use the network in this session: fetch, download and install n
 STOPPED = 124
 PRIVATE, PRIVATE_JSON, OUTSIDE = confinement.PRIVATE, confinement.PRIVATE_JSON, confinement.OUTSIDE
 STALE = 7 * 86400
-MODEL = "gemini-4-hydrogen"
-EFFORT = "high"
+MODEL = "gemini-4-neon"
+EFFORT = "xhigh"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SETTINGS = {"model": MODEL, "effort": EFFORT, "sandbox": SANDBOX, "hide": [], "expose": [], "record_dir": None,
             "path": []}

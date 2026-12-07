@@ -68,17 +68,17 @@ sockets and network access that the sandbox blocks.
   on, and say in the final summary that those copies were readable.
 - `model=NAME`: the job's runners use this model. When absent, Codex runners use the owner's
   configured Codex default, Claude Code runners use `claude-fable-5-2`, Antigravity CLI
-  runners use `gemini-4-hydrogen` (the adapters' own defaults), and Pi runners use the owner's
+  runners use `gemini-4-neon` (the adapters' own defaults), and Pi runners use the owner's
   configured Pi default (in Pi, `provider/id` selects both provider and model). (For the roles
   beside the author, nanolize reads the model and the reasoning level from the owner's Codex
   configuration and passes them itself; nothing else of that configuration reaches those
   sessions.)
-- `effort=low|medium|high|xhigh|max` (default `high`; `agent=claude`, `agent=agy` or `agent=pi`
-  only; `agent=pi` also takes `off|minimal`): how hard every session of the job's runners reasons. The
-  Claude Code and Antigravity CLI adapters pass it as `--effort` (for `agent=agy`, omit it if
-  `model` ends with an effort suffix like `gemini-4-hydrogen-xhigh`); the Pi adapters pass it as
-  `--thinking`. If it comes with `agent=codex`, stop and say that Codex runners keep the
-  reasoning setting of the owner's Codex configuration.
+- `effort=low|medium|high|xhigh|max` (default `high`; `xhigh` for `agent=agy`; `agent=claude`,
+  `agent=agy` or `agent=pi` only; `agent=pi` also takes `off|minimal`): how hard every session of the
+  job's runners reasons. The Claude Code and Antigravity CLI adapters pass it as `--effort` (for
+  `agent=agy`, omit it if `model` ends with an effort suffix like `gemini-4-neon-xhigh`); the Pi
+  adapters pass it as `--thinking`. If it comes with `agent=codex`, stop and say that Codex runners
+  keep the reasoning setting of the owner's Codex configuration.
 - `unattended=on|off` (default `off`): with `on` nobody will press Submit or answer while
   the run goes. You start the review with `unattended=True`, submit the selection the
   options name yourself with the `submit_code` of its receipt, and follow **When the run is
@@ -272,7 +272,7 @@ in chunks before starting):
     "role": {"path": ["<working root>/test-env/bin"]}}
    ```
 
-   Defaults: `model`=`gemini-4-hydrogen`, `effort`=`high` (omit `effort` if `model` ends in
+   Defaults: `model`=`gemini-4-neon`, `effort`=`xhigh` (omit `effort` if `model` ends in
    `-low|-medium|-high|-xhigh|-max`); keep `"sandbox": "bwrap"` on unless `bwrap` is absent
    and the user permits `"sandbox": "none"`. If P's venv/environment lies under a hidden
    path or `/tmp`, add it to `expose` too (for `P -P -m nanolize count-tokens .`).

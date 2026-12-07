@@ -206,21 +206,34 @@ class AgyLoginTests(unittest.TestCase):
 
 class AgySettingsAndParserTests(unittest.TestCase):
     def test_model_effort_suffix_handling(self):
-        self.assertEqual(session.MODEL, "gemini-4-hydrogen")
+        self.assertEqual((session.MODEL, session.EFFORT), ("gemini-4-neon", "xhigh"))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "s.json"
-            path.write_text(json.dumps({"model": "gemini-4-hydrogen-xhigh"}))
+            path.write_text(json.dumps({}))
             loaded = session.load(path, "author")
-            self.assertEqual(loaded["model"], "gemini-4-hydrogen-xhigh")
+            self.assertEqual((loaded["model"], loaded["effort"]), ("gemini-4-neon", "xhigh"))
+            with mock.patch.object(session, "prepare_home"):
+                argv = session.command(loaded, loaded["author"]["tools"], {"agy": "/bin/agy"}, Path(tmp))
+            self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-neon")
+            self.assertEqual(argv[argv.index("--effort") + 1], "xhigh")
+
+            path.write_text(json.dumps({"model": "gemini-4-neon-xhigh"}))
+            loaded = session.load(path, "author")
+            self.assertEqual(loaded["model"], "gemini-4-neon-xhigh")
             self.assertIsNone(loaded["effort"])
 
-            path.write_text(json.dumps({"model": "gemini-4-hydrogen-xhigh", "effort": "low"}))
+            path.write_text(json.dumps({"model": "gemini-4-neon-high"}))
+            loaded = session.load(path, "author")
+            self.assertEqual(loaded["model"], "gemini-4-neon-high")
+            self.assertIsNone(loaded["effort"])
+
+            path.write_text(json.dumps({"model": "gemini-4-neon-xhigh", "effort": "low"}))
             with self.assertRaises(session.Refused):
                 session.load(path, "author")
 
-            path.write_text(json.dumps({"model": "gemini-4-hydrogen", "effort": "xhigh"}))
+            path.write_text(json.dumps({"model": "gemini-4-neon", "effort": "high"}))
             loaded = session.load(path, "author")
-            self.assertEqual((loaded["model"], loaded["effort"]), ("gemini-4-hydrogen", "xhigh"))
+            self.assertEqual((loaded["model"], loaded["effort"]), ("gemini-4-neon", "high"))
 
     def test_delegation_tools_are_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
