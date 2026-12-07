@@ -80,8 +80,6 @@ A local page opens where you choose the capabilities to keep and press **Submit*
 
 Runs never touch your checkout or branch: all work stays in `nanolize-runs/<repository>/` on separate branches, with no merges or uploads unless requested. Run `nanolize stop` to shut down leftover background processes.
 
-📖 Full options, the run page, and setup for other agents (e.g. `pi`) are in the **[documentation](https://nvlabs.github.io/nanolize/doc)**.
-
 ## Examples
 
 Representative repositories rewritten by *nanolize* across domains and languages. All 23 nano repositories are published under [`github.com/nanolize`](https://github.com/nanolize), with side-by-side demos on the [project page](https://nvlabs.github.io/nanolize/).
@@ -121,6 +119,15 @@ Representative repositories rewritten by *nanolize* across domains and languages
 </details>
 
 > **Notes:** **Tokens** measures reduction excluding tests, non-code, and carried-unchanged files (source + config for the 9 full-repo Python benchmarks, averaging −45.3%; source tokens for the 14 multi-language repos, averaging −58.8%; `Selected` originals include unselected features). **Checks** counts frozen behavior checks passing out of those passing on the original (1,318/1,318 across all 23 repos).
+
+## Documentation
+
+| Guide | Description |
+|---|---|
+| [Docs Home](https://nvlabs.github.io/nanolize/doc) | Full documentation, concepts, verification model, FAQ, and other agents (e.g. `pi`) |
+| [Options & CLI](https://nvlabs.github.io/nanolize/doc/reference/options/) | Run flags (`scope`, `parallel`, `pair`, `carry`, `untested`, `performance`) and CLI reference |
+| [Guides](https://nvlabs.github.io/nanolize/doc/guides/run-page/) | Live run page, unattended runs, keeping code unchanged, and Slurm clusters |
+| [中文手册](docs/manual.zh-CN.md) | Complete Chinese user manual |
 
 ## How to contribute
 
