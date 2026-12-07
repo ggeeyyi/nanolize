@@ -14,7 +14,7 @@
   alt=""></picture><picture><img src="docs/assets/readme/hero/wechat.png" width="11.458%" align="top"
   alt="WeChat"></picture><picture><img src="docs/assets/readme/hero/row-right.png" width="8.95%" align="top"
   alt=""></picture><picture><img src="docs/assets/readme/hero/bottom.png" width="100%" align="top"
-  alt="Join the nanolize community to ask questions, share nano repositories, and discuss ideas. Scan to join Discord or WeChat."></picture>
+  alt="Join the nanolize community to ask questions, share nano repositories, and discuss ideas."></picture>
 </p>
 
 ## 💡 TLDR: *nanolize* rewrites a repository from scratch into a nano one. Half the tokens, and preserve all (selected) behaviors.
