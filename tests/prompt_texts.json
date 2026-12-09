@@ -44,11 +44,11 @@
  "entries": {
   "author": {
    "entries": 205,
-   "sha256": "31504e82d148958216ead667fbe454fb1f6554c41da2e2c3c3baf287eb0a78ba"
+   "sha256": "6a86a8f34cf7483ca549a0cd1ce8d9bbfad6cdc9e9d32cab84a6e7e0448827d5"
   },
   "controller": {
    "entries": 12,
-   "sha256": "2ba4afabb30593cd911220d9c3bb560ad7892986eac0690ba07064591a7fe5b5"
+   "sha256": "c0a9becd4135f8faf3cba43b55a1ecdc3fac14e0a2e23d75f8492c806a6761de"
   },
   "examiner": {
    "entries": 5,
@@ -56,11 +56,11 @@
   },
   "solver": {
    "entries": 2,
-   "sha256": "0dc5f9b752cfc10314dcab789ff34791fc51d413efa57fce4fff70d68499891e"
+   "sha256": "83fa2416109a999fa0380899b99737a1b34fc21bb52277feb7494f2bbf22001c"
   },
   "judge": {
    "entries": 3,
-   "sha256": "2b181ee1c28cceb2417b69f027bc8586c1561130329789600b8b85d5a774d2b6"
+   "sha256": "dd8f299f2f04646357d96ad4db4a8fbf9a8d2aed486612ff0d33ed4ef915eb4d"
   },
   "test_designer": {
    "entries": 234,
@@ -80,7 +80,7 @@
   },
   "all": {
    "entries": 471,
-   "sha256": "a82dd85ddb6b53864778b57da78ca0de9cf17d26ee9f99d55d5e2c50702a7113"
+   "sha256": "ed3069260787caccf0b2a0a86d79c786266acc88c016440dc71463ceabbc9e06"
   }
  }
 }

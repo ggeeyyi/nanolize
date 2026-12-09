@@ -191,7 +191,10 @@ class PromptTests(unittest.TestCase):
         self.assertIn("independent judge", text)
         self.assertIn("not in your workspace by design", text)
         self.assertIn("is not a blocker", text)
-        self.assertIn("Never search for hidden graders", text)  # the rule that keeps them hidden stays
+        # The rule that keeps them hidden stays, in the words of that sentence: the solver is told what is
+        # missing and what to do, and no longer, lines before, that there are "hidden graders" to search for.
+        self.assertIn("and you never look for it", text)
+        self.assertNotIn("hidden graders", text)
 
     def test_the_solver_still_reports_a_real_blocker_honestly(self):
         self.assertIn("Report resource, data or configuration blockers honestly", prompts.text("solver.prompt"))
