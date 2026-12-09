@@ -1047,10 +1047,26 @@ class RoleTests(Scenario):
                 self.assertEqual([name for name in told if "PRIVATE" in name or str(state) in told[name]], [])
         self.assertIn((str(state),), flags(self.sandboxes()[0], "--tmpfs"))  # read by the adapter, and hidden
 
+    def test_a_session_is_told_the_limit_its_adapter_holds_it_to(self):
+        # A session that is stopped leaves no answer file and its call ends without an answer. It was told no
+        # limit at all; a test designer's instructions name one in their payload, the other roles' name none.
+        # The adapter says the limit it stops the session at: the harness's less what it keeps to report, its
+        # own when the harness names none.
+        for limit, words in ((600.0, "9 minutes"), (100.0, "80 seconds"), (None, "25 minutes")):
+            with self.subTest(limit=limit):
+                self.request(role="judge", **({} if limit is None else {"run_timeout": limit}))
+                self.role(prompt="Judge this.")
+                self.assertIn("UTC; it is stopped after " + words + ", and a stopped session leaves no answer.\n"
+                              "Write your answer as one JSON object", self.sessions()[-1]["prompt"])
+
     def test_the_session_gets_the_instructions_and_a_copy_of_the_schema_and_never_the_harness_record(self):
         self.role(prompt="Judge this.\n{\"task\": 1}")
         (called,) = self.sessions()
-        self.assertTrue(called["prompt"].startswith("Judge this.\n{\"task\": 1}\n\nWrite your answer as one JSON object"))
+        # After the instructions and the payload: when the session is stopped (the harness's 600 s less what the
+        # adapter keeps to report), then where the answer goes.
+        self.assertRegex(called["prompt"], r'\AJudge this\.\n\{"task": 1\}\n\nSession started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC; '
+                                           r"it is stopped after 9 minutes, and a stopped session leaves no answer\.\n"
+                                           r"Write your answer as one JSON object")
         self.assertIn("do not use the network, and do not delegate to other agents.", called["prompt"])
         self.assertNotIn("Nothing confines this session", called["prompt"])
         self.assertEqual(json.loads(called["schema"]), SCHEMA)
@@ -1382,8 +1398,12 @@ class ControllerTests(Scenario):
                 self.plan({"events": [INIT, result(unusable)]}, {"events": [INIT, result(json.dumps(self.ANSWER))]})
                 code, events, _ = self.controller(prompt="Guide.")
                 first, second = self.sessions()
-                self.assertEqual(second["prompt"], first["prompt"] + '\nYour previous final message was not one JSON '
-                                 'object with "calls", "reason". Answer again with exactly that object and nothing else.\n')
+                # The second session is a new one that never saw the first one's message: it is told that an
+                # earlier session had this round, and not of a "previous final message" of its own.
+                self.assertEqual(second["prompt"], first["prompt"] + '\nAn earlier session was given this same round and '
+                                 'ended with a final message that was not one JSON object with "calls", "reason". This is '
+                                 'a new session: end it with exactly that object and nothing else.\n')
+                self.assertNotIn("Your previous", second["prompt"])
                 self.assertEqual(json.loads(self.result.read_text()), self.ANSWER)
                 # One aggregate for the call: both sessions' tokens.
                 self.assertEqual((code, events), (0, [{**USAGE, "usage": {"input_tokens": 2010, "output_tokens": 82,
@@ -1708,6 +1728,14 @@ class AuthorTests(Scenario):
         self.settings(record_dir=str(self.top / "records"), author={"retry_pause": 0})
         code, events, _ = self.author(prompt="Implement.")
         self.assertEqual((code, len(self.sessions())), (0, 2))
+        # The second session is a new one in a workspace that is no longer empty, under instructions that say it
+        # starts from an empty one: it is told, before those instructions, whose files they are. The first is not.
+        first, second = (called["prompt"] for called in self.sessions())
+        again = ("An earlier session of this same call ended with an error before it finished. The files it wrote "
+                 "are still in this workspace: inspect them and continue from them.\n")
+        self.assertTrue(second.endswith(session.OFFLINE + again + "Implement."))
+        self.assertTrue(first.endswith(session.OFFLINE + "Implement."))
+        self.assertNotIn("An earlier session", first)
         self.assertEqual([event["type"] for event in events], ["result", "result", "nanolize.usage"])
         self.assertEqual((events[0]["is_error"], events[0]["result"]), (True, "API Error: 529 Overloaded"))
         self.assertEqual(events[2]["usage"]["input_tokens"], 2010)

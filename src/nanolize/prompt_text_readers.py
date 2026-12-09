@@ -1900,6 +1900,8 @@ READERS = {
         "programs": "error",  # a line on the adapter's standard error, kept in the harness's log of the call
     },
     "runners/claude_author.py": {
+        # runners/claude_author.py _call: what a later session of the same call is told before the author's prompt
+        "_call|An earlier session of this same call": "author prompt part",
         # the message of the adapter's error event for the harness (_claude_session.failed)
         "_call|Claude session did not finish": "status",
         # runners/claude_author.py _call: the line on the session's time limit, put before the author's prompt
@@ -1915,7 +1917,7 @@ READERS = {
         # review's chat (review_chat.runner)
         "HAND_IN": "controller,review_chat prompt part",
         # runners/claude_controller.py _call: the reminder after the prompt for a second session
-        "_call|\nYour previous final message": "controller,review_chat prompt part",
+        "_call|\nAn earlier session was given this same round": "controller,review_chat prompt part",
         # the message of the adapter's error event for the harness (_claude_session.failed)
         "_call|Claude session did not return": "status",
         # runners/claude_controller.py _call: the time line before the prompt

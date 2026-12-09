@@ -145,8 +145,9 @@ def _call(settings, result_path, schema_path):
             if answer is not None or not ended or deadline - time.monotonic() < AGAIN:
                 break
             keys = ", ".join('"' + key + '"' for key in _required(schema))
-            reminder = ("\nYour previous final message was not one JSON object" + (" with " + keys if keys else "")
-                        + ". Answer again with exactly that object and nothing else.\n")
+            reminder = ("\nAn earlier session was given this same round and ended with a final message that was not "
+                        "one JSON object" + (" with " + keys if keys else "")
+                        + ". This is a new session: end it with exactly that object and nothing else.\n")
         if answer is not None:
             # Plain ASCII: an answer may hold half a character, which no file takes as UTF-8; the harness refuses it.
             session.write(result_path, json.dumps(answer))

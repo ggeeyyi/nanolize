@@ -234,7 +234,11 @@ def _call(settings):
             clock = "" if left is None else time.strftime(
                 "Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit "
                 + session.within(left - session.reserve(left, EARLY)) + ".\n", time.gmtime())
-            text = opening + clock + session.OFFLINE + prompt
+            # A later session of the same call is told that it is one: the workspace holds the earlier session's files.
+            again = "" if attempt == 1 else (
+                "An earlier session of this same call ended with an error before it finished. The files it wrote "
+                "are still in this workspace: inspect them and continue from them.\n")
+            text = opening + clock + session.OFFLINE + again + prompt
             if attempt == 1:
                 session.write(directory / "prompt.txt", text)
             log = directory / ("events.jsonl" if attempt == 1 else "events-retry%d.jsonl" % (attempt - 1))

@@ -112,7 +112,11 @@ def _call(settings, result_path, schema_path):
         command = (session.sandbox(settings, workspace, found, handoff=handoff, covered=[result_path.parent], devices=True)
                    + session.command(settings, own["tools"], found))
         environment = session.environment(settings, "role", workspace)
-        text = (sys.stdin.read() + "\n\nWrite your answer as one JSON object that satisfies the JSON schema in the file "
+        # The limit is said last, after the instructions and the payload, as an author and a controller are told theirs.
+        clock = time.strftime("Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after "
+                              + session.within(seconds) + ", and a stopped session leaves no answer.\n", time.gmtime())
+        text = (sys.stdin.read() + "\n\n" + clock
+                + "Write your answer as one JSON object that satisfies the JSON schema in the file "
                 + str(handoff / "schema.json") + " to the file " + str(handoff / "answer.json")
                 + " (create it; write nothing else there). Apart from that file, work only in the current "
                 "directory, do not use the network, and do not delegate to other agents.")

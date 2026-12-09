@@ -705,9 +705,9 @@ author.feedback.scenario.masked_difference (108 characters, 418c42281c78): In a 
 
 ### Texts in code
 
-217 texts the code itself gives this role. `nanolize prompts show author` names each one's line.
+218 texts the code itself gives this role. `nanolize prompts show author` names each one's line.
 
-**prompt part** (7): words the code adds to a prompt or a payload.
+**prompt part** (8): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py OFFLINE (77 characters, 1834ee446234, also read by controller, review_chat): Do not use the network in this session: fetch, download and install nothing.
@@ -716,6 +716,7 @@ runners/_claude_session.py OFFLINE (77 characters, 1834ee446234, also read by co
 runners/agy_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
 runners/agy_author.py _call (247 characters, 2a4fc47d66ba): A previous attempt stopped because its OAuth access token expired mid-session; [continue directly from where you left off in this workspace and finish the remaining work. …
 runners/claude_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
+runners/claude_author.py _call (162 characters, b6e41e7c1138): An earlier session of this same call ended with an error before it finished. The files it wrote are still in this workspace: inspect them and continue from them.
 runners/pi_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
 ````
 
@@ -1899,7 +1900,7 @@ runners/agy_controller.py _call (73 characters, 3a8278bbf2b9, also read by revie
 runners/agy_controller.py _call (127 characters, a48f6062b70e, also read by review_chat): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
 runners/claude_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by review_chat): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
 runners/claude_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
-runners/claude_controller.py _call (127 characters, a48f6062b70e, also read by review_chat): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
+runners/claude_controller.py _call (197 characters, 5341257e81da, also read by review_chat): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 runners/pi_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
 runners/pi_controller.py _call (127 characters, a48f6062b70e, also read by review_chat): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
 ````
@@ -2245,9 +2246,9 @@ examiner.schema.inputs_rule (326 characters, 46673c11d5c8): In the schema of the
 
 ### Texts in code
 
-11 texts the code itself gives this role. `nanolize prompts show examiner` names each one's line.
+12 texts the code itself gives this role. `nanolize prompts show examiner` names each one's line.
 
-**prompt part** (11): words the code adds to a prompt or a payload.
+**prompt part** (12): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by author, controller, review_chat, test_designer, test_reviewer, solver, judge): --- name: {AGENT_NAME} description: Isolated nanolize runner session mainAgent: true subagent: false tools: {tool_lines} inheritMcp: false inheritCustomizations: false --- Follow only the instruction…
@@ -2257,7 +2258,8 @@ runners/agy_role.py _call (38 characters, 67e8825b1b73, also read by test_design
 runners/agy_role.py _call (121 characters, d9654770d318, also read by test_designer, test_reviewer, solver, judge): A previous attempt stopped because its OAuth access token expired mid-session; continue directly from where you left off.
 runners/agy_role.py _call (42 characters, 92d7214d82b5, also read by test_designer, test_reviewer, solver, judge): Continue directly from where you left off.
 runners/agy_role.py _call (71 characters, db24b15ec770, also read by test_designer, test_reviewer, solver, judge): Prior attempt stopped early; continue directly from where you left off.
-runners/claude_role.py _call (262 characters, c522b9363d3b, also read by test_designer, test_reviewer, solver, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
+runners/claude_role.py _call (104 characters, 5d7e46765863, also read by test_designer, test_reviewer, solver, judge): Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after {…}, and a stopped session leaves no answer.
+runners/claude_role.py _call (269 characters, 2a17066fb695, also read by test_designer, test_reviewer, solver, judge): {…} {clock}Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/claude_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, test_reviewer, solver, judge): Nothing confines this session: change nothing outside the current directory.
 runners/pi_role.py _call (262 characters, c522b9363d3b, also read by test_designer, test_reviewer, solver, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/pi_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, test_reviewer, solver, judge): Nothing confines this session: change nothing outside the current directory.
@@ -2281,9 +2283,9 @@ Evaluation isolation: this is a fresh, independent session. Do not resume or for
 
 ### Texts in code
 
-11 texts the code itself gives this role. `nanolize prompts show solver` names each one's line.
+12 texts the code itself gives this role. `nanolize prompts show solver` names each one's line.
 
-**prompt part** (11): words the code adds to a prompt or a payload.
+**prompt part** (12): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by author, controller, review_chat, test_designer, test_reviewer, examiner, judge): --- name: {AGENT_NAME} description: Isolated nanolize runner session mainAgent: true subagent: false tools: {tool_lines} inheritMcp: false inheritCustomizations: false --- Follow only the instruction…
@@ -2293,7 +2295,8 @@ runners/agy_role.py _call (38 characters, 67e8825b1b73, also read by test_design
 runners/agy_role.py _call (121 characters, d9654770d318, also read by test_designer, test_reviewer, examiner, judge): A previous attempt stopped because its OAuth access token expired mid-session; continue directly from where you left off.
 runners/agy_role.py _call (42 characters, 92d7214d82b5, also read by test_designer, test_reviewer, examiner, judge): Continue directly from where you left off.
 runners/agy_role.py _call (71 characters, db24b15ec770, also read by test_designer, test_reviewer, examiner, judge): Prior attempt stopped early; continue directly from where you left off.
-runners/claude_role.py _call (262 characters, c522b9363d3b, also read by test_designer, test_reviewer, examiner, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
+runners/claude_role.py _call (104 characters, 5d7e46765863, also read by test_designer, test_reviewer, examiner, judge): Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after {…}, and a stopped session leaves no answer.
+runners/claude_role.py _call (269 characters, 2a17066fb695, also read by test_designer, test_reviewer, examiner, judge): {…} {clock}Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/claude_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, test_reviewer, examiner, judge): Nothing confines this session: change nothing outside the current directory.
 runners/pi_role.py _call (262 characters, c522b9363d3b, also read by test_designer, test_reviewer, examiner, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/pi_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, test_reviewer, examiner, judge): Nothing confines this session: change nothing outside the current directory.
@@ -2323,9 +2326,9 @@ The same texts under other settings, and long texts that are rarely read. `nanol
 
 ### Texts in code
 
-16 texts the code itself gives this role. `nanolize prompts show judge` names each one's line.
+17 texts the code itself gives this role. `nanolize prompts show judge` names each one's line.
 
-**prompt part** (11): words the code adds to a prompt or a payload.
+**prompt part** (12): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by author, controller, review_chat, test_designer, test_reviewer, examiner, solver): --- name: {AGENT_NAME} description: Isolated nanolize runner session mainAgent: true subagent: false tools: {tool_lines} inheritMcp: false inheritCustomizations: false --- Follow only the instruction…
@@ -2335,7 +2338,8 @@ runners/agy_role.py _call (38 characters, 67e8825b1b73, also read by test_design
 runners/agy_role.py _call (121 characters, d9654770d318, also read by test_designer, test_reviewer, examiner, solver): A previous attempt stopped because its OAuth access token expired mid-session; continue directly from where you left off.
 runners/agy_role.py _call (42 characters, 92d7214d82b5, also read by test_designer, test_reviewer, examiner, solver): Continue directly from where you left off.
 runners/agy_role.py _call (71 characters, db24b15ec770, also read by test_designer, test_reviewer, examiner, solver): Prior attempt stopped early; continue directly from where you left off.
-runners/claude_role.py _call (262 characters, c522b9363d3b, also read by test_designer, test_reviewer, examiner, solver): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
+runners/claude_role.py _call (104 characters, 5d7e46765863, also read by test_designer, test_reviewer, examiner, solver): Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after {…}, and a stopped session leaves no answer.
+runners/claude_role.py _call (269 characters, 2a17066fb695, also read by test_designer, test_reviewer, examiner, solver): {…} {clock}Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/claude_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, test_reviewer, examiner, solver): Nothing confines this session: change nothing outside the current directory.
 runners/pi_role.py _call (262 characters, c522b9363d3b, also read by test_designer, test_reviewer, examiner, solver): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/pi_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, test_reviewer, examiner, solver): Nothing confines this session: change nothing outside the current directory.
@@ -2609,9 +2613,9 @@ test_designer.feedback.scope.fails_without_removed_capabilities.compiled (159 ch
 
 ### Texts in code
 
-155 texts the code itself gives this role. `nanolize prompts show test_designer` names each one's line.
+156 texts the code itself gives this role. `nanolize prompts show test_designer` names each one's line.
 
-**prompt part** (12): words the code adds to a prompt or a payload.
+**prompt part** (13): words the code adds to a prompt or a payload.
 
 ````text
 leaf_test_design.py _designer_prompt (73 characters, 31901fd81067): {…}[ (the modules of this project itself, such as {…}, are not meant) | ]
@@ -2622,7 +2626,8 @@ runners/agy_role.py _call (38 characters, 67e8825b1b73, also read by test_review
 runners/agy_role.py _call (121 characters, d9654770d318, also read by test_reviewer, examiner, solver, judge): A previous attempt stopped because its OAuth access token expired mid-session; continue directly from where you left off.
 runners/agy_role.py _call (42 characters, 92d7214d82b5, also read by test_reviewer, examiner, solver, judge): Continue directly from where you left off.
 runners/agy_role.py _call (71 characters, db24b15ec770, also read by test_reviewer, examiner, solver, judge): Prior attempt stopped early; continue directly from where you left off.
-runners/claude_role.py _call (262 characters, c522b9363d3b, also read by test_reviewer, examiner, solver, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
+runners/claude_role.py _call (104 characters, 5d7e46765863, also read by test_reviewer, examiner, solver, judge): Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after {…}, and a stopped session leaves no answer.
+runners/claude_role.py _call (269 characters, 2a17066fb695, also read by test_reviewer, examiner, solver, judge): {…} {clock}Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/claude_role.py _call (77 characters, 5eee8b98c4ea, also read by test_reviewer, examiner, solver, judge): Nothing confines this session: change nothing outside the current directory.
 runners/pi_role.py _call (262 characters, c522b9363d3b, also read by test_reviewer, examiner, solver, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/pi_role.py _call (77 characters, 5eee8b98c4ea, also read by test_reviewer, examiner, solver, judge): Nothing confines this session: change nothing outside the current directory.
@@ -2859,9 +2864,9 @@ shared.test_performance.rust_macros (328 characters, 142592d02570): For the desi
 
 ### Texts in code
 
-19 texts the code itself gives this role. `nanolize prompts show test_reviewer` names each one's line.
+20 texts the code itself gives this role. `nanolize prompts show test_reviewer` names each one's line.
 
-**prompt part** (11): words the code adds to a prompt or a payload.
+**prompt part** (12): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by author, controller, review_chat, test_designer, examiner, solver, judge): --- name: {AGENT_NAME} description: Isolated nanolize runner session mainAgent: true subagent: false tools: {tool_lines} inheritMcp: false inheritCustomizations: false --- Follow only the instruction…
@@ -2871,7 +2876,8 @@ runners/agy_role.py _call (38 characters, 67e8825b1b73, also read by test_design
 runners/agy_role.py _call (121 characters, d9654770d318, also read by test_designer, examiner, solver, judge): A previous attempt stopped because its OAuth access token expired mid-session; continue directly from where you left off.
 runners/agy_role.py _call (42 characters, 92d7214d82b5, also read by test_designer, examiner, solver, judge): Continue directly from where you left off.
 runners/agy_role.py _call (71 characters, db24b15ec770, also read by test_designer, examiner, solver, judge): Prior attempt stopped early; continue directly from where you left off.
-runners/claude_role.py _call (262 characters, c522b9363d3b, also read by test_designer, examiner, solver, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
+runners/claude_role.py _call (104 characters, 5d7e46765863, also read by test_designer, examiner, solver, judge): Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after {…}, and a stopped session leaves no answer.
+runners/claude_role.py _call (269 characters, 2a17066fb695, also read by test_designer, examiner, solver, judge): {…} {clock}Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/claude_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, examiner, solver, judge): Nothing confines this session: change nothing outside the current directory.
 runners/pi_role.py _call (262 characters, c522b9363d3b, also read by test_designer, examiner, solver, judge): {…} Write your answer as one JSON object that satisfies the JSON schema in the file {…} to the file {…} (create it; write nothing else there). …
 runners/pi_role.py _call (77 characters, 5eee8b98c4ea, also read by test_designer, examiner, solver, judge): Nothing confines this session: change nothing outside the current directory.
@@ -2970,7 +2976,7 @@ runners/agy_controller.py _call (73 characters, 3a8278bbf2b9, also read by contr
 runners/agy_controller.py _call (127 characters, a48f6062b70e, also read by controller): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
 runners/claude_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by controller): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
 runners/claude_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
-runners/claude_controller.py _call (127 characters, a48f6062b70e, also read by controller): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
+runners/claude_controller.py _call (197 characters, 5341257e81da, also read by controller): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 runners/pi_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
 runners/pi_controller.py _call (127 characters, a48f6062b70e, also read by controller): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
 ````
@@ -4521,7 +4527,7 @@ help, an event of a job's record, a job tool's summary or refusal) and otherwise
 in `src/nanolize/prompt_text_readers.py`: the file, the function or constant, where needed the dictionary key or
 the first words.
 
-Listed above are the 1604 texts a model is given to act on. Not listed, because no reader was traced for them
+Listed above are the 1606 texts a model is given to act on. Not listed, because no reader was traced for them
 one by one (and not counted here, so that this page changes only when a listed text does): texts that only report
 a state or an outcome (events, messages of results and records), messages of exceptions, what only a person reads
 (command-line help, pages, reports) and what is no reader's text (patterns, embedded programs, names). Models do
