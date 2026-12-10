@@ -87,9 +87,12 @@ def _call(settings, result_path, schema_path):
                 # Retry once on transient unrecovered runner/API failure (not timeout).
                 time.sleep(min(10, max(1, deadline - time.monotonic() - AGAIN)))
                 continue
+            # The second session is a new one and saw nothing of the first: it is told that an earlier session
+            # ended so, in the words claude_controller gives its second session, not of a message of its own.
             keys = ", ".join('"' + key + '"' for key in _required(schema))
-            reminder = ("\nYour previous final message was not one JSON object" + (" with " + keys if keys else "")
-                        + ". Answer again with exactly that object and nothing else.\n")
+            reminder = ("\nAn earlier session was given this same round and ended with a final message that was not "
+                        "one JSON object" + (" with " + keys if keys else "")
+                        + ". This is a new session: end it with exactly that object and nothing else.\n")
         if answer is not None:
             session.write(result_path, json.dumps(answer))
             session.write(directory / "answer.json", json.dumps(answer, indent=1))

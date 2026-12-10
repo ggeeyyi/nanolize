@@ -1,12 +1,12 @@
 {
  "texts": {
   "author": {
-   "texts": 218,
-   "sha256": "843e6aa8bb471d433140eb96f3ac2ebed92100696c743d5f65386eb11c2a0e66"
+   "texts": 221,
+   "sha256": "4a000664999ad26c948395b0cbf3c79036dfa9433d0d51111bc531a8c2af6b3b"
   },
   "controller": {
-   "texts": 299,
-   "sha256": "45d3d15295618521b8feda9c959e808c34e7a3f61f66c06f2081ad3986993d4d"
+   "texts": 300,
+   "sha256": "b6a3cf98f87f7e97d66a87407a9160ac5c9145af126f93c7013c989b7999afb9"
   },
   "examiner": {
    "texts": 12,
@@ -29,8 +29,8 @@
    "sha256": "370ea33a6edfb7f81033bc694d7cb6b5aea514eec8a16febbe9c0935dad6ddaf"
   },
   "review_chat": {
-   "texts": 75,
-   "sha256": "b8c8b68bfad6fda7462f751488e3426ac0140c85f1d85c966b8b61c9c8e25304"
+   "texts": 76,
+   "sha256": "54d41dd2bb467620056a6e4605b6a15ae9fd3ee7950a8e76759da7ab44f41451"
   },
   "host": {
    "texts": 1296,

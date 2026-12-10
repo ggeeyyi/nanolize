@@ -280,6 +280,36 @@ class PiAdapterIntegrationTests(unittest.TestCase):
                             cwd=self.workspace, env=self.env)
         self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
         self.assertEqual(json.loads(result_path.read_text()), {"calls": []})
+        # The second session is a new one that reads the whole round again: it is told how an earlier session
+        # of the round ended, and not of a "previous final message" of its own, which it has none.
+        first, second = (json.loads(line)["prompt"] for line in (self.bindir / "calls.jsonl").read_text().splitlines())
+        reminder = ("\nAn earlier session was given this same round and ended with a final message that was not "
+                    'one JSON object with "calls". This is a new session: end it with exactly that object and '
+                    "nothing else.\n")
+        self.assertTrue(first.endswith("Task instructions\n"))
+        self.assertTrue(second.endswith("Task instructions\n" + reminder))
+        self.assertNotIn("An earlier session", first)
+        self.assertNotIn("Your previous", second)
+
+    def test_pi_author_tells_a_later_session_of_the_earlier_attempt(self):
+        failed = _assistant_event(None, stop="error", error="529 overloaded")
+        (self.bindir / "plan.json").write_text(json.dumps([
+            {"exit": 1, "events": [failed]},
+            {"exit": 0, "events": [_assistant_event("implemented"), {"type": "agent_settled", "aborted": False}]},
+        ]))
+        settings = json.loads(self.settings.read_text())
+        settings["author"] = {"attempts": 2, "retry_pause": 0}
+        self.settings.write_text(json.dumps(settings))
+        proc = _run_adapter("pi_author", ["--settings", str(self.settings)], cwd=self.workspace, env=self.env)
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+        # A session that failed is tried again in the same workspace, under the same prompt: the later session is
+        # told, before that prompt, that an earlier attempt may have written or changed files there, or none.
+        first, second = (json.loads(line)["prompt"] for line in (self.bindir / "calls.jsonl").read_text().splitlines())
+        again = ("An earlier attempt at this same call, given this same prompt, ended with an error. It may have written "
+                 "or changed files here, or none: inspect the workspace first, then continue from what is there.\n")
+        self.assertTrue(second.endswith(session.OFFLINE + again + "Task instructions\n"))
+        self.assertTrue(first.endswith(session.OFFLINE + "Task instructions\n"))
+        self.assertNotIn("An earlier attempt", first)
 
     def test_pi_role_writes_handoff_answer_and_emits_commands_and_usage(self):
         schema_path = self.root / "role-schema.json"

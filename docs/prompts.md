@@ -705,19 +705,22 @@ author.feedback.scenario.masked_difference (108 characters, 418c42281c78): In a 
 
 ### Texts in code
 
-218 texts the code itself gives this role. `nanolize prompts show author` names each one's line.
+221 texts the code itself gives this role. `nanolize prompts show author` names each one's line.
 
-**prompt part** (8): words the code adds to a prompt or a payload.
+**prompt part** (11): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py OFFLINE (77 characters, 1834ee446234, also read by controller, review_chat): Do not use the network in this session: fetch, download and install nothing.
 runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by controller, review_chat, test_designer, test_reviewer, examiner, solver, judge): --- name: {AGENT_NAME} description: Isolated nanolize runner session mainAgent: true subagent: false tools: {tool_lines} inheritMcp: false inheritCustomizations: false --- Follow only the instruction…
 runners/_claude_session.py OFFLINE (77 characters, 1834ee446234, also read by controller, review_chat): Do not use the network in this session: fetch, download and install nothing.
+runners/agy_author.py _call (198 characters, c068f91899e1): An earlier attempt at this same call, given this same prompt, ended with an error. It may have written or changed files here, or none: inspect the workspace first, then continue from what is there.
 runners/agy_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
 runners/agy_author.py _call (247 characters, 2a4fc47d66ba): A previous attempt stopped because its OAuth access token expired mid-session; [continue directly from where you left off in this workspace and finish the remaining work. …
+runners/agy_author.py _call (39 characters, 910687f0020b): Prior attempt stopped early; continue.
 runners/claude_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
 runners/claude_author.py _call (198 characters, c068f91899e1): An earlier attempt at this same call, given this same prompt, ended with an error. It may have written or changed files here, or none: inspect the workspace first, then continue from what is there.
 runners/pi_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
+runners/pi_author.py _call (198 characters, c068f91899e1): An earlier attempt at this same call, given this same prompt, ended with an error. It may have written or changed files here, or none: inspect the workspace first, then continue from what is there.
 ````
 
 **feedback** (137): what a producer is told of its work, and how to read it.
@@ -1885,9 +1888,9 @@ shared.knowledge.statement.carried_file (201 characters, 39b0e4c35d56): Knowledg
 
 ### Texts in code
 
-299 texts the code itself gives this role. `nanolize prompts show controller` names each one's line.
+300 texts the code itself gives this role. `nanolize prompts show controller` names each one's line.
 
-**prompt part** (13): words the code adds to a prompt or a payload.
+**prompt part** (14): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py OFFLINE (77 characters, 1834ee446234, also read by author, review_chat): Do not use the network in this session: fetch, download and install nothing.
@@ -1895,14 +1898,15 @@ runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by
 runners/_claude_session.py OFFLINE (77 characters, 1834ee446234, also read by author, review_chat): Do not use the network in this session: fetch, download and install nothing.
 runners/agy_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by review_chat): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
 runners/agy_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
+runners/agy_controller.py _call (127 characters, a48f6062b70e, also read by review_chat): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
+runners/agy_controller.py _call (197 characters, 5341257e81da, also read by review_chat): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 runners/agy_controller.py _call (132 characters, d2ea405d7120, also read by review_chat): A previous attempt stopped because its OAuth access token expired mid-session; continue directly and output your final JSON object.
 runners/agy_controller.py _call (73 characters, 3a8278bbf2b9, also read by review_chat): Prior attempt stopped early; continue and output your final JSON object.
-runners/agy_controller.py _call (127 characters, a48f6062b70e, also read by review_chat): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
 runners/claude_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by review_chat): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
 runners/claude_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
 runners/claude_controller.py _call (197 characters, 5341257e81da, also read by review_chat): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 runners/pi_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
-runners/pi_controller.py _call (127 characters, a48f6062b70e, also read by review_chat): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
+runners/pi_controller.py _call (197 characters, 5341257e81da, also read by review_chat): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 ````
 
 **refusal** (210): why a file, a draft, a call or an action was refused.
@@ -2961,9 +2965,9 @@ The same texts under other settings, and long texts that are rarely read. `nanol
 
 ### Texts in code
 
-75 texts the code itself gives this role. `nanolize prompts show review_chat` names each one's line.
+76 texts the code itself gives this role. `nanolize prompts show review_chat` names each one's line.
 
-**prompt part** (13): words the code adds to a prompt or a payload.
+**prompt part** (14): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py OFFLINE (77 characters, 1834ee446234, also read by author, controller): Do not use the network in this session: fetch, download and install nothing.
@@ -2971,14 +2975,15 @@ runners/_agy_session.py prepare_home (302 characters, 9400990f9966, also read by
 runners/_claude_session.py OFFLINE (77 characters, 1834ee446234, also read by author, controller): Do not use the network in this session: fetch, download and install nothing.
 runners/agy_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by controller): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
 runners/agy_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
+runners/agy_controller.py _call (127 characters, a48f6062b70e, also read by controller): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
+runners/agy_controller.py _call (197 characters, 5341257e81da, also read by controller): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 runners/agy_controller.py _call (132 characters, d2ea405d7120, also read by controller): A previous attempt stopped because its OAuth access token expired mid-session; continue directly and output your final JSON object.
 runners/agy_controller.py _call (73 characters, 3a8278bbf2b9, also read by controller): Prior attempt stopped early; continue and output your final JSON object.
-runners/agy_controller.py _call (127 characters, a48f6062b70e, also read by controller): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
 runners/claude_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by controller): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
 runners/claude_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
 runners/claude_controller.py _call (197 characters, 5341257e81da, also read by controller): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 runners/pi_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
-runners/pi_controller.py _call (127 characters, a48f6062b70e, also read by controller): Your previous final message was not one JSON object[ with {keys} | ]. Answer again with exactly that object and nothing else.
+runners/pi_controller.py _call (197 characters, 5341257e81da, also read by controller): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 ````
 
 **note** (56): a remark given with a payload or a result: how to read it, what to mind.
@@ -4527,7 +4532,7 @@ help, an event of a job's record, a job tool's summary or refusal) and otherwise
 in `src/nanolize/prompt_text_readers.py`: the file, the function or constant, where needed the dictionary key or
 the first words.
 
-Listed above are the 1606 texts a model is given to act on. Not listed, because no reader was traced for them
+Listed above are the 1610 texts a model is given to act on. Not listed, because no reader was traced for them
 one by one (and not counted here, so that this page changes only when a listed text does): texts that only report
 a state or an outcome (events, messages of results and records), messages of exceptions, what only a person reads
 (command-line help, pages, reports) and what is no reader's text (patterns, embedded programs, names). Models do

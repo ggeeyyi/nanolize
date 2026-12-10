@@ -101,22 +101,41 @@ def _call(settings, result_path, schema_path):
     clock = time.strftime("Round started %Y-%m-%d %H:%M:%S UTC; answer within "
                           + session.within(max(allowed - 120, allowed / 2)) + ".\n", time.gmtime())
     total, counted, sessions, complete, answer, code, said, model = session.no_tokens(), [], [], True, None, 1, None, None
-    reminder, continuation = "", ""
+    continuation = ""
     with session.record(settings) as directory:
         session.describe(directory, settings, adapter="controller", role=session.request(result_path).get("role"),
                          workspace=str(workspace), tools=own["tools"], limit=allowed, result_path=str(result_path),
                          processes=session.apart(settings, found))
         attempt, max_attempts, expired_retries, transient_retried = 0, 2, 0, False
         resume_conv, conv_cum, conv_turns = None, None, None
+        # Once a session ended with a final message that is no answer: the keys an answer needs, and the
+        # conversation that message stands in (None where its events named none).
+        keys, unanswered = None, None
         while attempt < max_attempts:
             attempt += 1
             command = sandbox_argv + session.command(
                 settings, own["tools"], found, workspace, conversation_id=resume_conv
             )
+            # The reminder after such a message. The conversation that holds the message is told of its own
+            # previous one. A new conversation (none could be resumed, or a transient failure of the resumed one
+            # started anew) saw nothing of it and reads the whole prompt again: it is told that an earlier session
+            # ended so, in the words claude_controller gives its second session. Such a new conversation that is
+            # resumed in its turn has read that already.
+            # The words on going on (continuation) are for a resumed conversation alone: a new one has nothing to
+            # go on from, and its workspace, which no session writes, holds nothing of an earlier one.
+            if keys is None or (resume_conv and resume_conv != unanswered):
+                reminder = ""
+            elif resume_conv:
+                reminder = ("\nYour previous final message was not one JSON object" + (" with " + keys if keys else "")
+                            + ". Answer again with exactly that object and nothing else.\n")
+            else:
+                reminder = ("\nAn earlier session was given this same round and ended with a final message that was "
+                            "not one JSON object" + (" with " + keys if keys else "")
+                            + ". This is a new session: end it with exactly that object and nothing else.\n")
             if resume_conv:
                 text = HAND_IN + clock + session.OFFLINE + continuation + reminder
             else:
-                text = opening + HAND_IN + clock + session.OFFLINE + prompt + continuation + reminder
+                text = opening + HAND_IN + clock + session.OFFLINE + prompt + reminder
             if attempt == 1:
                 session.write(directory / "prompt.txt", text)
             log = directory / ("events.jsonl" if attempt == 1 else f"events-retry{attempt - 1}.jsonl")
@@ -169,11 +188,9 @@ def _call(settings, result_path, schema_path):
                 break
             if attempt >= max_attempts or deadline - time.monotonic() < AGAIN:
                 break
-            resume_conv = cid
+            resume_conv = unanswered = cid
             continuation = ""
             keys = ", ".join('"' + key + '"' for key in _required(schema))
-            reminder = ("\nYour previous final message was not one JSON object" + (" with " + keys if keys else "")
-                        + ". Answer again with exactly that object and nothing else.\n")
         if answer is not None:
             session.write(result_path, json.dumps(answer))
             session.write(directory / "answer.json", json.dumps(answer, indent=1))

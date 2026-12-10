@@ -1858,6 +1858,10 @@ READERS = {
     "runners/agy_author.py": {
         # runners/agy_author.py _call: continuation note when restarting after mid-session OAuth token expiry
         "_call|A previous attempt stopped": "author prompt part",
+        # runners/agy_author.py _call: continuation note when a conversation is resumed after a transient failure
+        "_call|Prior attempt stopped early": "author prompt part",
+        # runners/agy_author.py _call: what a new conversation after a failed one is told before the author's prompt
+        "_call|An earlier attempt at this same call": "author prompt part",
         # the message of the adapter's error event for the harness (_agy_session.failed)
         "_call|Antigravity session did not finish": "status",
         # runners/agy_author.py _call: the line on the session's time limit, put before the author's prompt
@@ -1874,8 +1878,10 @@ READERS = {
         # runners/agy_controller.py _call: continuation notes when resuming after mid-session OAuth or transient interruption
         "_call|A previous attempt stopped": "controller,review_chat prompt part",
         "_call|Prior attempt stopped early": "controller,review_chat prompt part",
-        # runners/agy_controller.py _call: the reminder after the prompt for a second session
+        # runners/agy_controller.py _call: the reminder after a final message that is no answer, for the conversation
+        # that holds it (its own previous message) and for a new one (an earlier session's)
         "_call|\nYour previous final message": "controller,review_chat prompt part",
+        "_call|\nAn earlier session was given this same round": "controller,review_chat prompt part",
         # the message of the adapter's error event for the harness (_agy_session.failed)
         "_call|Antigravity session did not return": "status",
         # runners/agy_controller.py _call: the time line before the prompt
@@ -1936,12 +1942,14 @@ READERS = {
         "programs": "error",  # a line on the adapter's standard error, kept in the harness's log of the call
     },
     "runners/pi_author.py": {
+        # runners/pi_author.py _call: what a later session of the same call is told before the author's prompt
+        "_call|An earlier attempt at this same call": "author prompt part",
         # runners/pi_author.py _call: the time line before the prompt
         "_call|Session started": "author prompt part",
     },
     "runners/pi_controller.py": {
         # runners/pi_controller.py _call: the reminder after the prompt for a second session
-        "_call|\nYour previous final message": "controller,review_chat prompt part",
+        "_call|\nAn earlier session was given this same round": "controller,review_chat prompt part",
         # the message of the adapter's error event for the harness (_pi_session.failed)
         "_call|Pi session did not return": "status",
         # runners/pi_controller.py _call: the time line before the prompt

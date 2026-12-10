@@ -181,6 +181,10 @@ def _call(settings):
                          limit=seconds, processes=session.apart(settings, found))
         attempt, expired_retries, continuation = 0, 0, ""
         resume_conv, conv_cum, conv_turns = None, None, None
+        # What a new conversation is told that follows a failed one of the same call: it reads the prompt again,
+        # in a workspace that may no longer be as the prompt describes it (the words of claude_author).
+        again = ("An earlier attempt at this same call, given this same prompt, ended with an error. It may have written "
+                 "or changed files here, or none: inspect the workspace first, then continue from what is there.\n")
         while attempt < own["attempts"] + expired_retries:
             attempt += 1
             command = sandbox_argv + session.command(
@@ -239,7 +243,9 @@ def _call(settings):
                            "inspect existing files in this workspace and finish the remaining work.\n")
                     )
                 else:
-                    continuation = ""
+                    # a login that was missing at the start: a first attempt wrote nothing, a later one starts a
+                    # new conversation in the workspace of the attempts before it
+                    continuation = "" if resume_conv or attempt == 1 else again
                 continue
             if attempt >= own["attempts"] + expired_retries or (
                     deadline is not None and deadline - time.monotonic() < own["retry_pause"] + 2 * EARLY):
@@ -248,10 +254,11 @@ def _call(settings):
                 resume_conv = cid if not resume_conv else None
                 if not resume_conv:
                     conv_cum, conv_turns = None, None
-                continuation = "Prior attempt stopped early; continue.\n"
+                # the resumed conversation goes on; a new one has nothing to go on from but the workspace
+                continuation = "Prior attempt stopped early; continue.\n" if resume_conv else again
                 time.sleep(min(5, own["retry_pause"]))
                 continue
-            resume_conv, conv_cum, conv_turns, continuation = None, None, None, ""
+            resume_conv, conv_cum, conv_turns, continuation = None, None, None, again
             time.sleep(own["retry_pause"])
         if complete and session.usage(total)["input_tokens"]:
             session.say_usage(total)

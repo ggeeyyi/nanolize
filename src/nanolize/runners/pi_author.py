@@ -77,7 +77,14 @@ def _call(settings):
             clock = "" if left is None else time.strftime(
                 "Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit "
                 + session.within(left - session.reserve(left, EARLY)) + ".\n", time.gmtime())
-            text = opening + clock + session.OFFLINE + prompt
+            # A later session of the same call is a new one in the same workspace, under a prompt that describes
+            # the workspace as the first session found it: it is told so, in the words claude_author gives its
+            # later sessions (an earlier attempt, not an earlier session, which a scope-by-scope prompt says of
+            # other scopes' calls).
+            again = "" if attempt == 1 else (
+                "An earlier attempt at this same call, given this same prompt, ended with an error. It may have written "
+                "or changed files here, or none: inspect the workspace first, then continue from what is there.\n")
+            text = opening + clock + session.OFFLINE + again + prompt
             if attempt == 1:
                 session.write(directory / "prompt.txt", text)
             log = directory / ("events.jsonl" if attempt == 1 else "events-retry%d.jsonl" % (attempt - 1))

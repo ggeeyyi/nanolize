@@ -683,6 +683,131 @@ class AgyAdapterEndToEndTests(unittest.TestCase):
         self.assertEqual(parsed["cached_input_tokens"], 700)
         self.assertEqual(parsed["reasoning_output_tokens"], 15)
 
+    def test_controller_reminder_names_whose_final_message_was_no_answer(self):
+        answer = {"calls": [], "reason": "done"}
+        reply = "```json\n" + json.dumps(answer) + "\n```"
+        own = '\nYour previous final message was not one JSON object with "calls", "reason". Answer again with ' \
+              "exactly that object and nothing else.\n"
+        other = ("\nAn earlier session was given this same round and ended with a final message that was not one "
+                 'JSON object with "calls", "reason". This is a new session: end it with exactly that object and '
+                 "nothing else.\n")
+
+        def calls():
+            return [json.loads(line) for line in (self.bin / "calls.jsonl").read_text().splitlines()]
+
+        # The conversation can be resumed: it holds the message that was no answer, and is not given the round again.
+        self._plan({"events": [agy_init(), agy_result(response="not json")]},
+                   {"events": [agy_init(), agy_result(response=reply)]})
+        code, _, _ = self._call("agy_controller", str(self.result), str(self.schema))
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, answer))
+        first, second = calls()
+        self.assertNotIn("--conversation", first["argv"])
+        self.assertEqual(second["argv"][second["argv"].index("--conversation") + 1], "conv-1")
+        self.assertIn("do work", first["prompt"])
+        self.assertNotIn("do work", second["prompt"])
+        self.assertTrue(second["prompt"].endswith(own))
+        self.assertNotIn("An earlier session", second["prompt"])
+        self.assertNotIn("previous final message", first["prompt"])
+
+        # No conversation to resume (its events name none): the second one is new and reads the round again. It
+        # is told how an earlier session ended, and not of a previous message of its own.
+        for name in ("calls.jsonl", "count"):
+            (self.bin / name).unlink()
+        self.result.unlink()
+        unnamed_init = {"event": "init", "init": agy_init()["init"]}
+        unnamed = agy_result(response="not json")
+        del unnamed["result"]["conversation_id"]
+        self._plan({"events": [unnamed_init, unnamed]}, {"events": [agy_init(), agy_result(response=reply)]})
+        code, _, _ = self._call("agy_controller", str(self.result), str(self.schema))
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, answer))
+        first, second = calls()
+        self.assertNotIn("--conversation", second["argv"])
+        self.assertIn("do work", second["prompt"])
+        self.assertTrue(second["prompt"].endswith(other))
+        self.assertNotIn("Your previous", second["prompt"])
+        self.assertNotIn("An earlier session", first["prompt"])
+
+        # The resumed conversation fails on the backend and a new one is started: it reads the round again, is
+        # told how an earlier session ended, and is not told to continue, which it has nothing to.
+        for name in ("calls.jsonl", "count"):
+            (self.bin / name).unlink()
+        self.result.unlink()
+        self._plan({"events": [agy_init(), agy_result(response="not json")]},
+                   {"events": [agy_init(), agy_result(status="ERROR", response="", error="UNAVAILABLE: overloaded")]},
+                   {"events": [agy_init(), agy_result(response=reply)]})
+        code, _, _ = self._call("agy_controller", str(self.result), str(self.schema))
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, answer))
+        first, second, third = calls()
+        self.assertTrue(second["prompt"].endswith(own))
+        self.assertIn("--conversation", second["argv"])
+        self.assertNotIn("--conversation", third["argv"])
+        self.assertIn("do work", third["prompt"])
+        self.assertTrue(third["prompt"].endswith("do work" + other))
+        self.assertNotIn("Your previous", third["prompt"])
+        self.assertNotIn("Prior attempt stopped early", third["prompt"])
+
+        # That new conversation loses its login and is resumed: it is told to go on, and nothing of a previous
+        # final message, which is another conversation's, nor again of the earlier session, which it has read.
+        for name in ("calls.jsonl", "count"):
+            (self.bin / name).unlink()
+        self.result.unlink()
+        second_init = {**agy_init(), "conversation_id": "conv-2"}
+        expired = agy_result(status="ERROR", finished_reason="error", response="")
+        expired["result"]["conversation_id"] = "conv-2"
+        answered = agy_result(response=reply)
+        answered["result"]["conversation_id"] = "conv-2"
+        self._plan({"events": [agy_init(), agy_result(response="not json")]},
+                   {"events": [agy_init(), agy_result(status="ERROR", response="", error="UNAVAILABLE: overloaded")]},
+                   {"events": [second_init, expired,
+                               "error: agent executor error: oauth2: token expired and refresh token is not set"]},
+                   {"events": [second_init, answered]})
+        code, _, _ = self._call("agy_controller", str(self.result), str(self.schema))
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, answer))
+        third, fourth = calls()[2:]
+        self.assertTrue(third["prompt"].endswith("do work" + other))
+        self.assertEqual(fourth["argv"][fourth["argv"].index("--conversation") + 1], "conv-2")
+        self.assertIn("OAuth access token expired", fourth["prompt"])
+        self.assertNotIn("do work", fourth["prompt"])
+        self.assertNotIn("Your previous", fourth["prompt"])
+        self.assertNotIn("An earlier session", fourth["prompt"])
+
+    def test_author_tells_a_new_conversation_of_the_earlier_attempt(self):
+        again = ("An earlier attempt at this same call, given this same prompt, ended with an error. It may have written "
+                 "or changed files here, or none: inspect the workspace first, then continue from what is there.\n")
+        self.file.write_text(json.dumps({"model": MODEL, "effort": "high", "sandbox": "none",
+                                         "author": {"retry_pause": 0}}))
+
+        def calls():
+            return [json.loads(line) for line in (self.bin / "calls.jsonl").read_text().splitlines()]
+
+        # A failure that is neither an expired login nor the backend's: the call is tried again in a new
+        # conversation, which reads the prompt again in the same workspace and is told so before it.
+        self._plan({"events": [agy_init(), agy_result(status="ERROR", response="", error="quota exhausted")]},
+                   {"events": TRANSCRIPT})
+        code, _, _ = self._call("agy_author")
+        self.assertEqual(code, 0)
+        first, second = calls()
+        self.assertNotIn("--conversation", second["argv"])
+        self.assertTrue(first["prompt"].endswith(session.OFFLINE + "do work"))
+        self.assertTrue(second["prompt"].endswith(session.OFFLINE + again + "do work"))
+        self.assertNotIn("An earlier attempt", first["prompt"])
+
+        # A failure of the backend: the conversation is resumed and told to go on, without the prompt. When the
+        # resumed one fails so again, a new conversation is started, and that one is told of the earlier attempt.
+        for name in ("calls.jsonl", "count"):
+            (self.bin / name).unlink()
+        unavailable = {"events": [agy_init(), agy_result(status="ERROR", response="", error="UNAVAILABLE: overloaded")]}
+        self._plan(unavailable, unavailable, {"events": TRANSCRIPT})
+        code, _, _ = self._call("agy_author")
+        self.assertEqual(code, 0)
+        first, second, third = calls()
+        self.assertEqual(second["argv"][second["argv"].index("--conversation") + 1], "conv-1")
+        self.assertTrue(second["prompt"].endswith(session.OFFLINE + "Prior attempt stopped early; continue.\n"))
+        self.assertNotIn("An earlier attempt", second["prompt"])
+        self.assertNotIn("--conversation", third["argv"])
+        self.assertTrue(third["prompt"].endswith(session.OFFLINE + again + "do work"))
+        self.assertNotIn("Prior attempt stopped early", third["prompt"])
+
     def test_role_adapter_handoff_commands_tools_usage_and_trajectory(self):
         answer = {"calls": [], "reason": "verified"}
         self._plan({"events": TRANSCRIPT, "answer": answer})
