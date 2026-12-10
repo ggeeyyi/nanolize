@@ -1728,11 +1728,12 @@ class AuthorTests(Scenario):
         self.settings(record_dir=str(self.top / "records"), author={"retry_pause": 0})
         code, events, _ = self.author(prompt="Implement.")
         self.assertEqual((code, len(self.sessions())), (0, 2))
-        # The second session is a new one in a workspace that is no longer empty, under instructions that say it
-        # starts from an empty one: it is told, before those instructions, whose files they are. The first is not.
+        # The second session is a new one in a workspace that may no longer be as the instructions describe it:
+        # it is told, before those instructions, that an earlier session may have written or changed files there,
+        # or none (it may have ended before it wrote one). The first is not.
         first, second = (called["prompt"] for called in self.sessions())
-        again = ("An earlier session of this same call ended with an error before it finished. The files it wrote "
-                 "are still in this workspace: inspect them and continue from them.\n")
+        again = ("An earlier session of this same call ended with an error before it finished. It may have written or "
+                 "changed files here, or none: inspect the workspace first, then continue from what is there.\n")
         self.assertTrue(second.endswith(session.OFFLINE + again + "Implement."))
         self.assertTrue(first.endswith(session.OFFLINE + "Implement."))
         self.assertNotIn("An earlier session", first)

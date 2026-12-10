@@ -234,10 +234,12 @@ def _call(settings):
             clock = "" if left is None else time.strftime(
                 "Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit "
                 + session.within(left - session.reserve(left, EARLY)) + ".\n", time.gmtime())
-            # A later session of the same call is told that it is one: the workspace holds the earlier session's files.
+            # A later session of the same call is told that it is one: the workspace holds whatever the earlier session
+            # wrote or changed, which may be nothing (a session that fails at its first requests, on an authentication
+            # error for example, writes no file), and in a repair it holds the files of earlier calls as well.
             again = "" if attempt == 1 else (
-                "An earlier session of this same call ended with an error before it finished. The files it wrote "
-                "are still in this workspace: inspect them and continue from them.\n")
+                "An earlier session of this same call ended with an error before it finished. It may have written or "
+                "changed files here, or none: inspect the workspace first, then continue from what is there.\n")
             text = opening + clock + session.OFFLINE + again + prompt
             if attempt == 1:
                 session.write(directory / "prompt.txt", text)
