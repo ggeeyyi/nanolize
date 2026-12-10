@@ -4621,7 +4621,9 @@ session's to write, so the adapter runs no program of it and follows no link
 in it: it asks `base_python` what it needs to know, and a `.venv` that is a
 link, or has one on the way to its `site-packages`, is refused (remove it; the
 next call makes it again). A session that fails is tried again in the same
-workspace, `attempts` times in all, `retry_pause` seconds apart.
+workspace, `attempts` times in all, `retry_pause` seconds apart; the later
+session is told, before the prompt, that an earlier attempt at the call ended
+with an error and may have written or changed files there.
 
 **Time limits** need no setting. The controller and role adapters read the
 call's limit from the request the harness writes beside the result path and

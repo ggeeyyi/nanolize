@@ -716,7 +716,7 @@ runners/_claude_session.py OFFLINE (77 characters, 1834ee446234, also read by co
 runners/agy_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
 runners/agy_author.py _call (247 characters, 2a4fc47d66ba): A previous attempt stopped because its OAuth access token expired mid-session; [continue directly from where you left off in this workspace and finish the remaining work. …
 runners/claude_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
-runners/claude_author.py _call (192 characters, 2eaf59fc6d92): An earlier session of this same call ended with an error before it finished. It may have written or changed files here, or none: inspect the workspace first, then continue from what is there.
+runners/claude_author.py _call (198 characters, c068f91899e1): An earlier attempt at this same call, given this same prompt, ended with an error. It may have written or changed files here, or none: inspect the workspace first, then continue from what is there.
 runners/pi_author.py _call (66 characters, cd7c98d65b45): Session started %Y-%m-%d %H:%M:%S UTC; hard wall-clock limit {…}.
 ````
 

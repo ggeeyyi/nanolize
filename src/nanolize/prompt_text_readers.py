@@ -1901,7 +1901,7 @@ READERS = {
     },
     "runners/claude_author.py": {
         # runners/claude_author.py _call: what a later session of the same call is told before the author's prompt
-        "_call|An earlier session of this same call": "author prompt part",
+        "_call|An earlier attempt at this same call": "author prompt part",
         # the message of the adapter's error event for the harness (_claude_session.failed)
         "_call|Claude session did not finish": "status",
         # runners/claude_author.py _call: the line on the session's time limit, put before the author's prompt

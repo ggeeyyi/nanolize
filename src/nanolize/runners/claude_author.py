@@ -19,7 +19,7 @@ named, and an error event when the call brought nothing.
 Each session runs inside bubblewrap and writes only its workspace and a home directory of its
 own that goes with the session; see _claude_session.sandbox.
 A session that fails is tried again in the same workspace (``attempts``, ``retry_pause`` seconds
-apart): its files stay and the next one continues from them.
+apart): what it wrote or changed stays, and the next one is told so and continues from what is there.
 
 With ``base_python`` the adapter makes ``.venv`` in the workspace (without pip) and puts it first
 on the session's PATH (never on its own: see _environment), before the directories of the
@@ -237,9 +237,16 @@ def _call(settings):
             # A later session of the same call is told that it is one: the workspace holds whatever the earlier session
             # wrote or changed, which may be nothing (a session that fails at its first requests, on an authentication
             # error for example, writes no file), and in a repair it holds the files of earlier calls as well.
+            # It is told of an earlier attempt at this call, not of an earlier session: where a first implementation
+            # is written scope by scope, the prompt calls each scope's call a session and says of the files earlier
+            # sessions wrote to leave them as they are (author.prompt.session_note), which is not said of what a
+            # failed session of this call left half written. "Given this same prompt" keeps it apart from the
+            # earlier calls a repair's handoff names attempts (previous_attempt), which were other calls, each
+            # with its own request. Not "before it finished": the error may have come after the last file was
+            # written.
             again = "" if attempt == 1 else (
-                "An earlier session of this same call ended with an error before it finished. It may have written or "
-                "changed files here, or none: inspect the workspace first, then continue from what is there.\n")
+                "An earlier attempt at this same call, given this same prompt, ended with an error. It may have written "
+                "or changed files here, or none: inspect the workspace first, then continue from what is there.\n")
             text = opening + clock + session.OFFLINE + again + prompt
             if attempt == 1:
                 session.write(directory / "prompt.txt", text)
@@ -257,7 +264,7 @@ def _call(settings):
                              "subtype": (found["result"] or {}).get("subtype"), "turns": (found["result"] or {}).get("num_turns"),
                              "cost_usd": (found["result"] or {}).get("total_cost_usd"), "model": found["model"],
                              **({"estimated_thinking_tokens": found["thought"]} if found["thought"] else {})})
-            # A failed session keeps its files; the next one continues from them, when there is time for one.
+            # What a failed session wrote or changed stays; the next one continues from it, when there is time for one.
             if succeeded or stopped or attempt == own["attempts"] or (
                     deadline is not None and deadline - time.monotonic() < own["retry_pause"] + 2 * EARLY):
                 break

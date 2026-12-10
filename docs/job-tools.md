@@ -2375,7 +2375,7 @@ context (`controller._prompt`); a job without the mode reads the prompt it alway
   (`-P` keeps Python from importing out of the round's workspace; the adapter refuses to run without it).
   It runs one headless session for a round inside bubblewrap with the round's workspace mounted
   read-only and the harness's record of the round hidden, takes the session's final message as the answer (one JSON object with the keys the
-  schema requires; a finished session without one is asked once more), reads the round's time
+  schema requires; a round whose session finished without one is given once more, to a new session that is told so), reads the round's time
   limit from the harness's request and reports the round's usage. Its settings file, shared with
   the author's and the roles' adapters, is described under
   [Claude Code adapters](graph-rewrite.md#claude-code-adapters-claude-code-only). Its

@@ -1729,14 +1729,16 @@ class AuthorTests(Scenario):
         code, events, _ = self.author(prompt="Implement.")
         self.assertEqual((code, len(self.sessions())), (0, 2))
         # The second session is a new one in a workspace that may no longer be as the instructions describe it:
-        # it is told, before those instructions, that an earlier session may have written or changed files there,
-        # or none (it may have ended before it wrote one). The first is not.
+        # it is told, before those instructions, that an earlier attempt at this call may have written or changed
+        # files there, or none (it may have ended before it wrote one). The first is not. The notice does not call
+        # that attempt a session: a prompt that writes scope by scope uses the word for the other scopes' calls.
         first, second = (called["prompt"] for called in self.sessions())
-        again = ("An earlier session of this same call ended with an error before it finished. It may have written or "
-                 "changed files here, or none: inspect the workspace first, then continue from what is there.\n")
+        again = ("An earlier attempt at this same call, given this same prompt, ended with an error. It may have written "
+                 "or changed files here, or none: inspect the workspace first, then continue from what is there.\n")
         self.assertTrue(second.endswith(session.OFFLINE + again + "Implement."))
         self.assertTrue(first.endswith(session.OFFLINE + "Implement."))
-        self.assertNotIn("An earlier session", first)
+        self.assertNotIn("An earlier attempt", first)
+        self.assertNotIn("session", second.rsplit(session.OFFLINE, 1)[1][:-len("Implement.")])
         self.assertEqual([event["type"] for event in events], ["result", "result", "nanolize.usage"])
         self.assertEqual((events[0]["is_error"], events[0]["result"]), (True, "API Error: 529 Overloaded"))
         self.assertEqual(events[2]["usage"]["input_tokens"], 2010)
