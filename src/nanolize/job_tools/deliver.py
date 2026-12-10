@@ -1234,7 +1234,7 @@ def submodules_held(repository, original, delivered):
       params={"reason": {"type": "string", "minLength": 1, "maxLength": 2000},
               "adopt": {"type": "boolean", "default": False,
                         "description": "Fixed jobs only: deliver as the adopted decision says, with the status "
-                                       "plugin's repair policy gives the candidate."},
+                                       "the repair policy gives the candidate."},
               "require": {"type": "string", "enum": list(REQUIRE), "default": "any",
                           "description": "What the delivery must reach, else it is blocked with its gaps and nothing "
                                          "changes: any; no_failures (no observed failure); best_reachable (every "

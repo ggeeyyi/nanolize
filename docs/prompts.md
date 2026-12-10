@@ -4379,7 +4379,7 @@ knowledge.py build_knowledge (20 characters, b277408898df, also read by author, 
 **parameter description** (18): what a job tool's parameter means.
 
 ````text
-job_tools/acceptance.py evaluate[description] (140 characters, dd2175f23044): Fixed jobs only: record the repair policy's decision for the verified candidate or refused output, as plugin's pipeline does, and follow it.
+job_tools/acceptance.py evaluate[description] (113 characters, db69dd69880a): Fixed jobs only: record the repair policy's decision for the verified candidate or refused output, and follow it.
 job_tools/authoring.py REQUEST[description] (91 characters, 569a634565f8, also read by controller): Stable issue ids from the handoff or the issue history (issues.jsonl), never check aliases.
 job_tools/authoring.py SCOPE[description] (75 characters, 51508a6e1a18, also read by controller): A scope id from the context's scopes (scope-N): the call is for that scope.
 job_tools/authoring.py CHARGE[description] (140 characters, 5c4abac45aa7): before: the call is counted before it starts and never given back. after: the fixed pipeline's call (fixed jobs only), counted when it ends.
@@ -4388,7 +4388,7 @@ job_tools/authoring.py DISCARD[description] (159 characters, af3109833b53, also 
 job_tools/authoring.py PARTS[description] (48 characters, 762c79255165, also read by controller): The generated files to copy from this candidate.
 job_tools/authoring.py PARTS[description] (149 characters, 61881c6aa379, also read by controller): Instead of paths: a saved candidate's id. The part copies every generated file this part's candidate added or changed (bytes or mode) since that one.
 job_tools/authoring.py ON_CONFLICT[description] (192 characters, 641633dfe167, also read by controller): refuse: parts that name one path refuse the merge. first: the earlier part keeps the path, and each path a later part would have copied with other bytes or another mode is listed in conflicts.
-job_tools/deliver.py deliver_current[description] (114 characters, a6e5c2b5f9f5): Fixed jobs only: deliver as the adopted decision says, with the status plugin's repair policy gives the candidate.
+job_tools/deliver.py deliver_current[description] (109 characters, b150fc344812): Fixed jobs only: deliver as the adopted decision says, with the status the repair policy gives the candidate.
 job_tools/deliver.py deliver_current[description] (294 characters, 6231c5a7fbc4, also read by controller): What the delivery must reach, else it is blocked with its gaps and nothing changes: any; no_failures (no observed failure); best_reachable (every remaining gap has closable false; a failed comparison…
 job_tools/freeze.py design_original_tests[description] (1353 characters, 079b6e985da4, also read by controller): Capability ids of selected leaves: design only for those among the targets (leaves without a valid test, leaves with original tests to migrate and, with the policy's scenarios all, leaves for scenari…
 job_tools/manage.py record_unknown[description] (239 characters, 4973b27de58f, also read by controller): open (a new question's default): a note, which holds nothing. …

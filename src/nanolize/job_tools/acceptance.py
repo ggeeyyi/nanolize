@@ -1370,7 +1370,7 @@ def measure(ctx):
       params={"profile": {"type": "string", "enum": list(PROFILES), "default": "delivery"},
               "adopt": {"type": "boolean", "default": False,
                         "description": "Fixed jobs only: record the repair policy's decision for the verified "
-                                       "candidate or refused output, as plugin's pipeline does, and follow it."}},
+                                       "candidate or refused output, and follow it."}},
       requires=_prepared, effects="read_state", neutral=True)
 def evaluate(ctx, profile="delivery", adopt=False):
     if adopt:
