@@ -496,7 +496,8 @@ stage 01:
    session's programs look for there (`~/.gitconfig`, an interpreter manager) is added to
    `expose`, which also puts it at the same place in the session's home directory.
    The sandbox hides files; it does not
-   cut the network, which a session needs to reach its model, so what keeps a published
+   cut the network, which a session needs to reach its model (with `"network": "model"`
+   in the file a session reaches its model's service and no other host), so what keeps a published
    original out of a rewrite is the author's instructions and the job's comparison of what
    it writes with the original, not the sandbox.
 

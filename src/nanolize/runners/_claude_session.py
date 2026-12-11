@@ -19,6 +19,10 @@ The settings file is one JSON object; an unknown key is refused by name:
      "effort": "low" ... "max",   how hard a session reasons (EFFORTS): EFFORT unless written otherwise;
                                   null: the command line's own
      "sandbox": "bwrap" | "none", "bwrap" unless written otherwise
+     "network": "open" | "model", what a sandboxed session reaches: "open" (the machine's network) unless
+                                  written otherwise; "model": no host but its model's service and what
+                                  ``reach`` lists (_claude_egress, which also says what that does not close)
+     "reach": ["host:port"],      with network "model": what a session reaches beside its model's service
      "hide": [paths],             not visible in the sandbox, beside what every sandbox keeps back (withheld)
      "expose": [paths],           mounted read-only
      "record_dir": path,          where each call's prompt, events and result go
@@ -47,6 +51,7 @@ import atexit
 import contextlib
 import ctypes
 import errno
+import functools
 import glob
 import json
 import math
@@ -66,6 +71,7 @@ import uuid
 
 from .. import confinement, records
 from ..check_sandbox import DEVICES  # the machine's accelerators, by the patterns of their device nodes (sandbox)
+from . import _claude_egress as egress
 from . import _claude_login as login
 from ..execution_backends import KILL_WAIT, descendant_identities, process_identity, terminate_owned_processes
 
@@ -73,7 +79,8 @@ CLI = "claude"
 SANDBOX = "bwrap"
 REFUSED = 2  # an adapter's exit status when it did not start a session
 # What an author's and a controller's session are told (a role's instructions say it in their last sentence):
-# the sandbox leaves the network open, because a session reaches its model through it.
+# the sandbox leaves the network open, because a session reaches its model through it, unless the settings
+# say that the model's service is all a session reaches (network "model"). The sentence is said either way.
 OFFLINE = "Do not use the network in this session: fetch, download and install nothing.\n"
 STOPPED = 124  # a session's exit status when it was stopped at its deadline (execution.TIME_LIMITED)
 # What the harness names as private to a job (its state, the original checkout) is hidden as if
@@ -92,8 +99,9 @@ EFFORT = "high"  # how hard every session reasons (the command line's --effort),
 # What --effort takes. The command line only warns about another value and runs its own default,
 # so a setting outside these is refused here.
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-SETTINGS = {"model": MODEL, "effort": EFFORT, "sandbox": SANDBOX, "hide": [], "expose": [], "record_dir": None,
-            "path": []}
+SETTINGS = {"model": MODEL, "effort": EFFORT, "sandbox": SANDBOX, "network": "open", "reach": [], "hide": [],
+            "expose": [], "record_dir": None, "path": []}
+NETWORKS = ("open", "model")  # what a sandboxed session reaches (the module's text, _claude_egress)
 BLOCKS = {
     "author": {"effort": None, "sandbox": None, "path": [], "timeout": None, "attempts": 3, "retry_pause": 180,
                "tools": "Bash,Read,Edit,Write", "prompt_prefix": [], "base_python": None, "dependencies": None,
@@ -189,6 +197,14 @@ def _sandbox(value, name):
     return value
 
 
+def _reach(value):
+    """The hosts of ``reach``, each as host:port in the form they are compared in."""
+    hosts = [egress.host(item) for item in value] if isinstance(value, list) else [None]
+    if None in hosts or len(hosts) > 64:
+        raise Refused('reach must be a list of at most 64 hosts, each as "host:port" (a name or an address, and a port)')
+    return list(dict.fromkeys(hosts))
+
+
 def _effort(value, name):
     """A session's effort: one of EFFORTS, or None for the command line's own."""
     if value is not None and not (isinstance(value, str) and value in EFFORTS):
@@ -259,6 +275,9 @@ def load(path, adapter=None):
         raise Refused("model must be a model name, or null for the command line's own")
     _effort(settings["effort"], "effort")
     _sandbox(settings["sandbox"], "sandbox")
+    if settings["network"] not in NETWORKS:
+        raise Refused("network must be " + " or ".join('"' + name + '"' for name in NETWORKS))
+    settings["reach"] = _reach(settings["reach"])
     for key in ("hide", "expose", "path"):
         settings[key] = _paths(settings[key], key)
     if settings["record_dir"] is not None:
@@ -271,6 +290,11 @@ def load(path, adapter=None):
         settings["sandbox"] = settings[adapter]["sandbox"]
     if adapter is not None and "effort" in value.get(adapter, {}):
         settings["effort"] = settings[adapter]["effort"]
+    if settings["network"] != "open" and settings["sandbox"] == "none":
+        # Nothing but a sandbox keeps a session from the machine's network: a setting that could not hold is refused.
+        raise Refused('network "' + settings["network"] + '" needs the sandbox, and ' + (
+            "the " + adapter + " adapter's" if adapter is not None and settings[adapter]["sandbox"] == "none"
+            else "the file's") + ' sandbox is "none": a session without one reaches the machine\'s whole network')
     return settings
 
 
@@ -359,7 +383,10 @@ def home():
     return _real(private()) / "home"
 
 
-_LODGED = {}  # of this call: the directory behind its sessions' home ("home"), the command line of a sandboxed one ("cli")
+# Of this call: the directory behind its sessions' home ("home"), the command line of a sandboxed one ("cli"),
+# and for sessions that reach their model's service alone the gate ("gate") and the directory of its socket file ("way").
+_LODGED = {}
+WAY = "way"  # in the adapters' directory, as a session sees it: where the directory of the gate's socket file is shown
 
 
 def lodging():
@@ -367,7 +394,8 @@ def lodging():
     the call's own in the adapters' directory, made at first use and removed when the adapter ends.
     On disk, not in memory: what a session's programs keep in their home directory (caches, what
     they download) does not count against the memory the machine gives the job. What an adapter
-    that was killed left there (a home directory, a role's handoff) is removed once it is STALE."""
+    that was killed left there (a home directory, a role's handoff, the directory of a gate's socket
+    file) is removed once it is STALE."""
     if "home" not in _LODGED:
         own = private()
         # Other adapters of the account work in that directory at the same time, and each removes what is its
@@ -375,7 +403,7 @@ def lodging():
         with contextlib.suppress(OSError):
             for entry in list(os.scandir(own)):
                 with contextlib.suppress(OSError):
-                    if (entry.name.startswith(("home-", "answer-")) and entry.is_dir(follow_symlinks=False)
+                    if (entry.name.startswith(("home-", "answer-", "way-")) and entry.is_dir(follow_symlinks=False)
                             and entry.stat(follow_symlinks=False).st_mtime < time.time() - STALE):
                         discard(entry.path)
         try:
@@ -409,9 +437,10 @@ def withheld():
     """What every sandbox hides from its session whatever ``hide`` lists (confinement.kept_back):
     the account's logins, keys and histories, other agents' own directories, Claude Code's own
     directory (config: only the login in it is put into the session's home directory) and the
-    directories of the account's service sockets. A session has the network, so what it can read it
-    can send, and an agent's saved sessions may hold the original. An ``expose`` entry that names
-    one of them exactly gives it back."""
+    directories of the account's service sockets. A session has the network (the machine's, or with
+    network "model" its model's service, which takes what it is sent), so what it can read it can
+    send, and an agent's saved sessions may hold the original. An ``expose`` entry that names one
+    of them exactly gives it back."""
     return confinement.kept_back()
 
 
@@ -476,8 +505,12 @@ def environment(settings, adapter, workspace, first=()):
     session is told to load nothing that an account or a workspace adds to the command line
     (PLAIN), and none gets what the harness told the adapter alone (PRIVATE, PRIVATE_JSON). A sandboxed session's
     home directory is its own (home), where Claude Code then keeps what it writes, and it gets no
-    variable that names a place its sandbox does not hold (OUTSIDE). An account whose login is an
-    API key in Claude Code's own files gets that key in the session's environment (login.key).
+    variable that names a place its sandbox does not hold (OUTSIDE). One that reaches its model's
+    service alone (network "model") gets no variable of the machine's that names a proxy
+    (egress.PROXY), which may hold a login: the program before the command line names the
+    session's own (egress.FORWARD), and the machine's proxy is the gate's to go through. An
+    account whose login is an API key in Claude Code's own files gets that key in the session's
+    environment (login.key).
 
     The lists are how a role finds the interpreter the project's checks run with: a test
     designer or a task solver that types ``python -m pytest`` gets the test environment's, not
@@ -505,6 +538,9 @@ def environment(settings, adapter, workspace, first=()):
     if settings["sandbox"] != "none":
         for name in OUTSIDE:
             made.pop(name, None)
+        if settings.get("network", "open") == "model":  # the machine's proxies: see egress.PROXY
+            for name in [name for name in made if name.lower().endswith(egress.PROXY)]:
+                del made[name]
         made.update(HOME=str(home()), CLAUDE_CONFIG_DIR=str(home() / ".claude"))
         # An account that pays by the key a Console login left in Claude Code's own files: a session
         # does not see those files, so it gets the key the way an account that exports one gives it.
@@ -525,7 +561,9 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
     will see; a role's session only, never an author's or a controller's) and /tmp and an empty directory
     in place of every other temporary one (confinement.temporary), a process namespace where the
     machine lets the sandbox make one (processes), and no shared memory or message queue of the
-    account's; an empty directory over everything hidden, which stays empty (it is made
+    account's; with network "model" a network of the sandbox's own, which holds its loopback and
+    nothing else (what leaves it goes through the call's gate: _way_out); an empty directory over
+    everything hidden, which stays empty (it is made
     read-only once everything is mounted); the session's own home directory (home, with the
     call's directory behind it: lodging), in which the adapter keeps the session's copy of the
     account's login (run); what is exposed, read-only, and what the settings expose of the
@@ -540,7 +578,11 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
     Hidden is what the settings list (``hide``, with what the harness named: load), what every
     sandbox keeps back (withheld), ``covered`` (paths the adapter hides by itself: the harness's
     record of the call), the adapters' own directory (private) and the record directory: the
-    records of other calls hold what this session must not read. ``shown`` are paths the adapter
+    records of other calls hold what this session must not read. With network "model" also where
+    the machine's resolvers listen (egress.LOOKUPS): a name that a session's program has looked
+    up outside is a message to the one who answers. The files of such a directory are shown again
+    (a resolver's configuration, which /etc/resolv.conf may be a link to and which a check's
+    sandbox shows), its sockets are not. ``shown`` are paths the adapter
     exposes by itself. ``found`` is where the programs are (programs).
 
     Refused, because the mounts would not do what the settings say: an exposed path or a workspace
@@ -595,6 +637,9 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
     other_adapters = {_real(path) for path in (confinement.agy_adapters(),)
                       if path is not None and _under(_real(path), temporary) is not None}
     kept = [item for item in withheld() if item != own and item not in other_adapters]
+    model_only = settings.get("network", "open") == "model"
+    lookups = list(dict.fromkeys(_real(path) for path in egress.LOOKUPS)) if model_only else []
+    kept += [path for path in lookups if path not in kept]
     # In a temporary directory the sandbox's empty one covers it already.
     if _under(own, temporary) is None:
         hidden.append(own)
@@ -637,9 +682,12 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
                               "directory), through the exposed " + str(path) + "; expose less or hide the whole of it")
         for item in kept:
             if item != path and item.is_relative_to(path) and (item.exists() or item.is_symlink()):
-                raise Refused("A session would see " + str(item) + ", which every sandbox keeps from its session (the "
-                              "account's logins, keys and agents' sessions), through the exposed " + str(path)
-                              + "; expose less, or expose " + str(item) + " itself when a session is to read it")
+                raise Refused("A session would see " + str(item) + ", which " + (
+                    "a sandbox that reaches its model's service alone keeps from its session (where the machine's "
+                    "resolvers listen)" if item in lookups else
+                    "every sandbox keeps from its session (the account's logins, keys and agents' sessions)")
+                    + ", through the exposed " + str(path) + "; expose less, or expose " + str(item)
+                    + " itself when a session is to read it")
     # Of what every sandbox keeps back only what is there: a path of the list that an account does
     # not have is nothing a workspace's mount could show.
     for item in (*hidden, *(item for item in kept if item.exists() or item.is_symlink())):
@@ -658,6 +706,12 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
         for device in sorted(path for pattern in DEVICES for path in glob.glob(pattern)):
             argv += ["--dev-bind", device, device]
     argv += [*_PROCESSES[processes(found[SANDBOX])], "--unshare-ipc", "--tmpfs", "/tmp"]
+    way_out = []
+    if model_only:
+        # A network of the sandbox's own, which holds its loopback and nothing else; what leaves it goes
+        # through the call's gate (way_out), at a socket file in a directory the session only reads.
+        argv.append("--unshare-net")
+        way_out = _way_out(settings, workspace, found, [*shown, *exposed])
     # The machine's and the account's other temporary directories: programs keep sockets there too.
     for path in temporary:
         if path != _real("/tmp") and path != Path(path.anchor) and path.is_dir():
@@ -668,7 +722,22 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
             argv += ["--tmpfs", str(path)]
         elif path.exists():  # a file: the null device takes its place, so its text cannot be read
             argv += ["--ro-bind", os.devnull, str(path)]
+    for path in lookups:
+        # A resolver's directory keeps its files and loses its sockets: programs read the configuration there
+        # by themselves, and one that finds none fails where the same program in a check's sandbox does not.
+        # Not what the settings hide, and not a file a resolver writes for a moment (.#name), which may be
+        # gone before the sandbox starts.
+        if path in covers:
+            with contextlib.suppress(OSError):
+                for entry in sorted(os.scandir(path), key=lambda entry: entry.name):
+                    if (entry.is_file(follow_symlinks=False) and not entry.name.startswith(".")
+                            and _under(Path(entry.path), hidden) is None):
+                        argv += ["--ro-bind", entry.path, entry.path]
     argv += ["--bind", str(lodging()), str(place)]
+    if way_out:
+        # Read-only: a session connects to the socket file, and can neither remove it nor put another there
+        # for the call's next session.
+        argv += ["--ro-bind", str(_LODGED["way"]), str(own / WAY)]
     _LODGED["cli"] = found[CLI]
     for path in sorted(set(exposed), key=lambda item: (len(item.parts), str(item))):
         argv += ["--ro-bind", str(path), str(path)]
@@ -700,7 +769,58 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
     for path in covers:
         if path not in theirs:
             argv += ["--remount-ro", str(path)]
-    return argv + ["--chdir", str(workspace), "--die-with-parent"]
+    return argv + ["--chdir", str(workspace), "--die-with-parent"] + way_out
+
+
+@functools.cache
+def _own_network(program):
+    """Whether the sandbox program gives a sandbox a network of its own on this machine, found by trying it."""
+    return confinement.tried([program, "--ro-bind", "/", "/", "--unshare-net", program, "--version"])
+
+
+def _way_out(settings, workspace, found, shown):
+    """For a sandbox without the machine's network (network "model"): the call's gate, opened, and the
+    words that stand between the sandbox's options and the command line: the program that passes the
+    command line's connections to the gate (egress.FORWARD), run by this adapter's interpreter.
+
+    The gate's socket file lies in a directory of the call's own in the adapters' directory
+    (``_LODGED["way"]``, removed when the adapter ends), which sandbox() shows a session for
+    reading only, at WAY beside its home directory.
+
+    Refused, because the setting would not hold or the session could not start or reach its model:
+    a machine that gives a sandbox no network or no processes of its own (a session that sees the
+    machine's processes reaches what they reach: their files, and through those the sockets the
+    sandbox hides); an interpreter the session will not find; a model's service whose host the
+    adapter cannot tell, or one on the machine itself; a proxy of the machine's that a gate cannot
+    go through; a socket file that cannot be made."""
+    if not _own_network(found[SANDBOX]):
+        raise Refused('network "model" needs a sandbox with a network of its own, which ' + SANDBOX + " cannot make "
+                      "on this machine (--unshare-net); leave the network open here")
+    if processes(found[SANDBOX]) != "own":
+        raise Refused('network "model" needs a sandbox with processes of its own, which ' + SANDBOX + " cannot make "
+                      "on this machine (--unshare-pid): a session that sees the machine's processes reaches what "
+                      "they reach; leave the network open here")
+    unseen = unseen_interpreter(settings, workspace, shown)
+    if unseen or not sys.executable:
+        raise Refused('network "model" starts a session through a program of this adapter\'s interpreter, which the '
+                      "session will not find: " + (", ".join(unseen) or "it has no path") + " lies under /tmp or a "
+                      "hidden path. Expose it (expose)")
+    if "gate" not in _LODGED:
+        try:
+            hosts, through = egress.allowed(settings["reach"], os.environ), egress.upstream(os.environ)
+        except ValueError as error:
+            raise Refused('network "model": ' + str(error)) from None
+        try:
+            made = Path(tempfile.mkdtemp(prefix="way-", dir=private()))
+            atexit.register(discard, made)
+            gate = egress.Gate(made / egress.SOCKET, hosts, through)
+            gate.open()
+        except OSError as error:
+            raise Refused('network "model": the socket file a session leaves its sandbox through cannot be made ('
+                          + type(error).__name__ + "); no session is started") from None
+        atexit.register(gate.close)
+        _LODGED["way"], _LODGED["gate"] = made, gate
+    return [sys.executable, "-I", "-c", egress.FORWARD, str(_real(private()) / WAY / egress.SOCKET), "--"]
 
 
 def _held(found, words):
@@ -949,7 +1069,9 @@ def run(argv, workspace, text, log, seconds, *, grace=20, env=None):
 
     A sandboxed session (``env`` names the session's own home: environment) gets its copy of the
     account's login before it starts, and the adapter keeps the copy for as long as the session
-    runs (login.Keeper): the session holds an access token and nothing to renew it with.
+    runs (login.Keeper): the session holds an access token and nothing to renew it with. One whose
+    sandbox has no network of the machine's (``argv`` holds egress.FORWARD) has the call's gate
+    answer it for as long as it runs, and what it asked for is written beside the log (egress.RECORD).
 
     The log is opened before anything starts: without it no session runs. The call ends when the
     keeper has exited; a process that got away from it and still holds the stream does not make
@@ -962,6 +1084,8 @@ def run(argv, workspace, text, log, seconds, *, grace=20, env=None):
     with stream:
         os.chmod(log, 0o600)
         kept = None
+        # A session whose sandbox has no network of the machine's (sandbox, network "model"): the call's gate.
+        gate = _LODGED.get("gate") if egress.FORWARD in argv else None
         if env is not None and "cli" in _LODGED and env.get("CLAUDE_CONFIG_DIR") == str(home() / ".claude"):
             own = {name: value for name, value in os.environ.items() if name not in (PRIVATE, PRIVATE_JSON)}
             own[PLAIN] = "1"
@@ -978,6 +1102,8 @@ def run(argv, workspace, text, log, seconds, *, grace=20, env=None):
         if keeper == 0:
             try:
                 ours.close()
+                if gate is not None:
+                    gate.forget()
                 _keep(argv, workspace, text.encode("utf-8", "replace"), env, theirs.fileno(), grace, adapter)
             finally:
                 os._exit(1)
@@ -987,6 +1113,8 @@ def run(argv, workspace, text, log, seconds, *, grace=20, env=None):
         if kept is not None:  # after the keeper's process is made: a process is not forked with a second thread running
             kept.watch()
         try:
+            if gate is not None:  # the same: it answers from here on, and what was asked meanwhile has waited
+                gate.serve(Path(log).with_name(egress.RECORD))
             status = _gone(keeper, None if seconds is None else time.monotonic() + seconds)
             if status is None:
                 stopped = True
@@ -1008,6 +1136,8 @@ def run(argv, workspace, text, log, seconds, *, grace=20, env=None):
                 status = _gone(keeper, None if wait is None else time.monotonic() + wait)
             if kept is not None:
                 kept.end()
+            if gate is not None:
+                gate.rest()
             if not done.wait(STREAM):  # something still holds the stream: it is not waited for
                 try:
                     ours.shutdown(socket.SHUT_RDWR)
@@ -1298,10 +1428,13 @@ def record(settings, beside=None):
 
 def describe(directory, settings, **fields):
     """What is known when a call starts (metadata.json): the model and the effort asked for (null: left to
-    the command line); the sandbox setting is part of every record, and the adapters add how the
-    sandbox keeps the session's processes apart (apart)."""
+    the command line); the sandbox setting and what the session reaches of the network ("open": the
+    machine's, which is all a session without a sandbox has; "model": network, with the hosts) are part
+    of every record, and the adapters add how the sandbox keeps the session's processes apart (apart)."""
+    reached = settings.get("network", "open") if settings["sandbox"] != "none" else "open"
     write(Path(directory) / "metadata.json", json.dumps({
         "cli": CLI, "model": settings["model"], "effort": settings["effort"], "sandbox": settings["sandbox"],
+        "network": reached, **({"reach": sorted(_LODGED["gate"].hosts)} if reached == "model" and "gate" in _LODGED else {}),
         "started": time.time(), **fields}))
 
 

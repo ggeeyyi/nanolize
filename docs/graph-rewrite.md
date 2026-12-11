@@ -4351,6 +4351,7 @@ path is absolute or starts with `~/`:
   "model": "claude-fable-5-2",
   "effort": "high",
   "sandbox": "bwrap",
+  "network": "open",
   "hide": ["/path/to/original", "/path/to/working-root", "~/.cache/pip"],
   "expose": ["/path/to/test-environment"],
   "record_dir": "/path/to/working-root/model-calls",
@@ -4539,6 +4540,81 @@ and what reads its own entry there fails (psutil does), so tests a session
 runs would fail for the sandbox alone. A call's record says which of the two
 it was (`processes` in `metadata.json`).
 
+**The network.** A session reaches its model through the network, so its
+sandbox has the machine's network (`"network": "open"`) unless the file says
+`"network": "model"`. Until it does, "do not use the network" is a sentence
+of the prompt and nothing else; the sentence is said either way. With
+`"model"` the sandbox gets a network of its own that holds its loopback and
+nothing else, as a check's sandbox has, and one way out
+(`nanolize/runners/_claude_egress.py`). The adapter listens on a socket file
+in a directory of the call's own, which the sandbox shows the session for
+reading only, and opens a connection only to the model's
+service (`api.anthropic.com:443`, or the host of `ANTHROPIC_BASE_URL` where
+the adapter's environment names one) and to the hosts that `reach` lists
+(`"reach": ["host:port"]`: exact hosts, no patterns). Inside, the first
+program of the sandbox, a few lines run by the interpreter nanolize is
+installed in, names a port of the sandbox's loopback as the session's proxy
+(`HTTPS_PROXY`, `HTTP_PROXY` and their lower-case forms; `NO_PROXY` names the
+loopback, so what a session's own programs serve and ask there stays as it
+was), starts the command line in its own place and passes each connection to
+the socket file. Neither end reads what passes: what is encrypted stays so
+from the command line to the service. A request for any other host is
+refused with 403 and one sentence (431 for a head that does not end, 502 for
+a host that was not reached, 503 beyond 256 connections at once), and the
+requests are written to the call's record (`network.jsonl`: the host and
+whether it was let through; no more than 20,000 lines for a call, and then
+the number of requests that got none).
+`metadata.json` says what the session may reach (`network`, and with
+`"model"` the hosts, `reach`). The login is renewed outside the sandbox
+(above) and needs no host of the session's. Where the adapter's own
+environment names a proxy (`HTTPS_PROXY`), the adapter goes out through it
+for every host, whatever `NO_PROXY` excepts, and the session's environment
+holds none of the machine's variables whose name ends in `_proxy`, in either
+case (they may hold a login, and no proxy of the machine's is reached from
+such a sandbox). The directories where the machine's resolvers listen
+(`/run/systemd/resolve`, `/run/avahi-daemon`) hold their files and none of
+their sockets in such a sandbox: the adapter looks up the hosts it lets through, and a name that a
+session's program had looked up outside would be a message to the one who
+answers. The files stay because programs read a resolver's configuration by
+themselves (`/etc/resolv.conf` is often a link into the first), and a
+check's sandbox shows it.
+
+Refused, because the setting would not hold or no session could start or
+reach its model: `"network": "model"` where the sandbox is `"none"` (the
+file's, or the adapter's own); a machine on which bubblewrap can make no
+network or no process namespace of its own (a session that sees the machine's
+processes reaches what they reach); an interpreter the session will not find
+(expose its environment, as for an author); a model that is reached through
+another provider (`CLAUDE_CODE_USE_BEDROCK` and the like) while `reach`
+names no host; an `ANTHROPIC_BASE_URL` that is no `https://` address of a
+host, or one on the machine itself (the sandbox's loopback is its own); a
+proxy of the machine's that is not a plain `http://` one; and a socket file
+that cannot be made.
+
+What `"model"` closes is a session's connections to other hosts. What it
+does not close:
+
+- The adapter lets a host's name through and does not read what is then
+  said. A session reaches whoever answers at the model's service: another
+  account there too, with a key the session brought, so what a session can
+  read it can still send. Where the host stands behind an address that
+  serves other names as well, the encrypted part may name one of those.
+- A socket file that the sandbox shows is a door of its own: a proxy, a
+  database or an agent that listens on one outside the directories every
+  sandbox covers. `hide` covers one.
+- The machine's name cache (`/run/nscd`, where one runs) is such a socket
+  file, and it is left: a name that a session's program has it look up
+  tells the one who answers what was asked, so a session can pass a little
+  to anyone who runs a name server. On many machines it is also what
+  answers who a user is, and a session without it differs from a check: on
+  a machine that looks users up through NIS, `id` failed and `ls -l` and
+  `curl` wrote a complaint to their standard error. `"hide": ["/run/nscd"]`
+  covers it for an owner who would rather have that.
+- Claude Code's own reports to other hosts are refused like everything else.
+- A program that a session runs finds the proxy's variables in its
+  environment, which a check's sandbox does not set, so a test that reads
+  them can differ between a session and a check.
+
 Settings whose mounts would not do what they say are refused: an exposed path
 or a workspace that holds a hidden path (its mount would show it again; an
 exposed path may not be one the file hides either); a hidden path that holds
@@ -4572,12 +4648,16 @@ record and on the runner's stderr.
   request, so a command of the session can read the copy the session has: a
   token the service takes for some hours, and nothing that renews it. Nothing
   of the account's is writable.
-- **The network is open.** A session reaches its model through it, so what a
+- **The network is open unless the file says `"network": "model"`.** A
+  session reaches its model through it, so what a
   session can read it can send, the token above included, and it can reach
   what listens on the machine's loopback address (nanolize's own pages ask
   for a key of their own; see the manual). Each adapter tells its session not
   to use the network (to fetch, download and install nothing); nothing stops
-  a session that does. An author needs none to count its tokens: its prompt
+  a session that does. With `"network": "model"` ("The network" above) a
+  session connects to its model's service and to no other host, the
+  machine's loopback included; what it can read it can still send there. An
+  author needs none to count its tokens: its prompt
   names the command (`python -P -m nanolize count-tokens .` with the job's
   interpreter by its path), and the tokenizer's vocabulary ships with
   nanolize.
@@ -4604,7 +4684,9 @@ record and on the runner's stderr.
 - **Sockets that have no path are reachable.** The directories of the
   account's and the machine's service sockets are hidden, and so are the
   temporary directories; a service that listens on an abstract socket or on
-  the loopback address is not, because the network is the machine's.
+  the loopback address is not, because the network is the machine's. With
+  `"network": "model"` both are the sandbox's own, and the machine's are out
+  of reach.
 - **Without a process namespace a session reaches the account's processes.**
   Where a call's record says `shared`, a session reads their command lines and
   can signal them, the job's worker among them. A program that keeps starting

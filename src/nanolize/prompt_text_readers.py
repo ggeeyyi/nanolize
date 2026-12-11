@@ -1896,6 +1896,13 @@ READERS = {
         "_call|Antigravity session did not write": "status",
         "main": "people",  # the program description in the adapter's command-line help
     },
+    "runners/_claude_egress.py": {
+        # an embedded Python program (the argument of python -c): the first program of a sandbox without the
+        # machine's network (_claude_session._way_out)
+        "FORWARD": "code",
+        # the body of the answer to a request the gate refuses: the program of the session that asked reads it
+        "_refusal": "status",
+    },
     "runners/_claude_login.py": {
         "Keeper._look": "people",  # written to the terminal's standard error
     },

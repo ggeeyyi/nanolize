@@ -22,6 +22,7 @@ import resource
 import shlex
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -34,6 +35,7 @@ from unittest import mock
 
 import nanolize
 from nanolize import codex_boundary, confinement, effort_runner, execution, rewrite, token_count
+from nanolize.runners import _claude_egress as egress
 from nanolize.runners import _claude_login as login
 from nanolize.runners import _claude_session as session
 from nanolize.runners import claude_author, claude_controller, claude_role
@@ -73,14 +75,16 @@ arguments, here = sys.argv[1:], Path(__file__).resolve().parent
 if arguments == ["--version"]:
     raise SystemExit(0)
 takes = {"--ro-bind": 2, "--bind": 2, "--dev": 1, "--dev-bind": 2, "--proc": 1, "--tmpfs": 1, "--remount-ro": 1,
-         "--unshare-pid": 0, "--unshare-ipc": 0, "--chdir": 1, "--die-with-parent": 0}
+         "--unshare-pid": 0, "--unshare-ipc": 0, "--unshare-net": 0, "--chdir": 1, "--die-with-parent": 0}
 at = 0
 while at < len(arguments) and arguments[at] in takes:
     at += 1 + takes[arguments[at]]
 if arguments[at + 1:] == ["--version"]:
     # The adapter tries whether this machine gives a session a process namespace with a /proc of its
-    # own. The stand-in machine does, unless the file "processes" says "shared".
-    can = (here / "processes").read_text().strip() if (here / "processes").exists() else "own"
+    # own. The stand-in machine does, unless the file "processes" says "shared". And whether it gives
+    # one a network of its own: the same, with the file "network".
+    asked = "network" if "--unshare-net" in arguments[:at] else "processes"
+    can = (here / asked).read_text().strip() if (here / asked).exists() else "own"
     raise SystemExit(0 if can == "own" else 1)
 with (here / "bwrap.jsonl").open("a") as stream:
     stream.write(json.dumps(arguments) + "\n")
@@ -333,9 +337,9 @@ class SettingsTests(Scenario):
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             return session.load(self.file, adapter)
 
-    def refused(self, **values):
+    def refused(self, adapter=None, **values):
         with self.assertRaises(session.Refused) as raised:
-            self.load(**values)
+            self.load(adapter, **values)
         return str(raised.exception)
 
     def test_without_a_key_the_scripts_values_apply_and_the_sandbox_is_on(self):
@@ -352,6 +356,28 @@ class SettingsTests(Scenario):
         self.assertEqual(settings["controller"], {"effort": None, "sandbox": None, "path": [], "timeout": None,
                                                   "tools": "Bash,Read", "prompt_prefix": [], "answer": "tool"})
         self.assertEqual(settings["role"], {"effort": None, "sandbox": None, "path": [], "tools": "Bash,Read,Write"})
+
+    def test_what_a_session_reaches_is_the_machines_network_or_its_models_service_and_that_needs_the_sandbox(self):
+        # "Do not use the network" was a sentence of the prompt and nothing else: the sandbox left the network
+        # open, because a session reaches its model through it. An owner can now say that the model's service
+        # is all a session reaches; the default is what it was.
+        settings = self.load()
+        self.assertEqual((settings["network"], settings["reach"]), ("open", []))
+        settings = self.load(network="model", reach=["Mirror.Example.com:443", "10.0.0.7:8443", "mirror.example.com:0443"])
+        self.assertEqual((settings["network"], settings["reach"]), ("model", ["mirror.example.com:443", "10.0.0.7:8443"]))
+        for value in ("closed", "none", None, True):
+            self.assertEqual(self.refused(network=value), 'network must be "open" or "model"')
+        for value in ("example.com:443", ["example.com"], ["https://example.com:443"], ["example.com:0"],
+                      ["example.com:70000"], ["two words:443"], [443], ["*.example.com:443"], ["host:443"] * 65):
+            self.assertIn('reach must be a list of at most 64 hosts, each as "host:port"', self.refused(reach=value), value)
+        self.assertEqual(self.load(reach=["example.com:443"])["network"], "open")  # a list alone closes nothing
+        # Without a sandbox nothing keeps a session from the network: what the file says could not hold.
+        self.assertIn('network "model" needs the sandbox, and the file\'s sandbox is "none"',
+                      self.refused(network="model", sandbox="none"))
+        self.assertIn('network "model" needs the sandbox, and the role adapter\'s sandbox is "none"',
+                      self.refused("role", network="model", role={"sandbox": "none"}))
+        self.assertEqual(self.load("controller", network="model", role={"sandbox": "none"})["network"], "model")
+        self.assertEqual(self.load("role", network="model", sandbox="none", role={"sandbox": "bwrap"})["sandbox"], "bwrap")
 
     def test_an_unknown_key_is_refused_by_name(self):
         self.assertEqual(self.refused(modle="x", hidden=[]), "Unknown settings: hidden, modle")
@@ -912,6 +938,82 @@ class SandboxTests(Scenario):
         self.stand_in(self.bin / "claude", "")
         self.assertIsNone(session.stop_tool(self.found))  # an empty file: the same
 
+    def test_a_sandbox_that_reaches_its_models_service_alone_shows_its_way_out_for_reading_and_not_the_machines_resolver(self):
+        self.need_an_interpreter_a_session_finds()
+        session._own_network.cache_clear()
+        self.addCleanup(session._own_network.cache_clear)
+
+        def forget():  # what a call keeps until its adapter ends
+            gate, way = session._LODGED.pop("gate", None), session._LODGED.pop("way", None)
+            if gate is not None:
+                gate.close()
+            if way is not None:
+                session.discard(way)
+
+        self.addCleanup(forget)
+        lookups = self.top / "systemd" / "resolve"
+        lookups.mkdir(parents=True)
+        (lookups / "stub-resolv.conf").write_text("nameserver 127.0.0.53\n")
+        (lookups / ".#stub-resolv.conf1a2b").write_text("")  # as a resolver writes for a moment: it may be gone by then
+        listening = socket.socket(socket.AF_UNIX)
+        self.addCleanup(listening.close)
+        listening.bind(str(lookups / "io.systemd.Resolve"))
+        proxies = {"HTTPS_PROXY": "http://owner:hidden-word@proxy.example:3128", "http_proxy": "http://proxy.example:3128",
+                   "NO_PROXY": "internal.example", "ALL_PROXY": "socks5://proxy.example:1080",
+                   "ftp_proxy": "http://owner:hidden-word@proxy.example:3128", "npm_config_proxy": "http://proxy.example:3128"}
+        # Whatever the tester's own environment says of the model's service: this test's is the command line's.
+        plain = {name: "" for name in (egress.BASE, *egress.ELSEWHERE)}
+        with mock.patch.object(egress, "LOOKUPS", (str(lookups), str(self.top / "none"))), \
+                mock.patch.dict(os.environ, {**plain, **proxies}):
+            arguments = self.mounts()
+            made = session.environment(session.load(self.file), "controller", self.workspace)
+            # As it was: the machine's network, its resolver and its proxy.
+            self.assertEqual(("--unshare-net" in arguments, str(lookups) in arguments, {name: made.get(name) for name in proxies}),
+                             (False, False, proxies))
+            self.settings(network="model")
+            arguments = self.mounts()
+            made = session.environment(session.load(self.file), "controller", self.workspace)
+            way, gate = session._LODGED["way"], session._LODGED["gate"]
+            self.assertIn("--unshare-net", arguments)
+            # A directory of its own where the machine's resolver listens, with the files of the real one (what
+            # /etc/resolv.conf may link to, which a check's sandbox shows) and none of its sockets.
+            self.assertEqual(flags(arguments, "--tmpfs").count((str(lookups),)), 1)
+            self.assertIn((str(lookups),), flags(arguments, "--remount-ro"))
+            self.assertEqual([pair for pair in flags(arguments, "--ro-bind") if pair[1].startswith(str(lookups))],
+                             [(str(lookups / "stub-resolv.conf"),) * 2])
+            # The gate's socket file lies in a directory of the call's own, which the session only reads.
+            self.assertIn((str(way), str(KEPT / "way")), flags(arguments, "--ro-bind"))
+            self.assertEqual((way.parent, way.name[:4], gate.path, stat.S_IMODE(way.stat().st_mode)),
+                             (KEPT, "way-", way / "network.sock", 0o700))
+            self.assertTrue(stat.S_ISSOCK(gate.path.stat().st_mode))
+            at = arguments.index("--die-with-parent")
+            self.assertEqual(arguments[at + 1:], [sys.executable, "-I", "-c", egress.FORWARD,
+                                                  str(KEPT / "way" / "network.sock"), "--"])
+            # The machine's proxy is the gate's to go through, and its login is none of the session's.
+            self.assertEqual(gate.through, ("proxy.example", 3128, "Proxy-Authorization: Basic "
+                                            + base64.b64encode(b"owner:hidden-word").decode()))
+            self.assertEqual([name for name in made if name.lower().endswith("_proxy")], [])
+            self.assertEqual(self.mounts()[at + 1:], arguments[at + 1:])  # the call's next session: the same gate
+            self.assertIs(session._LODGED["gate"], gate)
+            # An owner who exposes the directory gives it back whole, as with what every sandbox keeps back; one
+            # who exposes what holds it is told what would be seen.
+            self.settings(network="model", expose=[str(lookups)])
+            self.assertIn((str(lookups),) * 2, flags(self.mounts(), "--ro-bind"))
+            self.settings(network="model", expose=[str(lookups.parent)])
+            with self.assertRaises(session.Refused) as raised:
+                self.mounts()
+            self.assertIn("keeps from its session (where the machine's resolvers listen)", str(raised.exception))
+            # What the owner hides of it stays hidden.
+            self.settings(network="model", hide=[str(lookups / "stub-resolv.conf")])
+            self.assertEqual([pair for pair in flags(self.mounts(), "--ro-bind") if pair[1].startswith(str(lookups))], [])
+            self.settings(network="model")
+            # A session that sees the machine's processes reaches what they reach: the setting would not hold.
+            (self.bin / "processes").write_text("shared\n")
+            session.processes.cache_clear()
+            with self.assertRaises(session.Refused) as raised:
+                self.mounts()
+            self.assertIn('network "model" needs a sandbox with processes of its own', str(raised.exception))
+
     def test_a_sessions_environment_names_its_own_home_and_nothing_of_the_accounts(self):
         account = {"XDG_RUNTIME_DIR": "/run/user/1", "XDG_CONFIG_HOME": "/data/home/.config", "SSH_AUTH_SOCK": "/tmp/agent",
                    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1/bus", "TMPDIR": tempfile.gettempdir(),
@@ -936,6 +1038,20 @@ class RoleTests(Scenario):
         super().setUp()
         self.request(role="judge", run_timeout=600.0)
         self.plan({"events": TRANSCRIPT, "answer": {"calls": [], "reason": "checked"}})
+
+    def test_a_roles_session_that_reaches_its_models_service_alone_starts_behind_the_program_that_names_its_way_out(self):
+        self.need_an_interpreter_a_session_finds()
+        records = self.top / "records"
+        self.settings(record_dir=str(records), network="model")
+        code, _, _ = self.role(prompt="Judge this.")
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, {"calls": [], "reason": "checked"}))
+        (arguments,) = self.sandboxes()
+        at = arguments.index("--die-with-parent")
+        self.assertEqual(arguments[at + 1:at + 8], [sys.executable, "-I", "-c", egress.FORWARD,
+                                                    str(KEPT / "way" / "network.sock"), "--", str(self.bin / "claude")])
+        self.assertIn("--unshare-net", arguments)
+        metadata = self.record(records)["metadata.json"]
+        self.assertEqual((metadata["network"], metadata["reach"]), ("model", ["api.anthropic.com:443"]))
 
     def test_the_answer_is_the_file_the_session_wrote_and_the_events_say_what_it_ran_and_used(self):
         code, events, _ = self.role(prompt="Judge this.\n{\"task\": 1}")
@@ -1601,6 +1717,75 @@ class ControllerTests(Scenario):
         self.stand_in(self.bin / "claude", "")
         self.assertIsNone(session.answer_tool(self.found))  # an empty file: the same
 
+    def test_a_session_that_reaches_its_models_service_alone_starts_behind_the_program_that_names_its_way_out(self):
+        self.need_an_interpreter_a_session_finds()
+        records = self.top / "records"
+        self.settings(record_dir=str(records / "open"))
+        self.controller(prompt="Guide.")
+        (arguments,) = self.sandboxes()
+        (called,) = self.sessions()
+        self.assertNotIn("--unshare-net", arguments)  # as it was: the machine's network
+        self.assertEqual([name for name in called["environment"] if name.lower().endswith("_proxy")], [])
+        self.assertEqual(self.record(records / "open")["metadata.json"]["network"], "open")
+        for name in ("count", "calls.jsonl", "bwrap.jsonl"):
+            (self.bin / name).unlink()
+        self.settings(record_dir=str(records / "model"), network="model", reach=["gateway.example.com:8443"])
+        code, events, _ = self.controller(prompt="Guide.")
+        self.assertEqual((code, events, json.loads(self.result.read_text())), (0, [USAGE], self.ANSWER))
+        (arguments,) = self.sandboxes()
+        self.assertIn("--unshare-net", arguments)
+        at = arguments.index("--die-with-parent")
+        # The first program of the sandbox passes the command line's connections to the gate's socket file, which
+        # the sandbox shows beside the session's home directory, and starts the command line in its own place.
+        self.assertEqual(arguments[at + 1:at + 8], [sys.executable, "-I", "-c", egress.FORWARD,
+                                                    str(KEPT / "way" / "network.sock"), "--", str(self.bin / "claude")])
+        ((shown, where),) = [pair for pair in flags(arguments, "--ro-bind") if pair[1] == str(KEPT / "way")]
+        self.assertEqual((Path(shown).parent, Path(shown).name[:4], Path(shown).exists()), (KEPT, "way-", False))  # gone with the adapter
+        (called,) = self.sessions()
+        self.assertEqual(called["argv"][-2:], ["--tools", "Bash,Read"])
+        named = {called["environment"][name] for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")}
+        self.assertEqual(len(named), 1)
+        self.assertRegex(named.pop(), r"^http://127\.0\.0\.1:[1-9][0-9]*$")
+        self.assertEqual((called["environment"]["NO_PROXY"], called["environment"]["no_proxy"]),
+                         ("localhost,127.0.0.1,::1",) * 2)
+        record = self.record(records / "model")
+        self.assertEqual((record["metadata.json"]["network"], record["metadata.json"]["reach"]),
+                         ("model", ["api.anthropic.com:443", "gateway.example.com:8443"]))
+        self.assertNotIn("network.jsonl", record)  # nothing was asked for
+
+    def test_the_models_service_is_the_address_the_environment_names_and_a_session_that_could_not_reach_it_is_not_started(self):
+        self.need_an_interpreter_a_session_finds()
+        records = self.top / "records"
+        self.settings(record_dir=str(records), network="model")
+        self.controller(prompt="Guide.", environment={"ANTHROPIC_BASE_URL": "https://LLM.internal.example:8443/v1"})
+        self.assertEqual(self.record(records)["metadata.json"]["reach"], ["llm.internal.example:8443"])
+        (self.bin / "calls.jsonl").unlink()
+        for environment, held in (
+                ({"ANTHROPIC_BASE_URL": "not an address"}, 'network "model": ANTHROPIC_BASE_URL names no host'),
+                ({"ANTHROPIC_BASE_URL": "http://owner:hidden-word@llm.internal.example:4000"},
+                 'network "model": ANTHROPIC_BASE_URL names no host a session could be let through to: it must be an '
+                 "https:// address"),
+                ({"ANTHROPIC_BASE_URL": "https://127.0.0.1:4000"},
+                 'network "model": ANTHROPIC_BASE_URL names this machine itself (127.0.0.1:4000)'),
+                ({"CLAUDE_CODE_USE_BEDROCK": "1"}, 'network "model": the model is reached through another provider '
+                                                   "(CLAUDE_CODE_USE_BEDROCK), whose hosts the adapter does not know"),
+                ({"HTTPS_PROXY": "socks5://proxy.example:1080"}, "only a plain http:// proxy is")):
+            with self.subTest(environment=environment):
+                code, events, stderr = self.controller(prompt="Guide.", environment=environment)
+                self.assertEqual(code, 2)
+                self.assertIn(held, events[0]["message"])
+                self.assertNotIn("hidden-word", json.dumps(events) + stderr)
+        # A machine whose sandbox gets no network of its own, and one whose sandbox shares the machine's processes.
+        for name, held in (("network", 'network "model" needs a sandbox with a network of its own'),
+                           ("processes", 'network "model" needs a sandbox with processes of its own')):
+            with self.subTest(shared=name):
+                (self.bin / name).write_text("shared\n")
+                code, events, _ = self.controller(prompt="Guide.")
+                (self.bin / name).unlink()
+                self.assertEqual(code, 2)
+                self.assertIn(held, events[0]["message"])
+        self.assertEqual(self.sessions(), [])
+
     def test_a_session_past_its_deadline_is_stopped_and_reported(self):
         self.request(role="controller", run_timeout=3.0)
         self.plan({"events": [INIT], "sleep": 60})
@@ -1882,6 +2067,22 @@ class AuthorTests(Scenario):
                 (dependencies / name).unlink()
         self.assertEqual(self.sessions(), [])
         self.assertFalse((self.workspace / ".venv").exists())
+
+    def test_every_session_of_a_call_that_reaches_its_models_service_alone_leaves_through_the_calls_one_gate(self):
+        overloaded = result("API Error: 529 Overloaded", subtype="error_during_execution", is_error=True)
+        self.plan({"events": [INIT, overloaded], "exit": 1}, {"events": TRANSCRIPT})
+        self.settings(record_dir=str(self.top / "records"), network="model", author={"retry_pause": 0})
+        code, _, _ = self.author(prompt="Implement.")
+        self.assertEqual((code, len(self.sessions())), (0, 2))
+        shown = []
+        for arguments in self.sandboxes():
+            at = arguments.index("--die-with-parent")
+            self.assertEqual(arguments[at + 1:at + 8], [sys.executable, "-I", "-c", egress.FORWARD,
+                                                        str(KEPT / "way" / "network.sock"), "--", str(self.bin / "claude")])
+            self.assertIn("--unshare-net", arguments)
+            shown += [pair[0] for pair in flags(arguments, "--ro-bind") if pair[1] == str(KEPT / "way")]
+        self.assertEqual((len(shown), len(set(shown))), (2, 1))  # one socket file for the call
+        self.assertEqual(self.record(self.top / "records")["metadata.json"]["network"], "model")
 
     def test_a_failed_session_is_tried_again_in_the_same_workspace(self):
         overloaded = result("API Error: 529 Overloaded", subtype="error_during_execution", is_error=True)
@@ -2879,6 +3080,192 @@ echo '%(result)s'
 """
 
 
+CLIENT = """import os, socket, sys
+at = int(os.environ["HTTPS_PROXY"].rsplit(":", 1)[1])
+one = socket.create_connection(("127.0.0.1", at), timeout=10)
+one.sendall(("CONNECT %s HTTP/1.1\\r\\nHost: %s\\r\\n\\r\\n" % (sys.argv[1], sys.argv[1])).encode())
+head = b""
+while b"\\r\\n\\r\\n" not in head:
+    part = one.recv(4096)
+    if not part:
+        break
+    head += part
+if head.split(b"\\r\\n")[0].split()[1:2] != [b"200"]:
+    raise SystemExit(1)
+one.sendall(b"ping")
+raise SystemExit(0 if one.recv(16) == b"pong" else 2)
+"""
+
+
+def answering(test, heads=None):
+    """A server on this machine's loopback that answers ping with pong, for as long as ``test`` runs: its
+    port. With ``heads``, a list, it is a proxy that stands for every host: it first answers a CONNECT with
+    200 and puts the request's head on the list."""
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(8)
+    test.addCleanup(server.close)
+
+    def serve():
+        while True:
+            try:
+                taken, _ = server.accept()
+            except OSError:
+                return
+            with taken:
+                try:
+                    if heads is not None:
+                        head = b""
+                        while b"\r\n\r\n" not in head:
+                            part = taken.recv(4096)
+                            if not part:
+                                break
+                            head += part
+                        heads.append(head.decode("latin-1"))
+                        taken.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                    if taken.recv(16) == b"ping":
+                        taken.sendall(b"pong")
+                except OSError:
+                    pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    return server.getsockname()[1]
+
+
+class NetworkTests(Scenario):
+    """What the commands of a session reach of the network where the settings say that its model's
+    service is all it reaches, inside the real bubblewrap: its own loopback, and through the
+    adapter's gate the hosts the gate was given. The model's service here is a server on this
+    machine's loopback, which the sandbox's own loopback is not."""
+
+    SEEN = True
+
+    def setUp(self):
+        super().setUp()
+        if not real_bwrap():
+            self.skipTest("no usable bubblewrap on this machine")
+        self.need_an_interpreter_a_session_finds()
+        if not confinement.tried([real_bwrap(), "--ro-bind", "/", "/", "--unshare-net", "/bin/sh", "-c", "exit 0"]):
+            self.skipTest("this machine lets the sandbox make no network of its own")
+        self.request(role="controller", run_timeout=600.0)
+        self.environment = {"PATH": os.pathsep.join([str(self.home / "bin"), str(Path(real_bwrap()).parent), "/usr/bin", "/bin"]),
+                            "HOME": str(self.home)}
+        (self.workspace / "client.py").write_text(CLIENT)
+
+    def test_a_session_reaches_the_hosts_of_the_gate_through_it_and_nothing_else(self):
+        model, other = answering(self), answering(self)
+        python = shlex.quote(sys.executable)
+        ended = json.dumps({"type": "result", "subtype": "success", "is_error": False,
+                            "result": json.dumps(ControllerTests.ANSWER), "usage": {"input_tokens": 7, "output_tokens": 2}})
+        self.stand_in(self.home / "bin/claude", SCENE % (
+            'try() { if ( eval "$2" ) > /dev/null 2>&1; then echo "SEEN $1 yes"; else echo "SEEN $1 no"; fi; }\n'
+            "try directly '%(python)s -I -c \"import socket; socket.create_connection((\\\"127.0.0.1\\\", %(model)d), "
+            "timeout=5)\"'\n"
+            "try through-the-gate '%(python)s -I client.py 127.0.0.1:%(model)d'\n"
+            "try another-port '%(python)s -I client.py 127.0.0.1:%(other)d'\n"
+            "try another-host '%(python)s -I client.py example.com:443'\n"
+            "try its-own-loopback '%(python)s -I -c \"import socket; one = socket.socket(); one.bind((\\\"127.0.0.1\\\", 0)); "
+            "one.listen(1); socket.create_connection(one.getsockname(), timeout=5)\"'\n"
+            "try the-proxy-is-on-its-loopback 'case \"$HTTPS_PROXY\" in (http://127.0.0.1:*) true;; (*) false;; esac'"
+            % {"python": python, "model": model, "other": other}, ended))
+        records = self.top / "records"
+        self.settings(sandbox="bwrap", record_dir=str(records), network="model", reach=["127.0.0.1:%d" % model])
+        code, _, stderr = self.controller(prompt="Guide.")
+        (log,) = records.glob("*/events.jsonl")
+        tried = dict(line.split()[1:] for line in log.read_text().splitlines() if line.startswith("SEEN "))
+        self.assertEqual((code, tried), (0, {
+            "directly": "no",  # this machine's loopback is not the sandbox's
+            "through-the-gate": "yes", "another-port": "no", "another-host": "no",
+            "its-own-loopback": "yes",  # what a session's own programs serve and ask there stays as it was
+            "the-proxy-is-on-its-loopback": "yes"}), stderr)
+        (record,) = records.glob("*/network.jsonl")
+        asked = [json.loads(line) for line in record.read_text().splitlines()]
+        self.assertEqual([(entry["to"], entry["let"]) for entry in asked],
+                         [("127.0.0.1:%d" % model, True), ("127.0.0.1:%d" % other, False), ("example.com:443", False)])
+        self.assertEqual(stat.S_IMODE(record.stat().st_mode), 0o600)
+
+    def test_a_resolvers_directory_keeps_its_files_and_loses_its_sockets_in_the_sandbox(self):
+        # The sandbox's command is built in this process, with a directory of the test's standing for the
+        # resolver's, and run by the real bubblewrap with a shell in the command line's place.
+        if session.processes(real_bwrap()) != "own":
+            self.skipTest("this machine gives a sandbox no process namespace of its own, so none reaches its model's service alone")
+
+        def forget():  # what a call keeps until its adapter ends
+            gate, way = session._LODGED.pop("gate", None), session._LODGED.pop("way", None)
+            if gate is not None:
+                gate.close()
+            if way is not None:
+                session.discard(way)
+
+        self.addCleanup(forget)
+        lookups = self.top / "resolve"
+        lookups.mkdir()
+        (lookups / "stub-resolv.conf").write_text("nameserver 127.0.0.53\n")
+        listening, directory = socket.socket(socket.AF_UNIX), os.open(lookups, os.O_RDONLY)
+        self.addCleanup(listening.close)
+        try:  # by the directory: its path may be longer than a socket file's may be
+            listening.bind("/proc/self/fd/%d/io.systemd.Resolve" % directory)
+        finally:
+            os.close(directory)
+        self.stand_in(self.home / "bin/claude", "")
+        self.settings(sandbox="bwrap", network="model")
+        # Whatever the tester's own environment says of the model's service and of a proxy: this test has neither.
+        plain = {name: "" for name in (egress.BASE, *egress.ELSEWHERE, *egress.PROXIES)}
+        with mock.patch.object(egress, "LOOKUPS", (str(lookups),)), \
+                mock.patch.dict(os.environ, {"HOME": str(self.home), **plain}):
+            arguments = session.sandbox(session.load(self.file), self.workspace,
+                                        {"claude": str(self.home / "bin/claude"), "bwrap": real_bwrap()})
+        there = shlex.quote(str(lookups))
+        done = subprocess.run([*arguments, "/bin/sh", "-c",
+                               "test -S %(d)s/io.systemd.Resolve && echo outside-it-is-there; cat %(d)s/stub-resolv.conf; "
+                               "ls %(d)s; ( : > %(d)s/other ) 2> /dev/null || echo not-written" % {"d": there}],
+                              capture_output=True, text=True, timeout=60, cwd=self.workspace)
+        self.assertTrue(stat.S_ISSOCK((lookups / "io.systemd.Resolve").stat().st_mode))
+        self.assertEqual((done.returncode, done.stdout.splitlines()),
+                         (0, ["nameserver 127.0.0.53", "stub-resolv.conf", "not-written"]), done.stderr)
+
+    def test_every_session_of_a_call_leaves_through_the_one_gate_which_none_can_take_away_and_through_the_machines_proxy(self):
+        # The machine has a proxy of its own, with a login: the gate goes out through it, and no process of the
+        # sandbox holds the login. The call's first session ends without an answer, so there is a second.
+        heads = []
+        proxy = answering(self, heads)
+        self.environment["HTTPS_PROXY"] = "http://owner:hidden-word@127.0.0.1:%d" % proxy
+        python, way = shlex.quote(sys.executable), shlex.quote(str(KEPT / "way"))
+        ended = json.dumps({"type": "result", "subtype": "success", "is_error": False,
+                            "result": json.dumps(ControllerTests.ANSWER), "usage": {"input_tokens": 7, "output_tokens": 2}})
+        early = json.dumps({"type": "result", "subtype": "success", "is_error": False,
+                            "result": "I would run the checks next.", "usage": {"input_tokens": 7, "output_tokens": 2}})
+        self.stand_in(self.home / "bin/claude", SCENE % (
+            'try() { if ( eval "$2" ) > /dev/null 2>&1; then echo "SEEN $1 yes"; else echo "SEEN $1 no"; fi; }\n'
+            "try through-the-gate '%(python)s -I client.py models.example.com:443'\n"
+            "try another-host '%(python)s -I client.py example.com:443'\n"
+            "try remove-the-socket-file 'rm -f %(way)s/network.sock'\n"
+            "try put-another-there ': > %(way)s/other'\n"
+            "try the-socket-file-is-there 'test -S %(way)s/network.sock'\n"
+            "try the-proxys-login-in-a-process 'cat /proc/[0-9]*/environ | tr \"\\000\" \"\\n\" | grep -q hidden-word'\n"
+            "try a-process-to-look-at 'cat /proc/[0-9]*/environ | tr \"\\000\" \"\\n\" | grep -q ^HTTPS_PROXY=http://127.0.0.1:'\n"
+            "if [ ! -e \"$HOME/first\" ]; then : > \"$HOME/first\"; echo '%(early)s'; exit 0; fi"
+            % {"python": python, "way": way, "early": early}, ended))
+        records = self.top / "records"
+        self.settings(sandbox="bwrap", record_dir=str(records), network="model", reach=["models.example.com:443"])
+        code, _, stderr = self.controller(prompt="Guide.")
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, ControllerTests.ANSWER), stderr)
+        expected = {"through-the-gate": "yes", "another-host": "no", "remove-the-socket-file": "no",
+                    "put-another-there": "no", "the-socket-file-is-there": "yes", "the-proxys-login-in-a-process": "no",
+                    "a-process-to-look-at": "yes"}
+        for name in ("events.jsonl", "events-retry1.jsonl"):
+            (log,) = records.glob("*/" + name)
+            tried = dict(line.split()[1:] for line in log.read_text().splitlines() if line.startswith("SEEN "))
+            self.assertEqual(tried, expected, name)
+        (record,) = records.glob("*/network.jsonl")
+        asked = [json.loads(line) for line in record.read_text().splitlines()]
+        self.assertEqual([(entry["to"], entry["let"]) for entry in asked],
+                         [("models.example.com:443", True), ("example.com:443", False)] * 2)
+        login = "Proxy-Authorization: Basic " + base64.b64encode(b"owner:hidden-word").decode()
+        self.assertEqual(heads, ["CONNECT models.example.com:443 HTTP/1.1\r\nHost: models.example.com:443\r\n"
+                                 + login + "\r\n\r\n"] * 2)
+
+
 @LINUX
 class PrivatePathTests(Scenario):
     """What a session of the role adapter reads of the paths its caller names as private, inside the real
@@ -2989,7 +3376,7 @@ class RunTests(Scenario):
 
 
 class PackageTests(Scenario):
-    MODULES = (session, claude_author, claude_controller, claude_role)
+    MODULES = (session, egress, claude_author, claude_controller, claude_role)
 
     def test_every_module_says_first_that_it_is_for_claude_code_only(self):
         for module in self.MODULES:
