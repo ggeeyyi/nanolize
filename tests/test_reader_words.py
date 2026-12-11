@@ -9,7 +9,7 @@ the words of every other sentence it reads.
 """
 import unittest
 
-from nanolize import prompts
+from nanolize import prompts, rewrite_policy
 
 
 class ReaderWordsTests(unittest.TestCase):
@@ -24,6 +24,13 @@ class ReaderWordsTests(unittest.TestCase):
         self.assertNotIn("one root cause", text)
         self.assertIn("Local code growth is allowed; defer unrelated simplification.", text)
         self.assertIn("Preserve every other selected behavior", text)
+        # Nor in either instruction a feedback carries (repair_strategy.instruction: rewrite.safe_feedback's and
+        # the stage's), each of which said it too. What a repair may change stays where the policy says it.
+        for name, kept in (("author.feedback.repair", "Do not treat an unmet token target as a reason to stop repair."),
+                           ("author.feedback.behavior_repair", "Add code locally when necessary")):
+            self.assertNotIn("one root cause", prompts.text(name))
+            self.assertIn(kept, prompts.text(name))
+        self.assertIn("necessary shared dependencies", "\n".join(rewrite_policy.policy_instructions()))
 
     def test_the_judge_is_told_to_run_every_check_without_capitals(self):
         text = prompts.text("judge.prompt")

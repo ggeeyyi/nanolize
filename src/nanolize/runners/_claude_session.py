@@ -1274,6 +1274,10 @@ def reserve(limit, most):
     return min(most, max(0, limit) / 5)
 
 
-def within(seconds):
-    """A time span in the words of a prompt: whole minutes, or seconds when it is short."""
-    return "%d minutes" % round(seconds / 60) if seconds >= 120 else "%d seconds" % max(1, seconds)
+def within(seconds, down=False):
+    """A time span in the words of a prompt: whole minutes, or seconds when it is short. The minutes
+    are the nearest ones; with ``down`` they are those that fit in the span, for a limit that must
+    not be said longer than it is."""
+    if seconds >= 120:
+        return "%d minutes" % (seconds // 60 if down else round(seconds / 60))
+    return "%d seconds" % max(1, seconds)

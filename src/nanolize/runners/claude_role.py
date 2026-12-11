@@ -113,8 +113,10 @@ def _call(settings, result_path, schema_path):
                    + session.command(settings, own["tools"], found))
         environment = session.environment(settings, "role", workspace)
         # The limit is said last, after the instructions and the payload, as an author and a controller are told theirs.
+        # It is the stop itself, so its minutes are rounded down: what is said does not end after the session is stopped.
         clock = time.strftime("Session started %Y-%m-%d %H:%M:%S UTC; it is stopped after "
-                              + session.within(seconds) + ", and a stopped session leaves no answer.\n", time.gmtime())
+                              + session.within(seconds, down=True)
+                              + ", and a stopped session leaves no answer.\n", time.gmtime())
         text = (sys.stdin.read() + "\n\n" + clock
                 + "Write your answer as one JSON object that satisfies the JSON schema in the file "
                 + str(handoff / "schema.json") + " to the file " + str(handoff / "answer.json")

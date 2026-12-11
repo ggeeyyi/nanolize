@@ -843,7 +843,6 @@
       "title": "feedback.json repair_strategy.instruction",
       "text": [
         [
-          "Repair one root cause or related capability group at a time, including necessary shared dependencies.",
           "Do not treat an unmet token target as a reason to stop repair.",
           "Gaps are not failures; the frozen target and checks stay unchanged."
         ]
@@ -856,7 +855,6 @@
       "title": "The stage feedback's instruction while behavior is repaired",
       "text": [
         [
-          "Repair one root cause or related capability group at a time.",
           "Add code locally when necessary; do not perform unrelated compression.",
           "Unverified checks are gaps, not bugs."
         ]

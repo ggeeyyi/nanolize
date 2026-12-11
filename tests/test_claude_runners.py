@@ -1051,8 +1051,9 @@ class RoleTests(Scenario):
         # A session that is stopped leaves no answer file and its call ends without an answer. It was told no
         # limit at all; a test designer's instructions name one in their payload, the other roles' name none.
         # The adapter says the limit it stops the session at: the harness's less what it keeps to report, its
-        # own when the harness names none.
-        for limit, words in ((600.0, "9 minutes"), (100.0, "80 seconds"), (None, "25 minutes")):
+        # own when the harness names none. In whole minutes it says no more than it gives: a session stopped
+        # after 595 seconds is told 9 minutes, where the nearest minute would promise it five seconds more.
+        for limit, words in ((600.0, "9 minutes"), (640.0, "9 minutes"), (100.0, "80 seconds"), (None, "25 minutes")):
             with self.subTest(limit=limit):
                 self.request(role="judge", **({} if limit is None else {"run_timeout": limit}))
                 self.role(prompt="Judge this.")

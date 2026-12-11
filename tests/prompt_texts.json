@@ -44,7 +44,7 @@
  "entries": {
   "author": {
    "entries": 205,
-   "sha256": "6a86a8f34cf7483ca549a0cd1ce8d9bbfad6cdc9e9d32cab84a6e7e0448827d5"
+   "sha256": "d2716455a5ad8f7af0893ad283871b444ea11b7cd86f567f6efdbb975a66f48a"
   },
   "controller": {
    "entries": 12,
@@ -80,7 +80,7 @@
   },
   "all": {
    "entries": 471,
-   "sha256": "ed3069260787caccf0b2a0a86d79c786266acc88c016440dc71463ceabbc9e06"
+   "sha256": "201b0ab64372ad363ea31bac69a61301731ab00eafbf47c3b3093d29c8a1ac0a"
   }
  }
 }

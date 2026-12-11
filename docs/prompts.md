@@ -264,7 +264,7 @@ The index records the frozen SOURCE + CONFIGURATION token budget and tokenizer. 
     "phase": "behavior_repair",
     "local_code_growth_allowed": true,
     "defer_unrelated_simplification": true,
-    "instruction": "Repair one root cause or related capability group at a time, including necessary shared dependencies. Do not treat an unmet token target as a reason to stop repair. Gaps are not failures; the frozen target and checks stay unchanged."
+    "instruction": "Do not treat an unmet token target as a reason to stop repair. Gaps are not failures; the frozen target and checks stay unchanged."
   },
   "installation_status": "not_configured",
   "installation_obligations": [],
@@ -328,7 +328,7 @@ The index records the frozen SOURCE + CONFIGURATION token budget and tokenizer. 
 ````text
 {
   "stage feedback: instruction": {
-    "behavior_repair": "Repair one root cause or related capability group at a time. Add code locally when necessary; do not perform unrelated compression. Unverified checks are gaps, not bugs.",
+    "behavior_repair": "Add code locally when necessary; do not perform unrelated compression. Unverified checks are gaps, not bugs.",
     "task_optimization": "Optimize while preserving selected behavior. Where this feedback's performance lists findings, the call is for those failed benchmarks: make the code they exercise as fast as the original's. Otherwise it is for size: fewer source and configuration tokens through simpler structure and interfaces. Do not special-case a benchmark or a check: the verifier repeats every behavior check after the call and undoes an optimization that fails one. Functional regressions take priority over speed, size and any other improvement."
   },
   "scope.json: rule": {
@@ -658,12 +658,12 @@ The same texts under other settings, and long texts that are rarely read. `nanol
 | `author/feedback.json[performance, a benchmark program that did not build]` | 7886 | `fd71b235b7c9` |
 | `author/verifier-files.json of a Node project` | 2339 | `b2a57158cad6` |
 | `author/feedback.json[a build that failed in the TypeScript compiler]` | 1498 | `0c9a41292bd5` |
-| `author/feedback.json[a repair after a check that Jest ran]` | 10492 | `bf223608c7c3` |
-| `author/feedback.json[a repair after a check that vitest ran]` | 11189 | `19224963ab2a` |
-| `author/feedback.json[an error raised in a carried file]` | 3650 | `f798d06fb801` |
-| `author/feedback.json[a candidate defect]` | 2650 | `7eb213eb8943` |
-| `author/feedback.json[a report that is not trusted]` | 2646 | `b979a1816c8b` |
-| `author/feedback.json[a candidate defect in a file of a compiled language]` | 3311 | `12a396c3ee76` |
+| `author/feedback.json[a repair after a check that Jest ran]` | 10390 | `e0cce5d6d085` |
+| `author/feedback.json[a repair after a check that vitest ran]` | 11087 | `caf8422199b6` |
+| `author/feedback.json[an error raised in a carried file]` | 3548 | `3afef5c606f1` |
+| `author/feedback.json[a candidate defect]` | 2548 | `753f5c0c0743` |
+| `author/feedback.json[a report that is not trusted]` | 2544 | `2e71210fd907` |
+| `author/feedback.json[a candidate defect in a file of a compiled language]` | 3209 | `473d970d1a9d` |
 | `author/feedback.json[a candidate that was not built]` | 8821 | `69d5e4da2f0f` |
 | `author/selfcheck.py` | 42666 | `d31fc0ba61dd` |
 | `author/selfcheck.py for Node source` | 8301 | `fbe73efa1a96` |
