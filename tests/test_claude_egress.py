@@ -237,12 +237,13 @@ class GateTests(Scene):
                 held.sendall(b"CONNECT 127.0.0.1:%d HTTP/1.1\r\n\r\n" % model)
                 self.assertEqual(held.recv(64).split()[1], b"200")
                 self.assertEqual(ask(gate.path, "CONNECT 127.0.0.1:%d HTTP/1.1" % model)[0], "503")  # one too many
-            for _ in range(100):  # the first one has ended: the gate takes the next
-                if ask(gate.path, "CONNECT example.com:443 HTTP/1.1")[0] == "403":
-                    break
-                time.sleep(0.05)
-            for _ in range(4):
-                self.assertEqual(ask(gate.path, "CONNECT example.com:443 HTTP/1.1")[0], "403")
+            for _ in range(5):  # the one before has ended: the gate takes the next, once its worker has ended too
+                for _ in range(100):
+                    status = ask(gate.path, "CONNECT example.com:443 HTTP/1.1")[0]
+                    if status == "403":
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(status, "403")
             gate.rest()
         asked = lines(record)
         self.assertEqual(len(asked), 4)  # three requests, and how many more there were
