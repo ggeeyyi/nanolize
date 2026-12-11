@@ -1888,9 +1888,9 @@ shared.knowledge.statement.carried_file (201 characters, 39b0e4c35d56): Knowledg
 
 ### Texts in code
 
-300 texts the code itself gives this role. `nanolize prompts show controller` names each one's line.
+301 texts the code itself gives this role. `nanolize prompts show controller` names each one's line.
 
-**prompt part** (14): words the code adds to a prompt or a payload.
+**prompt part** (15): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py OFFLINE (77 characters, 1834ee446234, also read by author, review_chat): Do not use the network in this session: fetch, download and install nothing.
@@ -1903,8 +1903,9 @@ runners/agy_controller.py _call (197 characters, 5341257e81da, also read by revi
 runners/agy_controller.py _call (132 characters, d2ea405d7120, also read by review_chat): A previous attempt stopped because its OAuth access token expired mid-session; continue directly and output your final JSON object.
 runners/agy_controller.py _call (73 characters, 3a8278bbf2b9, also read by review_chat): Prior attempt stopped early; continue and output your final JSON object.
 runners/claude_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by review_chat): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
+runners/claude_controller.py HAND_IN_TOOL (177 characters, 5f968f8d85c0, also read by review_chat): Your answer is exactly one JSON object in the format the instructions below specify: hand it in with the StructuredOutput tool. Do not write it to a file; the adapter saves it.
 runners/claude_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
-runners/claude_controller.py _call (197 characters, 5341257e81da, also read by review_chat): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
+runners/claude_controller.py _call (255 characters, 0d64f6aa3221, also read by review_chat): An earlier session was given this same round and ended [without handing in | with a final message that was not ]one JSON object[ with {keys} | ]. …
 runners/pi_controller.py _call (56 characters, c65e141e9498, also read by review_chat): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
 runners/pi_controller.py _call (197 characters, 5341257e81da, also read by review_chat): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 ````
@@ -2965,9 +2966,9 @@ The same texts under other settings, and long texts that are rarely read. `nanol
 
 ### Texts in code
 
-76 texts the code itself gives this role. `nanolize prompts show review_chat` names each one's line.
+77 texts the code itself gives this role. `nanolize prompts show review_chat` names each one's line.
 
-**prompt part** (14): words the code adds to a prompt or a payload.
+**prompt part** (15): words the code adds to a prompt or a payload.
 
 ````text
 runners/_agy_session.py OFFLINE (77 characters, 1834ee446234, also read by author, controller): Do not use the network in this session: fetch, download and install nothing.
@@ -2980,8 +2981,9 @@ runners/agy_controller.py _call (197 characters, 5341257e81da, also read by cont
 runners/agy_controller.py _call (132 characters, d2ea405d7120, also read by controller): A previous attempt stopped because its OAuth access token expired mid-session; continue directly and output your final JSON object.
 runners/agy_controller.py _call (73 characters, 3a8278bbf2b9, also read by controller): Prior attempt stopped early; continue and output your final JSON object.
 runners/claude_controller.py HAND_IN (192 characters, 3963ea89a1bd, also read by controller): Your final message is your answer: exactly one JSON object in the format the instructions below specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.
+runners/claude_controller.py HAND_IN_TOOL (177 characters, 5f968f8d85c0, also read by controller): Your answer is exactly one JSON object in the format the instructions below specify: hand it in with the StructuredOutput tool. Do not write it to a file; the adapter saves it.
 runners/claude_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
-runners/claude_controller.py _call (197 characters, 5341257e81da, also read by controller): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
+runners/claude_controller.py _call (255 characters, 0d64f6aa3221, also read by controller): An earlier session was given this same round and ended [without handing in | with a final message that was not ]one JSON object[ with {keys} | ]. …
 runners/pi_controller.py _call (56 characters, c65e141e9498, also read by controller): Round started %Y-%m-%d %H:%M:%S UTC; answer within {…}.
 runners/pi_controller.py _call (197 characters, 5341257e81da, also read by controller): An earlier session was given this same round and ended with a final message that was not one JSON object[ with {keys} | ]. This is a new session: end it with exactly that object and nothing else.
 ````
@@ -4532,7 +4534,7 @@ help, an event of a job's record, a job tool's summary or refusal) and otherwise
 in `src/nanolize/prompt_text_readers.py`: the file, the function or constant, where needed the dictionary key or
 the first words.
 
-Listed above are the 1610 texts a model is given to act on. Not listed, because no reader was traced for them
+Listed above are the 1611 texts a model is given to act on. Not listed, because no reader was traced for them
 one by one (and not counted here, so that this page changes only when a listed text does): texts that only report
 a state or an outcome (events, messages of results and records), messages of exceptions, what only a person reads
 (command-line help, pages, reports) and what is no reader's text (patterns, embedded programs, names). Models do

@@ -350,7 +350,7 @@ class SettingsTests(Scenario):
             "tools": "Bash,Read,Edit,Write", "prompt_prefix": [], "base_python": None, "dependencies": None,
             "forbidden_in_dependencies": []})
         self.assertEqual(settings["controller"], {"effort": None, "sandbox": None, "path": [], "timeout": None,
-                                                  "tools": "Bash,Read", "prompt_prefix": []})
+                                                  "tools": "Bash,Read", "prompt_prefix": [], "answer": "tool"})
         self.assertEqual(settings["role"], {"effort": None, "sandbox": None, "path": [], "tools": "Bash,Read,Write"})
 
     def test_an_unknown_key_is_refused_by_name(self):
@@ -1316,6 +1316,8 @@ class RoleTests(Scenario):
 
 class ControllerTests(Scenario):
     ANSWER = {"calls": [{"tool": "run_checks"}], "reason": "the candidate is saved"}
+    # What the file of a command line that takes an answer's schema holds: the option and its tool's name.
+    HELD = '\n# options = ["--json-schema"]; tools = ["Bash", "StructuredOutput"]\n'
 
     def setUp(self):
         super().setUp()
@@ -1440,6 +1442,164 @@ class ControllerTests(Scenario):
         self.assertFalse(claude_controller.usable(self.ANSWER, chat))
         self.assertTrue(claude_controller.usable({"anything": 1}, {"type": "object"}))
         self.assertFalse(claude_controller.usable(["calls", "reason"], SCHEMA))
+
+    def test_a_command_line_that_takes_a_schema_is_given_it_and_the_answer_is_what_its_tool_took(self):
+        # The final message was the only way to answer, and a session that ended with other words had answered
+        # nothing: a second session was the only repair. A command line that takes the schema holds the answer
+        # with a tool: a call that does not match comes back as an error with the reason while the session still
+        # runs, and the session ends with the call that matches (seen of 2.1.345).
+        self.stand_in(self.bin / "claude", CLAUDE + self.HELD)
+        records = self.top / "records"
+        self.settings(record_dir=str(records))
+        self.plan({"events": [INIT, result("Handed in.", structured_output=self.ANSWER)]})  # the message is no answer
+        code, events, _ = self.controller(prompt="Guide.\n{\"context\": 1}")
+        self.assertEqual((code, events), (0, [USAGE]))
+        self.assertEqual(json.loads(self.result.read_text()), self.ANSWER)
+        (called,) = self.sessions()
+        self.assertEqual(called["argv"][-4:-1], ["--tools", "Bash,Read", "--json-schema"])
+        self.assertEqual(json.loads(called["argv"][-1]), SCHEMA)
+        opening, clock, offline, rest = called["prompt"].split("\n", 3)
+        self.assertEqual((opening + "\n", offline + "\n", rest),
+                         (claude_controller.HAND_IN_TOOL, session.OFFLINE, "Guide.\n{\"context\": 1}"))
+        self.assertIn(session.ANSWER_TOOL + " tool", claude_controller.HAND_IN_TOOL)  # the name the command line has
+        record = self.record(records)
+        self.assertEqual((record["metadata.json"]["answer_tool"], record["answer.json"]), ("StructuredOutput", self.ANSWER))
+        self.assertEqual([(entry["answer"], entry["handed_in"]) for entry in record["result.json"]["sessions"]],
+                         [(True, True)])
+
+    def test_a_final_message_is_still_read_where_the_tool_took_no_answer(self):
+        self.stand_in(self.bin / "claude", CLAUDE + self.HELD)
+        records = self.top / "records"
+        # A session that called the tool not at all ends as any other does, after the command line asked it once
+        # more in the session (seen of 2.1.345: a successful result without the tool's answer). So no answer of the
+        # tool's in the result, one that is no object, and one without a key the schema requires.
+        for number, held in enumerate(({}, {"structured_output": None}, {"structured_output": "run_checks"},
+                                       {"structured_output": {"calls": []}})):
+            with self.subTest(held=held):
+                for name in ("count", "calls.jsonl"):
+                    (self.bin / name).unlink(missing_ok=True)
+                self.result.unlink(missing_ok=True)
+                self.settings(record_dir=str(records / str(number)))
+                self.plan({"events": [INIT, result(json.dumps(self.ANSWER), **held)]})
+                code, _, _ = self.controller(prompt="Guide.")
+                self.assertEqual((code, len(self.sessions()), json.loads(self.result.read_text())), (0, 1, self.ANSWER))
+                (entry,) = self.record(records / str(number))["result.json"]["sessions"]
+                self.assertEqual((entry["answer"], entry["handed_in"]), (True, False))
+
+    def test_a_session_that_handed_nothing_in_is_asked_once_more_in_the_words_of_the_tool(self):
+        self.stand_in(self.bin / "claude", CLAUDE + self.HELD)
+        self.plan({"events": [INIT, result("I would run the checks next.")]},
+                  {"events": [INIT, result("Handed in.", structured_output=self.ANSWER)]})
+        code, _, _ = self.controller(prompt="Guide.")
+        first, second = self.sessions()
+        self.assertEqual(second["prompt"], first["prompt"] + '\nAn earlier session was given this same round and ended '
+                         'without handing in one JSON object with "calls", "reason". This is a new session: hand in '
+                         'exactly that object.\n')
+        self.assertEqual(second["argv"], first["argv"])  # the schema again
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, self.ANSWER))
+
+    def test_a_command_line_that_takes_no_schema_after_all_is_started_again_without_it(self):
+        # What the installed command line does with a schema it cannot use (2.1.345): one line, no event, exit
+        # status 0. Without this the call had no answer, where the final message would have been one.
+        self.stand_in(self.bin / "claude", CLAUDE + self.HELD)
+        records = self.top / "records"
+        self.settings(record_dir=str(records))
+        refusal = "Error: --json-schema is not a valid JSON Schema: data/properties/calls/type must be equal to one of"
+        self.plan({"events": [refusal]}, {"events": [INIT, result("I would run the checks next.")]},
+                  {"events": [INIT, result(json.dumps(self.ANSWER))]})
+        code, events, stderr = self.controller(prompt="Guide.")
+        self.assertEqual((code, json.loads(self.result.read_text())), (0, self.ANSWER))
+        refused, first, second = self.sessions()
+        self.assertEqual((refused["argv"][-2], first["argv"], second["argv"]),
+                         ("--json-schema", refused["argv"][:-2], refused["argv"][:-2]))
+        self.assertTrue(refused["prompt"].startswith(claude_controller.HAND_IN_TOOL))
+        self.assertTrue(first["prompt"].startswith(claude_controller.HAND_IN))
+        # The refused start was no session: it counts nothing, and the one that then finished without an answer
+        # is still asked once more, in the words of a final message.
+        self.assertEqual(events, [{**USAGE, "usage": {"input_tokens": 2010, "output_tokens": 82,
+                                                     "cached_input_tokens": 1400}}])
+        self.assertTrue(second["prompt"].endswith("end it with exactly that object and nothing else.\n"))
+        record = self.record(records)
+        ended = record["result.json"]
+        self.assertEqual((ended["schema_refused"], [entry["attempt"] for entry in ended["sessions"]]), (refusal, [1, 2]))
+        self.assertNotIn("handed_in", ended["sessions"][0])
+        self.assertEqual(record["prompt.txt"], first["prompt"])  # the prompt of the session that ran
+        # Said on the adapter's standard error too, which the harness keeps whatever the settings record.
+        self.assertIn("nanolize Claude adapter: the command line took no schema for the answer (" + refusal
+                      + "); the sessions of this call answer in their final message", stderr)
+        # A command line that does not know the option after all is expected to say so too, in words and with a
+        # status of its own (none was seen: these two lines are made up).
+        for name in ("count", "calls.jsonl"):
+            (self.bin / name).unlink()
+        self.plan({"events": ["error: unknown option '--json-schema'", "(Did you mean --json?)"], "exit": 1},
+                  {"events": [INIT, result(json.dumps(self.ANSWER))]})
+        code, _, stderr = self.controller(prompt="Guide.")
+        self.assertEqual((code, [call["argv"][-2] for call in self.sessions()]), (0, ["--json-schema", "--tools"]))
+        self.assertIn("(error: unknown option '--json-schema')", stderr)
+        # A session that failed for another reason is not started again.
+        for name in ("count", "calls.jsonl"):
+            (self.bin / name).unlink()
+        self.plan({"events": ["Error: not logged in"], "exit": 1})
+        code, _, stderr = self.controller(prompt="Guide.")
+        self.assertEqual((code, len(self.sessions())), (1, 1))
+        self.assertNotIn("took no schema", stderr)
+
+    def test_a_session_that_started_or_was_stopped_is_not_taken_for_a_refused_schema(self):
+        # Only a start that wrote no event and ended by itself is one the command line refused. A session that
+        # did start, and one that was stopped, are not run a second time for a line of their output that names
+        # the option: what the first one used would be counted nowhere.
+        refusal = "Error: --json-schema is not a valid JSON Schema: data/properties/calls/type must be equal to one of"
+        failed = result("The schema was refused.", subtype="error_during_execution", is_error=True)
+        for held, step, limit, status in ((self.HELD, {"events": [INIT, refusal], "exit": 1}, None, 1),
+                                          (self.HELD, {"events": [refusal, failed], "exit": 1}, None, 1),
+                                          (self.HELD, {"events": [refusal], "sleep": 60}, 6.0, 124),
+                                          ("", {"events": [refusal], "exit": 1}, None, 1)):  # no schema was given
+            with self.subTest(step=step, held=bool(held)):
+                for name in ("count", "calls.jsonl"):
+                    (self.bin / name).unlink(missing_ok=True)
+                self.stand_in(self.bin / "claude", CLAUDE + held)
+                self.request(role="controller", run_timeout=limit or 600.0)
+                self.plan(step, {"events": [INIT, result(json.dumps(self.ANSWER))]})
+                code, _, stderr = self.controller(prompt="Guide.", constants={"EARLY": 2, "SHORTEST": 1} if limit else None)
+                self.assertEqual((code, len(self.sessions()), self.result.exists()), (status, 1, False))
+                self.assertNotIn("took no schema", stderr)
+
+    def test_the_schema_is_given_where_the_command_line_holds_the_option_and_the_tool_and_the_answer_is_an_object(self):
+        given = lambda: [call["argv"][-2] for call in self.sessions()]
+        records = self.top / "records"
+        self.settings(record_dir=str(records))
+        self.controller(prompt="Guide.")  # the stand-in holds neither
+        self.assertEqual(given(), ["--tools"])
+        self.assertIsNone(self.record(records)["metadata.json"]["answer_tool"])
+        self.assertNotIn("handed_in", self.record(records)["result.json"]["sessions"][0])
+        self.assertIsNone(session.answer_tool(self.found))
+        # The two words as they stand in a command line's file, quoted or not (2.1.345 holds neither quoted).
+        for held, name in (('options = ["--json-schema"]', None), ('tools = ["StructuredOutput"]', None),
+                           (self.HELD, "StructuredOutput"),
+                           ("--json-schema <schema>  JSON Schema for the answer; name: StructuredOutput", "StructuredOutput")):
+            self.stand_in(self.bin / "claude", CLAUDE + "\n# " + held.strip() + "\n")
+            self.assertEqual(session.answer_tool(self.found), name, held)
+        self.assertIsNone(session.answer_tool({"claude": str(self.bin / "none")}))  # no file: no tool, and no error
+        # A command line that holds both is not given a schema that is no object's, nor one too long for an
+        # argument, nor any where the settings ask for the final message.
+        (self.bin / "calls.jsonl").unlink()
+        self.schema.write_text(json.dumps({key: value for key, value in SCHEMA.items() if key != "type"}))
+        self.controller(prompt="Guide.")
+        self.schema.write_text(json.dumps(SCHEMA))
+        self.controller(prompt="Guide.", constants={"LARGEST_SCHEMA": len(json.dumps(SCHEMA)) - 1})
+        self.settings(controller={"answer": "message"})
+        self.controller(prompt="Guide.")
+        self.settings(controller={"answer": "tool"})
+        self.controller(prompt="Guide.", constants={"LARGEST_SCHEMA": len(json.dumps(SCHEMA))})
+        self.assertEqual(given(), ["--tools", "--tools", "--tools", "--json-schema"])
+        self.assertEqual([call["prompt"].startswith(claude_controller.HAND_IN) for call in self.sessions()],
+                         [True, True, True, False])
+        self.settings(controller={"answer": "either"})
+        code, events, _ = self.controller(prompt="Guide.")
+        self.assertEqual(code, 2)
+        self.assertIn('controller.answer must be "tool" or "message"', events[0]["message"])
+        self.stand_in(self.bin / "claude", "")
+        self.assertIsNone(session.answer_tool(self.found))  # an empty file: the same
 
     def test_a_session_past_its_deadline_is_stopped_and_reported(self):
         self.request(role="controller", run_timeout=3.0)

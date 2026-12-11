@@ -1922,6 +1922,10 @@ READERS = {
         # runners/claude_controller.py _call puts it before the prompt; the adapter serves a job's rounds and a
         # review's chat (review_chat.runner)
         "HAND_IN": "controller,review_chat prompt part",
+        # the same where the installed command line holds the answer to the call's schema (its tool for the answer)
+        "HAND_IN_TOOL": "controller,review_chat prompt part",
+        # a line on the adapter's standard error, kept in the harness's log of the call
+        "_call|nanolize Claude adapter: the command line took no schema": "error",
         # runners/claude_controller.py _call: the reminder after the prompt for a second session
         "_call|\nAn earlier session was given this same round": "controller,review_chat prompt part",
         # the message of the adapter's error event for the harness (_claude_session.failed)

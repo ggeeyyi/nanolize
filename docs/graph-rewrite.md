@@ -4362,7 +4362,7 @@ path is absolute or starts with `~/`:
     "dependencies": "/path/to/working-root/dependency-links",
     "forbidden_in_dependencies": ["<the target's package name>"]
   },
-  "controller": {"timeout": 900, "tools": "Bash,Read", "prompt_prefix": []},
+  "controller": {"timeout": 900, "tools": "Bash,Read", "prompt_prefix": [], "answer": "tool"},
   "role": {"tools": "Bash,Read,Write", "path": ["/path/to/test-environment/bin"]}
 }
 ```
@@ -4392,6 +4392,18 @@ stream had estimated (`estimated_thinking_tokens` says how much of the count
 that is): a lower bound too, which is what the job's token budget counts. An author or a controller call may take several
 sessions and lists each under `sessions`, with its own `cost_usd`. nanolize's
 own reports count tokens and use no cost.
+A controller's session hands its answer in with the command line's own tool
+for an answer to a JSON schema (`--json-schema`, the tool `StructuredOutput`)
+where the installed command line has it, and as its final message where it
+has not or where the block says `"answer": "message"` (see "What the harness
+reads" below). A controller call's `metadata.json` names the tool the call
+gave the command line the schema for (`answer_tool`; `null` where it gave
+none). Its `result.json` says of each of the `sessions` that were given the
+schema whether the answer came through the tool (`handed_in`), and holds what
+the command line said where it took no schema (`schema_refused`): the
+sessions of that call answered in their final message, whatever
+`answer_tool` names. A schema that is not an object's, or one longer than
+30,000 characters, is not given to the command line.
 `path` lists directories that go first on a session's `PATH`; the file may
 hold one for all three adapters and each block one of its own, which comes
 before the file's (for the author, after its `.venv/bin`). Give the role
@@ -4403,7 +4415,8 @@ hidden path has to lie under an exposed one; any other is refused by name.
 `tools` holds names out of `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep`,
 `NotebookEdit` and `TodoWrite`; any other value is refused, so that a session
 cannot delegate to another agent (`Task`, `Agent`, or `default`, which is the
-command line's whole tool set). What is not a setting: a session is headless,
+command line's whole tool set). Beside them the command line gives a
+controller's session its tool for the answer, by itself. What is not a setting: a session is headless,
 saves no conversation, takes a strict MCP configuration and no slash commands,
 and loads no settings, instructions or hooks at all: not the account's, and
 not those its working directory holds (`.claude/`, `CLAUDE.md`, `AGENTS.md`).
@@ -4640,10 +4653,21 @@ reports what it used; an author call stopped this way ends with exit status
 way Claude Code reports one (the tokens it used, which the job counts; its
 error text when it failed, by which the job tells a runner that could not run,
 such as a usage limit or a refused login, from rejected work) and one
-`nanolize.usage` aggregate. The controller adapter takes the session's final
-message as the answer when it is one JSON object with every key the schema
-requires, each of the JSON type the schema gives it, and asks once more when it
-is not. The role adapter prints one `nanolize.command` event for every shell
+`nanolize.usage` aggregate. The controller adapter takes as the answer one
+JSON object with every key the schema requires, each of the JSON type the
+schema gives it. Where the installed command line holds an answer to a schema
+(`--json-schema`), the adapter gives it the call's schema and the session
+hands the object in with the command line's tool: a call that does not match
+the schema comes back to the session as an error with the reason, and the
+session ends with the call that matches. Otherwise, and where a session ended
+without such a call, the object is read from the session's final message. A
+session that finished without an answer is given the call once more, as a new
+session that is told so. A command line that refuses the schema says so
+before it starts a session; the adapter then starts the session without the
+schema and says so on its standard error. A schema the command line takes
+and the model's service then refuses has no such way out (none was seen):
+the session fails as any other does, and `"answer": "message"` is the
+setting for it. The role adapter prints one `nanolize.command` event for every shell
 command the session ran, with its exit status as the session's own event
 stream shows it; a command started in the background is not one (it answers
 before it has run). For every call of another tool whose result came back it

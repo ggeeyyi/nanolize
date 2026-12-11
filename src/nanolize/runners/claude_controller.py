@@ -17,6 +17,18 @@ serves every call that asks for one object, whatever its schema (a job's rounds,
 chat, a trial). A session that finished with a message that is no such object is asked once
 more, when there is time for it.
 
+Where the installed command line can hold an answer to a JSON schema (its option --json-schema,
+_claude_session.answer_tool), it is given the call's schema and the session hands the object in
+with the command line's tool for it, unless the settings say "answer": "message". The session
+then has the schema itself before it; a call of the tool that does not match the schema comes
+back as an error with the reason ("/n: must be integer") while the session still runs; and the
+session ends with the call that matches. What the tool took is the answer. A session that ends
+without such a call (the command line asks it once more for one, in the session) ends like any
+other, and its final message is read as described above; so it is in the whole call where the
+command line refused the schema, which it does before it starts a session: the adapter then
+starts the session without the schema, and says so on its standard error and in the call's
+record.
+
 The session runs inside bubblewrap with its workspace mounted read-only and the harness's
 record of the call (the result path's directory) hidden; see _claude_session.sandbox. The
 harness says how long the call may take (request.json beside the
@@ -42,6 +54,13 @@ DEFAULT = 900.0  # the harness's limit when neither it nor the settings name one
 AGAIN = 240  # seconds that must be left for a second session
 HAND_IN = ("Your final message is your answer: exactly one JSON object in the format the instructions below "
            "specify, with no other text and no code fence. Do not write it to a file; the adapter saves it.\n")
+# What a session reads instead where the command line holds its answer to the schema: the tool is the
+# command line's (session.ANSWER_TOOL), and a call of it that matches the schema ends the session.
+HAND_IN_TOOL = ("Your answer is exactly one JSON object in the format the instructions below specify: hand it in "
+                "with the StructuredOutput tool. Do not write it to a file; the adapter saves it.\n")
+# Characters of a schema that is given to the command line as one argument: every schema of the harness is a
+# few thousand, and the system takes about 130,000 bytes for one argument.
+LARGEST_SCHEMA = 30000
 _TYPES = {"null": lambda value: value is None, "boolean": lambda value: type(value) is bool,
           "integer": lambda value: type(value) is int, "number": lambda value: type(value) in (int, float),
           "string": lambda value: isinstance(value, str), "array": lambda value: isinstance(value, list),
@@ -105,8 +124,14 @@ def _call(settings, result_path, schema_path):
         raise session.Refused("The answer's JSON schema cannot be read: " + str(schema_path))
     workspace = Path.cwd().resolve()
     opening = session.prefix(own["prompt_prefix"], "controller")
-    command = (session.sandbox(settings, workspace, found, writable=False, covered=[result_path.parent])
-               + session.command(settings, own["tools"], found))
+    # The schema goes to a command line that can hold the answer to it, as one argument: an object's schema
+    # of a size an argument may have, unless the settings ask for the final message.
+    given, tool = json.dumps(schema), None
+    if own["answer"] == "tool" and schema.get("type") == "object" and len(given) <= LARGEST_SCHEMA:
+        tool = session.answer_tool(found)
+    plain = (session.sandbox(settings, workspace, found, writable=False, covered=[result_path.parent])
+             + session.command(settings, own["tools"], found))
+    command = plain + [session.SCHEMA_OPTION, given] if tool else plain
     environment = session.environment(settings, "controller", workspace)
     prompt = sys.stdin.read()
     session.end_with_session()
@@ -118,36 +143,57 @@ def _call(settings, result_path, schema_path):
     clock = time.strftime("Round started %Y-%m-%d %H:%M:%S UTC; answer within "
                           + session.within(max(allowed - 120, allowed / 2)) + ".\n", time.gmtime())
     total, counted, sessions, complete, answer, code, said, model = session.no_tokens(), [], [], True, None, 1, None, None
-    reminder = ""
+    reminder, refused = "", None
     with session.record(settings) as directory:
         session.describe(directory, settings, adapter="controller", role=session.request(result_path).get("role"),
                          workspace=str(workspace), tools=own["tools"], limit=allowed, result_path=str(result_path),
-                         processes=session.apart(settings, found))
+                         processes=session.apart(settings, found), answer_tool=tool)
         for attempt in (1, 2):
-            text = opening + HAND_IN + clock + session.OFFLINE + prompt + reminder
-            if attempt == 1:
-                session.write(directory / "prompt.txt", text)
-            log = directory / ("events.jsonl" if attempt == 1 else "events-retry1.jsonl")
-            code, stopped = session.run(command, workspace, text, log, max(SHORTEST, deadline - time.monotonic()), grace=GRACE,
-                                        env=environment)
-            found = session.read(log)
+            for _ in (1, 2):  # a second time only where the command line refused the schema
+                text = opening + (HAND_IN_TOOL if tool else HAND_IN) + clock + session.OFFLINE + prompt + reminder
+                if attempt == 1:
+                    session.write(directory / "prompt.txt", text)
+                log = directory / ("events.jsonl" if attempt == 1 else "events-retry1.jsonl")
+                code, stopped = session.run(command, workspace, text, log, max(SHORTEST, deadline - time.monotonic()),
+                                            grace=GRACE, env=environment)
+                found = session.read(log)
+                # A command line that refuses the schema says so and starts no session (no event, nothing
+                # spent); one that does not know the option after all is expected to do the same. The call goes
+                # on as with a command line without the option, and says so where the owner reads it whatever
+                # the settings keep, and in the call's record. A start that was stopped, or one whose output
+                # holds an event (schema_refusal), is not read so, whatever its output names.
+                if not tool or stopped:
+                    break
+                refused = session.schema_refusal(log)
+                if refused is None:
+                    break
+                tool, command = None, plain
+                print("nanolize Claude adapter: the command line took no schema for the answer (%s); the sessions "
+                      "of this call answer in their final message" % refused, file=sys.stderr, flush=True)
             ended = session.finished(code, found["result"])
             model, said = found["model"] or model, found["said"]
             session.add(total, found["counts"])
             counted.append(found["counts"])
             complete = complete and found["from_result"]
-            answer = answer_of(found["result"].get("result"), schema) if ended else None
+            # What the command line's tool took, where the session handed its answer in with it; else what the
+            # final message holds (a session without the tool, or a result that names no such answer).
+            handed = found["result"].get("structured_output") if ended and tool else None
+            answer = None
+            if ended:
+                answer = handed if usable(handed, schema) else answer_of(found["result"].get("result"), schema)
             sessions.append({"attempt": attempt, "exit_code": code, "finished": ended, "timed_out": stopped,
-                             "answer": answer is not None, "turns": (found["result"] or {}).get("num_turns"),
+                             "answer": answer is not None, **({"handed_in": usable(handed, schema)} if tool else {}),
+                             "turns": (found["result"] or {}).get("num_turns"),
                              "cost_usd": (found["result"] or {}).get("total_cost_usd"), "model": found["model"],
                              **({"estimated_thinking_tokens": found["thought"]} if found["thought"] else {})})
             # Once more only for a session that finished with a message that is no answer, and only with time for it.
             if answer is not None or not ended or deadline - time.monotonic() < AGAIN:
                 break
             keys = ", ".join('"' + key + '"' for key in _required(schema))
-            reminder = ("\nAn earlier session was given this same round and ended with a final message that was not "
-                        "one JSON object" + (" with " + keys if keys else "")
-                        + ". This is a new session: end it with exactly that object and nothing else.\n")
+            reminder = ("\nAn earlier session was given this same round and ended "
+                        + ("without handing in " if tool else "with a final message that was not ")
+                        + "one JSON object" + (" with " + keys if keys else "") + ". This is a new session: "
+                        + ("hand in exactly that object.\n" if tool else "end it with exactly that object and nothing else.\n"))
         if answer is not None:
             # Plain ASCII: an answer may hold half a character, which no file takes as UTF-8; the harness refuses it.
             session.write(result_path, json.dumps(answer))
@@ -163,6 +209,7 @@ def _call(settings, result_path, schema_path):
         status = 0 if answer is not None else (code or 1)
         session.write(directory / "result.json", json.dumps({
             "exit_code": status, "seconds": time.monotonic() - started, "sessions": sessions, "model": model,
+            **({"schema_refused": refused} if refused else {}),
             "usage": session.usage(total), "usage_complete": complete, **session.totals(sessions)}))
     return status
 

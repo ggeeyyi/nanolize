@@ -25,7 +25,7 @@ The settings file is one JSON object; an unknown key is refused by name:
      "path": [directories],       first on a session's PATH
      "author": {"effort", "sandbox", "path", "timeout", "attempts", "retry_pause", "tools", "prompt_prefix",
                 "base_python", "dependencies", "forbidden_in_dependencies"},
-     "controller": {"effort", "sandbox", "path", "timeout", "tools", "prompt_prefix"},
+     "controller": {"effort", "sandbox", "path", "timeout", "tools", "prompt_prefix", "answer"},
      "role": {"effort", "sandbox", "path", "tools"}}
 
 A path is absolute or starts with ``~/``. ``effort`` and ``sandbox`` in an adapter's block override the
@@ -99,7 +99,7 @@ BLOCKS = {
                "tools": "Bash,Read,Edit,Write", "prompt_prefix": [], "base_python": None, "dependencies": None,
                "forbidden_in_dependencies": []},
     "controller": {"effort": None, "sandbox": None, "path": [], "timeout": None, "tools": "Bash,Read",
-                   "prompt_prefix": []},
+                   "prompt_prefix": [], "answer": "tool"},
     "role": {"effort": None, "sandbox": None, "path": [], "tools": "Bash,Read,Write"},
 }
 # The tools a session may be given. None of them hands work to another agent, which the names
@@ -118,6 +118,15 @@ STOP = "TaskStop"
 # with a tool name it does not know is not known (it may refuse to start), and no session's start is
 # risked for it.
 STOPS = (STOP, "KillShell")
+# The command line's option that holds a session's answer to a JSON schema, and the tool it then gives the
+# session for handing the answer in (Claude Code 2.1): the session calls the tool with the answer, and the
+# session ends with a call that matches the schema. A controller's session answers so where the installed
+# command line has both (answer_tool) and the settings do not say otherwise (ANSWERS).
+SCHEMA_OPTION = "--json-schema"
+ANSWER_TOOL = "StructuredOutput"
+# How a controller's session hands in its answer (controller.answer): with that tool where the installed
+# command line has it, or as its final message whatever the command line has.
+ANSWERS = ("tool", "message")
 _COUNTS = ("input", "cache_creation", "cache_read", "output")
 _SAID = 500  # characters kept of what the command line said when a session failed, and of what a refusal quotes
 LEFT = 0.3  # seconds what a finished session left running gets to end by itself
@@ -204,6 +213,8 @@ def _block(value, name):
         block["timeout"] = _number(block["timeout"], name + ".timeout", 1, 604800)
     if "prompt_prefix" in block:
         block["prompt_prefix"] = _paths(block["prompt_prefix"], name + ".prompt_prefix")
+    if "answer" in block and block["answer"] not in ANSWERS:
+        raise Refused(name + ".answer must be " + " or ".join('"' + word + '"' for word in ANSWERS))
     if name == "author":
         if type(block["attempts"]) is not int or not 1 <= block["attempts"] <= 10:
             raise Refused("author.attempts must be an integer from 1 to 10")
@@ -692,22 +703,63 @@ def sandbox(settings, workspace, found, *, writable=True, shown=(), handoff=None
     return argv + ["--chdir", str(workspace), "--die-with-parent"]
 
 
-def stop_tool(found):
-    """The name the installed Claude Code command line (``found[CLI]``) has for its tool that stops a
-    background command of the session: the first of STOPS that stands in the command line's own
-    file as a quoted name, or None where none does (an older command line, a wrapper script that
-    starts one elsewhere). Read from the file, which asks no model: one look at a session's start
-    (well under a second for the file of a few hundred megabytes that a command line is), and
-    nothing is kept of it. Anything that goes wrong finds no name."""
+def _held(found, words):
+    """Those of ``words`` that stand in the file of the installed Claude Code command line
+    (``found[CLI]``), in their order; none where the file cannot be read or is empty. One look at a
+    session's start (well under a second for the file of a few hundred megabytes that a command
+    line is), which asks no model, and nothing is kept of it."""
     import mmap
     try:
         real = os.path.realpath(found[CLI])
         if not os.path.getsize(real):
-            return None
+            return []
         with open(real, "rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            return next((name for name in STOPS if data.find(b'"' + name.encode() + b'"') >= 0), None)
+            return [word for word in words if data.find(word.encode()) >= 0]
     except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def stop_tool(found):
+    """The name the installed Claude Code command line (``found[CLI]``) has for its tool that stops a
+    background command of the session: the first of STOPS that stands in the command line's own
+    file as a quoted name, or None where none does (an older command line, a wrapper script that
+    starts one elsewhere). Read from the file (_held). Anything that goes wrong finds no name."""
+    return next((name for name in STOPS if _held(found, ['"' + name + '"'])), None)
+
+
+def answer_tool(found):
+    """The name of the tool with which a session of the installed Claude Code command line
+    (``found[CLI]``) hands in an answer that the command line holds to a JSON schema
+    (SCHEMA_OPTION), or None where the command line's own file does not hold the option and the
+    tool's name (an older command line, a wrapper script that starts one elsewhere): a session of
+    such a command line answers in its final message. Read from the file (_held), so that no
+    session's start is risked for an option a command line may not know.
+
+    The two words are looked for as they stand, without quotes around them: the option stands in
+    the command line's table of options with what follows it (``--json-schema <schema>``), and
+    the command line whose sessions were tried (2.1.345) holds neither word quoted. A command line
+    whose file holds both and which takes no schema after all costs one start where it says so
+    before it starts a session, as that command line does of a schema it refuses: the adapter
+    goes on without the schema (schema_refusal, claude_controller)."""
+    return ANSWER_TOOL if len(_held(found, (SCHEMA_OPTION, ANSWER_TOOL))) == 2 else None
+
+
+def schema_refusal(log):
+    """What a command line that started no session said of the schema it was given: the first line
+    of ``log`` that names the option (SCHEMA_OPTION), shortened; None where no line does (it failed
+    for another reason), where the log holds an event (a session did start) or where it cannot be
+    read."""
+    said = None
+    try:
+        with open(log, encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                if line.lstrip().startswith("{"):
+                    return None
+                if said is None and SCHEMA_OPTION in line:
+                    said = " ".join(line.split())[:_SAID]
+    except OSError:
         return None
+    return said
 
 
 def command(settings, tools, found):
