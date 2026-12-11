@@ -1074,7 +1074,8 @@ nanolize task-effort-measure ./repo --study ./study --label original --model MOD
 - **Name the model with `--model`.** The adapter's command names none (its `-m` is Python's),
   and a study without a known model is refused. `--model` is what the study records and
   reports; the sessions themselves run on the model the settings file gives them, so name that
-  one. The same holds for `--effort` and the file's `effort`.
+  one. The same holds for `--effort` and the file's `effort` (and the role block's
+  `efforts`, where it names the examiner, the solver or the judge).
 - **The settings file** says how the adapter runs its sessions: the model, the effort, the
   sandbox, what to hide and what to expose. It is described under "Claude Code adapters" in
   [graph-rewrite.md](graph-rewrite.md). The adapter hides the study's private paths in its

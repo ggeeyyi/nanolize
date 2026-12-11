@@ -462,7 +462,10 @@ stage 01:
    NAME is the value of `model=` and LEVEL the value of `effort=`; without the option write its
    default, `claude-fable-5-2` and `high` (the adapters use the same two for a file that leaves
    the key out). Every runner of the job then runs that model at that effort: the author, the
-   controller, and the designers and reviewers of leaf tests, which share the `role` block.
+   controller, and the designers and reviewers of leaf tests, which share the `role` block
+   (with `agent=claude` only, when the user wants the designers or the reviewers at another
+   effort: the block also holds `"efforts": {"test_designer": "<level>"}`, or
+   `"test_reviewer"`; the author's and the controller's is `"effort"` in their own blocks).
    `record_dir` is also where the delivery of a local pair (`pair=on` on a machine without
    a scheduler) reads the commands its sessions ran: keep it.
    The test environment is exposed read-only because the test command's interpreter lives

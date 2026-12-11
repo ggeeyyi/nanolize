@@ -30,10 +30,14 @@ The settings file is one JSON object; an unknown key is refused by name:
      "author": {"effort", "sandbox", "path", "timeout", "attempts", "retry_pause", "tools", "prompt_prefix",
                 "base_python", "dependencies", "forbidden_in_dependencies"},
      "controller": {"effort", "sandbox", "path", "timeout", "tools", "prompt_prefix", "answer"},
-     "role": {"effort", "sandbox", "path", "tools"}}
+     "role": {"effort", "efforts", "sandbox", "path", "tools"}}
 
 A path is absolute or starts with ``~/``. ``effort`` and ``sandbox`` in an adapter's block override the
-file's; ``path`` in an adapter's block comes before the file's.
+file's; ``path`` in an adapter's block comes before the file's. The role adapter serves several roles (ROLES),
+and ``efforts`` in its block gives single ones an effort of their own, by the name the harness calls the role
+by (a call's request and its record name it): ``{"test_designer": "medium"}``, each role with an effort or with
+null for the command line's own. A role it does not name runs at the block's effort, or the file's; any other
+name is refused.
 
 One rule holds everywhere in the package: nothing a session can write is run or followed
 outside its sandbox. A sandboxed session writes its workspace, a home directory of its own that
@@ -108,8 +112,11 @@ BLOCKS = {
                "forbidden_in_dependencies": []},
     "controller": {"effort": None, "sandbox": None, "path": [], "timeout": None, "tools": "Bash,Read",
                    "prompt_prefix": [], "answer": "tool"},
-    "role": {"effort": None, "sandbox": None, "path": [], "tools": "Bash,Read,Write"},
+    "role": {"effort": None, "efforts": {}, "sandbox": None, "path": [], "tools": "Bash,Read,Write"},
 }
+# The roles the role adapter serves, by the names the harness's requests give them (effort_runner): what the
+# role block's ``efforts`` may name. An author's and a controller's effort is the ``effort`` of their own blocks.
+ROLES = ("test_designer", "test_reviewer", "examiner", "solver", "judge")
 # The tools a session may be given. None of them hands work to another agent, which the names
 # Task and Agent would, and so would "default" (the command line's whole tool set).
 TOOLS = ("Bash", "Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "TodoWrite")
@@ -218,6 +225,15 @@ def _effort(value, name):
     return value
 
 
+def _efforts(value, name):
+    """The efforts of single roles of an adapter that serves several: {a role's name: its effort, as _effort}."""
+    if not isinstance(value, dict) or set(value) - set(ROLES):
+        raise Refused(name + " must be an object from roles of this adapter (" + ", ".join(ROLES) + ") to the "
+                      "effort of each" + (": it names " + ", ".join(sorted(set(value) - set(ROLES)))
+                                          if isinstance(value, dict) else ""))
+    return {role: _effort(effort, name + "." + role) for role, effort in value.items()}
+
+
 def _block(value, name):
     """One adapter's settings over its defaults; unknown keys are refused by name."""
     if not isinstance(value, dict):
@@ -231,6 +247,8 @@ def _block(value, name):
     if "sandbox" in value:
         _sandbox(block["sandbox"], name + ".sandbox")
     _effort(block["effort"], name + ".effort")
+    if "efforts" in block:
+        block["efforts"] = _efforts(block["efforts"], name + ".efforts")
     if block.get("timeout") is not None:
         block["timeout"] = _number(block["timeout"], name + ".timeout", 1, 604800)
     if "prompt_prefix" in block:
@@ -1471,6 +1489,13 @@ def describe(directory, settings, **fields):
         "cli": CLI, "model": settings["model"], "effort": settings["effort"], "sandbox": settings["sandbox"],
         "network": reached, **({"reach": sorted(_LODGED["gate"].hosts)} if reached == "model" and "gate" in _LODGED else {}),
         "stop_tool": _LODGED.get("stop"), "started": time.time(), **fields}))
+
+
+def for_role(settings, role):
+    """``settings`` as a call of the role adapter for ``role`` runs with them (the harness's name for the role,
+    request): with the effort that the block's ``efforts`` gives that role, where it names the role."""
+    efforts = settings["role"]["efforts"]
+    return {**settings, "effort": efforts[role]} if isinstance(role, str) and role in efforts else settings
 
 
 def request(result_path):

@@ -35,6 +35,10 @@ a socket (_claude_session.run). What does write that stream is the command line'
 the adapter trusts it as it trusts the program. Without a sandbox ("sandbox": "none") nothing of
 this holds.
 
+Every role runs at the settings' effort for this adapter unless the block's ``efforts`` names the role
+(by the name in the harness's request beside the result path): a test designer can reason at one effort and
+its reviewer at another, and the call's record says which was asked for.
+
 The directories of the ``path`` settings go first on the session's PATH: that is how a test
 designer or a task solver runs the project's tests with the interpreter the
 checks use (a role's workspace is a copy of the repository and has no environment of its own).
@@ -99,6 +103,7 @@ def _call(settings, result_path, schema_path):
     found = session.programs(settings)
     workspace = Path.cwd().resolve()
     asked = session.request(result_path)
+    settings = session.for_role(settings, asked.get("role"))  # the effort of this role, where the settings name one
     allowed = session.limit(asked, None)
     seconds = DEFAULT if allowed is None else allowed - session.reserve(allowed, EARLY)
     handoff = Path(tempfile.mkdtemp(prefix="answer-", dir=session.private()))

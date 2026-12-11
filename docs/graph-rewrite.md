@@ -4376,7 +4376,13 @@ line only warns about it and runs its own default. Written as `null`, either
 key is not passed and the command line's own default applies. Each adapter's
 block may hold an `effort` of its own, which applies in place of the file's;
 test designers and their reviewers all run
-through the role adapter and share its block. A call's record names the model
+through the role adapter and share its block. Within that block `efforts`
+gives single roles an effort of their own, by the name a call's record gives
+the role (`test_designer`, `test_reviewer`, and a task-effort study's
+`examiner`, `solver` and `judge`; another name is refused):
+`"role": {"efforts": {"test_designer": "medium"}}` runs the test designers at
+`medium` and every other role of the adapter at the block's effort, or the
+file's; an entry written as `null` is the command line's own. A call's record names the model
 and the effort that were asked for and the model the session reported.
 `prompt_prefix` lists files whose text opens the prompt (nanolize ships none).
 `record_dir` receives one directory for each call with its prompt, events and

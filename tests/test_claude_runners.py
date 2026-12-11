@@ -355,7 +355,8 @@ class SettingsTests(Scenario):
             "forbidden_in_dependencies": []})
         self.assertEqual(settings["controller"], {"effort": None, "sandbox": None, "path": [], "timeout": None,
                                                   "tools": "Bash,Read", "prompt_prefix": [], "answer": "tool"})
-        self.assertEqual(settings["role"], {"effort": None, "sandbox": None, "path": [], "tools": "Bash,Read,Write"})
+        self.assertEqual(settings["role"], {"effort": None, "efforts": {}, "sandbox": None, "path": [],
+                                            "tools": "Bash,Read,Write"})
 
     def test_what_a_session_reaches_is_the_machines_network_or_its_models_service_and_that_needs_the_sandbox(self):
         # "Do not use the network" was a sentence of the prompt and nothing else: the sandbox left the network
@@ -442,6 +443,25 @@ class SettingsTests(Scenario):
                 self.assertEqual(self.load(effort=effort)["effort"], effort)
         settings = self.load(model=None, effort=None)
         self.assertEqual((settings["model"], settings["effort"]), (None, None))
+
+    def test_a_role_may_have_an_effort_of_its_own_within_the_role_adapters_block(self):
+        settings = self.load("role", effort="high", role={"effort": "low", "efforts": {"test_designer": "medium", "judge": None}})
+        # A role that is not named runs at the block's; so does a call whose request names no role, or no name.
+        self.assertEqual([session.for_role(settings, role)["effort"]
+                          for role in ("test_designer", "judge", "test_reviewer", None, ["judge"])],
+                         ["medium", None, "low", "low", "low"])
+        self.assertEqual(session.for_role(self.load("role"), "test_designer")["effort"], session.EFFORT)  # no efforts: as before
+        for efforts in (["test_designer"], {"test_designer": "middling"}, "medium", None):
+            with self.subTest(efforts=efforts):
+                self.assertIn("role.efforts", self.refused(role={"efforts": efforts}))
+        # A name no call of this adapter carries would change nothing and say nothing: refused by name. Each
+        # name it takes is one the harness gives a role.
+        self.assertIn("it names controller, test_desinger",
+                      self.refused(role={"efforts": {"test_desinger": "low", "controller": "low", "judge": "low"}}))
+        self.assertLessEqual(set(session.ROLES), effort_runner._ROLES)
+        # The key is the role adapter's alone: the other two adapters' effort is their block's.
+        self.assertIn("Unknown author settings: efforts", self.refused(author={"efforts": {}}))
+        self.assertIn("Unknown controller settings: efforts", self.refused(controller={"efforts": {}}))
 
     def test_an_adapter_may_have_a_sandbox_setting_of_its_own(self):
         # Fact writers that need the machine's devices run unconfined while the author stays confined.
@@ -1264,6 +1284,23 @@ class RoleTests(Scenario):
         self.assertEqual((record["metadata.json"]["tools"], record["metadata.json"]["stop_tool"],
                           self.sessions()[-1]["argv"][-2:]), ("Bash,Read,Write", "TaskStop", ["--tools", "Bash,Read,Write,TaskStop"]))
         self.assertIn((str(records),), flags(self.sandboxes()[0], "--tmpfs"))  # no session reads another call's record
+
+    def test_a_call_runs_at_the_effort_the_settings_give_its_role(self):
+        # The harness's request names the role (here a judge); the block's efforts are read by that name.
+        for efforts, expected in (({"judge": "low"}, "low"), ({"test_designer": "low"}, "medium"),
+                                  ({"judge": None}, None)):
+            with self.subTest(efforts=efforts):
+                records = self.top / ("records-" + str(expected))
+                self.settings(record_dir=str(records), role={"effort": "medium", "efforts": efforts})
+                self.assertEqual(self.role(prompt="Judge this.")[0], 0)
+                argv = self.sessions()[-1]["argv"]
+                self.assertEqual(argv[:4], ["-p", "--model", session.MODEL, *(["--effort"] if expected else ["--output-format"])])
+                if expected:
+                    self.assertEqual(argv[4], expected)
+                else:
+                    self.assertNotIn("--effort", argv)  # null: the command line's own
+                described = self.record(records)["metadata.json"]
+                self.assertEqual((described["role"], described["effort"]), ("judge", expected))
 
     def test_a_session_that_runs_past_its_deadline_is_stopped_and_the_record_is_still_written(self):
         self.request(role="solver", run_timeout=10.0)  # the harness would kill the adapter after ten seconds
