@@ -122,9 +122,15 @@ TOOLS = ("Bash", "Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "TodoW
 # 2.1 still knows those as other names of this tool). It hands no work to another agent.
 STOP = "TaskStop"
 # The names that tool has had, newest first. A session is given the first one that the installed command
-# line holds as a name of its own (stop_tool), and none where it holds neither: what a command line does
-# with a tool name it does not know is not known (it may refuse to start), and no session's start is
-# risked for it.
+# line holds (stop_tool), and none where it holds neither: what an earlier command line does with a tool
+# name it does not know is not known (it may refuse to start), and no session's start is risked for it.
+# In a script a name of its own stands quoted. In a command line that is one program the texts stand one
+# after another without quotes, so there "holds" is all that can be told: a name that stood only inside
+# another word of such a file would be taken for the tool's. (Claude Code 2.1.346, tried: it starts and
+# leaves out a name it does not know; given the earlier name it gives the tool under its own; a session
+# with the tool stops its background command with it, and one without it stopped the command by name,
+# with pkill.) The name a call gave the command line for the tool is in its record (describe); the tools a
+# session really had are in the first event of its stream.
 STOPS = (STOP, "KillShell")
 # The command line's option that holds a session's answer to a JSON schema, and the tool it then gives the
 # session for handing the answer in (Claude Code 2.1): the session calls the tool with the answer, and the
@@ -384,7 +390,9 @@ def home():
 
 
 # Of this call: the directory behind its sessions' home ("home"), the command line of a sandboxed one ("cli"),
-# and for sessions that reach their model's service alone the gate ("gate") and the directory of its socket file ("way").
+# the name it gave the command line for the tool that stops a session's background command, or None
+# ("stop": command), and for sessions that reach their model's service alone the gate ("gate") and the
+# directory of its socket file ("way").
 _LODGED = {}
 WAY = "way"  # in the adapters' directory, as a session sees it: where the directory of the gate's socket file is shown
 
@@ -839,12 +847,34 @@ def _held(found, words):
         return []
 
 
+def _script(found):
+    """Whether the file of the installed Claude Code command line (``found[CLI]``) is a script (it
+    begins with ``#!``). True where it cannot be read: nothing is then concluded from its words."""
+    try:
+        with open(os.path.realpath(found[CLI]), "rb") as stream:
+            return stream.read(2) == b"#!"
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
+
+
 def stop_tool(found):
     """The name the installed Claude Code command line (``found[CLI]``) has for its tool that stops a
-    background command of the session: the first of STOPS that stands in the command line's own
-    file as a quoted name, or None where none does (an older command line, a wrapper script that
-    starts one elsewhere). Read from the file (_held). Anything that goes wrong finds no name."""
-    return next((name for name in STOPS if _held(found, ['"' + name + '"'])), None)
+    background command of the session, or None where its own file holds none (an older command
+    line, a wrapper script that starts one elsewhere). Read from the file (_held). Anything that
+    goes wrong finds no name.
+
+    The first of STOPS that stands in the file as a quoted name decides, as a name of its own
+    stands in a script, whose other words may hold a name without being one. Where none stands
+    quoted and the file is no script (_script), the first of STOPS that stands in it as it is: a
+    command line built into one program holds its texts one after another without quotes. The
+    five that were installed where this was written did, and held no name quoted (2.1.339,
+    2.1.340, 2.1.341, 2.1.345, 2.1.346). A script that holds a name only unquoted gets none."""
+    quoted = ['"' + name + '"' for name in STOPS]
+    held = _held(found, [*quoted, *STOPS])
+    named = next((name for name, mark in zip(STOPS, quoted) if mark in held), None)
+    if named or _script(found):
+        return named
+    return next((name for name in STOPS if name in held), None)
 
 
 def answer_tool(found):
@@ -890,8 +920,10 @@ def command(settings, tools, found):
     copy of code that the party being judged wrote, and a hook there would run in place of the
     command the session asked for. The prompt arrives on stdin and the events leave on stdout.
     A session with the shell tool also gets the tool that stops its own background commands, by
-    the name the installed command line has for it (stop_tool), where it has one."""
+    the name the installed command line has for it (stop_tool), where it has one; the name given
+    is kept for the call's record (describe)."""
     stop = stop_tool(found) if "Bash" in tools.split(",") else None
+    _LODGED["stop"] = stop
     tools = tools + "," + stop if stop else tools
     return ([found[CLI], "-p"] + (["--model", settings["model"]] if settings["model"] else [])
             + (["--effort", settings["effort"]] if settings["effort"] else [])
@@ -1430,12 +1462,15 @@ def describe(directory, settings, **fields):
     """What is known when a call starts (metadata.json): the model and the effort asked for (null: left to
     the command line); the sandbox setting and what the session reaches of the network ("open": the
     machine's, which is all a session without a sandbox has; "model": network, with the hosts) are part
-    of every record, and the adapters add how the sandbox keeps the session's processes apart (apart)."""
+    of every record, and so is the name the call gave the command line for its tool that stops a
+    session's background command (stop_tool; null where it gave none: command). What a session really
+    had is the tool list in the first event of its stream (events.jsonl). The adapters add how the
+    sandbox keeps the session's processes apart (apart)."""
     reached = settings.get("network", "open") if settings["sandbox"] != "none" else "open"
     write(Path(directory) / "metadata.json", json.dumps({
         "cli": CLI, "model": settings["model"], "effort": settings["effort"], "sandbox": settings["sandbox"],
         "network": reached, **({"reach": sorted(_LODGED["gate"].hosts)} if reached == "model" and "gate" in _LODGED else {}),
-        "started": time.time(), **fields}))
+        "stop_tool": _LODGED.get("stop"), "started": time.time(), **fields}))
 
 
 def request(result_path):

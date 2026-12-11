@@ -922,18 +922,30 @@ class SandboxTests(Scenario):
     def test_a_session_with_the_shell_tool_gets_the_stop_tool_by_the_name_the_installed_command_line_has(self):
         # A command that outlives the shell tool's time limit goes on in the background, and a session without
         # the command line's tool for stopping it had only the machine's process table to stop it by (pkill
-        # -f), which stops other jobs' processes too. The tool's name changed between versions, and what a
-        # command line does with a name it does not know is not known: the name is read from the installed
-        # command line's own file, and a command line that holds none gets no such tool (review I8: the name
-        # of one version was added for every session of every job, without a session ever started with it).
+        # -f), which stops other jobs' processes too. The tool's name changed between versions, and what an
+        # earlier command line does with a name it does not know is not known: the name is read from the
+        # installed command line's own file, and a command line that holds none gets no such tool (review I8:
+        # the name of one version was added for every session of every job, without a session ever started
+        # with it).
         tools = lambda given="Bash,Read": session.command(session.load(self.file), given, self.found)[-1]
         self.assertEqual((session.stop_tool(self.found), tools()), (None, "Bash,Read"))  # the stand-in holds no name
+        # A script: a name of its own stands quoted, and the newest of the quoted ones is the session's.
         for held, name in (('names = ["Bash", "TaskStop", "TaskOutput"]; old = {KillShell: "TaskStop"}', "TaskStop"),
                            ('names = ["Bash", "KillShell", "BashOutput"]', "KillShell"),
-                           ("names = [TaskStop, KillShell]", None)):  # a name of its own stands quoted
+                           ('old = ["KillShell", "KillBash"]; names = ["Bash", "TaskStop"]', "TaskStop"),
+                           ('names = ["Bash", "KillShell"]; told = "TaskStop came later"', "KillShell"),
+                           ("names = [TaskStop, KillShell]", None)):
             self.stand_in(self.bin / "claude", CLAUDE + "\n# " + held + "\n")
             self.assertEqual((session.stop_tool(self.found), tools(), tools("Read,Glob")),
                              (name, "Bash,Read" + ("," + name if name else ""), "Read,Glob"), held)
+        # One program, no script: its texts stand one after another without quotes (Claude Code 2.1.346), and a
+        # name is found as it stands, unless one stands quoted.
+        for held, name in ((b"BashReadonKillShellKillBashin-flightmcpTaskStopIsAPress", "TaskStop"),
+                           (b"BashReadonKillShellKillBashin-flight", "KillShell"),
+                           (b'BashReadmcpTaskStopIsAPress"KillShell"', "KillShell"),
+                           (b"BashReadBashOutputGlob", None)):
+            (self.bin / "claude").write_bytes(b"\x7fELF\x02\x01\x01\x00" + held)
+            self.assertEqual((session.stop_tool(self.found), tools()), (name, "Bash,Read" + ("," + name if name else "")), held)
         self.assertIsNone(session.stop_tool({"claude": str(self.bin / "none")}))  # no file: no name, and no error
         self.stand_in(self.bin / "claude", "")
         self.assertIsNone(session.stop_tool(self.found))  # an empty file: the same
@@ -1224,8 +1236,8 @@ class RoleTests(Scenario):
                          ["events.jsonl", "metadata.json", "prompt.txt", "result.json"])
         described, ended = (json.loads((directory / name).read_text()) for name in ("metadata.json", "result.json"))
         self.assertEqual((described["sandbox"], described["model"], described["effort"], described["role"],
-                          described["limit"], described["tools"]),
-                         ("bwrap", session.MODEL, session.EFFORT, "judge", 555.0, "Bash,Read,Write"))
+                          described["limit"], described["tools"], described["stop_tool"]),
+                         ("bwrap", session.MODEL, session.EFFORT, "judge", 555.0, "Bash,Read,Write", None))
         # The model the session reported is on record, beside the one that was asked for.
         self.assertEqual((ended["ok"], ended["timed_out"], ended["model"], ended["turns"], ended["cost_usd"],
                           ended["cost_complete"], ended["usage"]), (True, False, MODEL, 3, 0.5, True, USAGE["usage"]))
@@ -1242,6 +1254,15 @@ class RoleTests(Scenario):
         (called,) = self.sessions()
         self.assertEqual((called["argv"][:6], called["argv"][-2:]),
                          (["-p", "--model", MODEL, "--effort", "medium", "--output-format"], ["--tools", "Read"]))
+        # A session with the shell tool is given the command line's tool for stopping a background command, by the
+        # name the command line's file holds, and the record names it; this one has no shell tool and none.
+        self.assertIsNone(record["metadata.json"]["stop_tool"])
+        self.stand_in(self.bin / "claude", CLAUDE + '\n# names = ["Bash", "TaskStop"]\n')
+        self.settings(model=MODEL, record_dir=str(self.top / "with"))
+        self.role(prompt="Judge this.")
+        record = self.record(self.top / "with")
+        self.assertEqual((record["metadata.json"]["tools"], record["metadata.json"]["stop_tool"],
+                          self.sessions()[-1]["argv"][-2:]), ("Bash,Read,Write", "TaskStop", ["--tools", "Bash,Read,Write,TaskStop"]))
         self.assertIn((str(records),), flags(self.sandboxes()[0], "--tmpfs"))  # no session reads another call's record
 
     def test_a_session_that_runs_past_its_deadline_is_stopped_and_the_record_is_still_written(self):

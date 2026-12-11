@@ -4417,7 +4417,15 @@ hidden path has to lie under an exposed one; any other is refused by name.
 `NotebookEdit` and `TodoWrite`; any other value is refused, so that a session
 cannot delegate to another agent (`Task`, `Agent`, or `default`, which is the
 command line's whole tool set). Beside them the command line gives a
-controller's session its tool for the answer, by itself. What is not a setting: a session is headless,
+controller's session its tool for the answer, by itself. A session that has
+`Bash` is also given the command line's own tool for stopping a background
+command of the session (`TaskStop` in Claude Code 2.1), by the name the
+installed command line's file holds for it, so that it does not stop
+processes by name, which would stop other jobs' processes of that name too;
+`metadata.json` holds the name the call gave the command line for it
+(`stop_tool`; `null` where the file holds no such name or the session has no
+`Bash`), and the first event of `events.jsonl` lists the tools the session
+really had. What is not a setting: a session is headless,
 saves no conversation, takes a strict MCP configuration and no slash commands,
 and loads no settings, instructions or hooks at all: not the account's, and
 not those its working directory holds (`.claude/`, `CLAUDE.md`, `AGENTS.md`).
