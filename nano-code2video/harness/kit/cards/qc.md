@@ -36,14 +36,11 @@ open the real frames named in the row before you change anything.
 | `sound_gap` | the sound drops out, or dips by 12 dB or more, for up to a second and comes back | a join without a cross-fade |
 | `sound_jump` | the level rises or falls by 12 dB or more within a tenth of a second; `at_cut` says whether a shot changes there | a hard join of two sounds; also an event in the picture |
 
-**Why its alarms are few.** Nothing is compared with a fixed number that suited some earlier film. A frame is
-compared with its neighbours in the same shot, and the difference must stand out three times: against how much
-that place changes over the whole shot, against how much it changes in the frames around, and above a floor of
-visibility of a few 8-bit steps. A calm shot is judged strictly, a busy one loosely, by itself. And a change of
-level is told from a thing that moves: where the pattern of a place changes more than half as much as its
-brightness, something came or went there (no finding); where the same change shows up next door a frame earlier
-or later, it travels (no finding). Measured on the archive before the defaults were fixed: see the table in
-SCENE.md (operators' part).
+**How the detector compares frames.** The detector checks each region against its usual variation
+across the shot, variation in nearby frames and a visibility floor of a few 8-bit steps. This makes
+the test more sensitive in calm shots. It ignores a brightness change when the local pattern changes
+by more than half as much, or when the same change appears next door a frame earlier or later. Both
+patterns suggest motion.
 
 **What it cannot see.** Whether a thing is meant: a lamp switched on, a camera flash, a flame and lightning are
 found like faults. A movement that turns back within a frame or two can read as a flash. Slow faults: a drift over a second, a texture that crawls. Faults that are the same in every frame of a

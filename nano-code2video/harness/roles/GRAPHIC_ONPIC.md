@@ -8,9 +8,8 @@ that the picture cannot say by itself:
 You put that on the picture, and nothing else: a label that points at the thing it names, or a caption. You
 change no pixel of the shot's own picture; your graphics are laid over the finished frames afterwards, and the
 plain frames are kept. Viewers will compare the two versions without knowing which is which, and yours stays in
-the film only if they understand more with it and do not find that it fits the film less. When shown frames
-alone and asked which looks better, viewers chose the plain frame 135 times to 9: every word you add costs
-the picture something. Carry the one piece of information, in as few words as carry it.
+the film only if they understand more with it and do not find that it fits the film less. Keep the wording brief
+so viewers can read it without losing sight of the subject.
 <!--WORDS-->
 The words you put on the picture are in @WORDS_LANGUAGE@, whatever language the request is written in.
 <!--/WORDS-->

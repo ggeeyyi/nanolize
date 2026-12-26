@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
 """How judges are asked. Used on both sides: by lib.py (the schedulers) and by agent.py (the nodes).
 
-1. Pictures inside the message. A Claude judge used to open its pictures with a Read tool, and the model sometimes
-   sent its answer in the same message as the Read calls: an answer about pictures it had not seen (154 of 1,856
-   ballots of nine scenes). Now the pictures are part of the judge's first and only message (`claude -p
-   --input-format stream-json --tools ""`): there is nothing to open and no moment before the pictures. The node
-   builds the message from the session's files (first_message) and keeps a receipt, log/sent[.N].json, outside the
-   sandbox; a ballot counts only if the receipt names exactly the pictures of its question (delivered).
-   Measured on 50 real comparisons each way: 3.8 s against 6.1 s, a third of the cost, the same first choice in 47.
-   Pictures larger than MAX_PX on the long side or MAX_BYTES are reduced with ffmpeg first, every picture of the
-   call the same way (1920 x 1080 is the largest size the measurement covered).
+1. Inline images. The node builds the judge's message from the session files (first_message) and sends
+   the images with the question, with tools disabled. It saves a receipt outside the sandbox in
+   log/sent[.N].json. The delivered check requires an exact match between the receipt and the images
+   in the question. If an image exceeds MAX_PX on its long side or MAX_BYTES, ffmpeg reduces the
+   images in that call consistently.
 
 2. The same picture twice. When the two pictures of a pair differ by less than SAME_MEAN in mean and by at most
    SAME_PEAK at any pixel (absolute difference of the colour channels, weighed to luma, 0..255), nobody is asked: the
    seat gets the answer "tie" on every question of its schema, marked identical. See difference() and tie_answer().
-   Measured on the 4,273 archived pairs of twelve films (tests/more/_calibrate.py): the default (0.10, 2) marks 84
-   pairs, all in two films; of the 91 judges who had those pictures 88 answered tie. A peak of 8 would mark 134
-   pairs and 12 of 170 judges chose a side; the mean alone, 171 pairs and 30 of 216: a small, clear difference in
-   one place is a difference, and the peak is what keeps it. No pair of the archive is the same file twice.
+   The peak limit protects small, high-contrast details that the mean can miss. Use tests/more/_calibrate.py
+   to check these thresholds against pairs from your own runs.
 
 3. Controls. A small share of pair seats (control_share) gets a twin whose two sides are one and the same picture.
    The honest answer is tie; L or R is the judge's side bias. Control answers go to RUN/reports/controls.jsonl and
@@ -29,13 +23,8 @@
    its requests therefore loses nothing at the lower price: see short_call(). Nothing about the request changes,
    only what the write is billed at. Long sessions that run commands keep the one-hour price: a render between
    two of their requests can outlast five minutes, and the next request would then write everything again.
-   Measured with six real judge calls through box.sh (tests/more/_bill_tier.py, CLI 2.1.353): the same question
-   wrote 4,901 tokens at the one-hour price without the variable ($0.094 and $0.121) and 4,901 at the five-minute
-   price with it ($0.061 and $0.084, 35 % and 30 % less; the rest of each bill is its answer). A judge at the
-   one-hour price read nothing of an earlier judge's cache in three of three calls, 17 s and 7 min after it; the
-   one judge at the five-minute price that followed another within 15 s read 4,027 of its 4,901 tokens from that
-   one's cache ($0.017). So the shorter life takes nothing away between two waves of judges, as far as six calls
-   show. The result of every Fable session says which price it paid: usage.cache_creation in q/done/NAME.json.
+   Inspect usage.cache_creation in q/done/NAME.json for the cache tier used by a session.
+   The optional billing check (tests/more/_bill_tier.py) makes real model calls.
 
     python3 common/ask.py diff A B                 the difference of two pictures as measured here
     python3 common/ask.py controls RUN [RUN ...]   what the controls of these runs measured, per model

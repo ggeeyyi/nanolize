@@ -1,11 +1,8 @@
 # real.md: why a frame reads as a render, and what to do about it
 
-In the last film made this way, reviewers called six of six shot versions "render" at first sight. Their
-reasons, in their words: "everything stands too tidily and in line" (four stools in a row), "the colours are too
-well matched" (one teal, one amber), "edges and surfaces are too clean, like a carefully made miniature", "the
-folds are too hard and too bright, like a plastic model", "the pieces are all the same size", "the gloss is too
-even". None of them said "too few polygons". The eight checks below answer those sentences. Run them on a 1:1
-crop of your own work, not on the code.
+Inspect a 1:1 crop of your rendered frame. Look for rows of identical objects, perfectly matched colours,
+hard folds, uniformly glossy surfaces and edges without wear. Use the eight checks below to decide where
+a change in placement, material or lighting will make the most difference.
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import craft
 
@@ -56,12 +53,9 @@ of the 3840-wide frame covers d x 9.4 / f millimetres: 0.5 mm at 2 m with a 35 m
    something added later (an extra shelf, a cable run across a wall, an awning extended with another material).
    At least one such story per 2 metres of wall or counter that a camera sees from near or mid distance.
 
-**What does not help.** Render noise is not detail and blur is not mood: judges look at 1:1 crops and count
-things. Darkness that hides a clean surface is seen as an empty area. Procedural noise laid evenly over
-everything reads as "textured render"; dirt has causes (gravity, water, hands, feet, wheels) and sits where
-they act.
+**Where to add detail.** Inspect small surfaces in good light. Keep texture visible through the final
+exposure and focus. Place dirt where water collects, feet pass or hands touch the surface.
 
-**Check before you hand in.** Render one 1:1 crop where your work is nearest to a camera and ask the reviewers'
-questions: Can I find two things that are exactly alike? A row, or equal gaps? An edge without a highlight? A
-face of one colour and one gloss? A thing that touches nothing? A surface that could carry small things and
-carries none? Each "yes" is ten minutes well spent.
+**Check before you hand in.** Render a 1:1 crop at the closest camera position. Look for identical copies,
+equal gaps, edges without highlights, uniform roughness, floating objects and unused surfaces that should
+show signs of activity. Correct the most visible issue and compare the crop again.

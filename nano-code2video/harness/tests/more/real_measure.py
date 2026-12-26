@@ -1,57 +1,8 @@
-"""The measure (kit/photostats.py) is quiet on photographs and speaks on pictures made without a lens or a sensor.
+"""Check the photo comparison rules against held-out photographs and generated frames.
 
-THE RECORD OF ITS VALIDATION (CPU jobs outside this tree, on material that is not in it: the photographs of three
-reference packs, told from the other pictures of the packs by eye on contact sheets, 96, 84 and 75 of them, here A,
-B and C; and the delivered frames of the two earlier films that packs B and C were made for, one frame per shot, 48
-and 41 shots). The share of pictures that get a sentence, by rule: outside / together / either.
-
-  The rules as shipped (WORK 960, MARGIN 3.0 widened below FULL 48 photographs, MIN_REF 16, ALPHA .05,
-  the four numbers of RENDER_SIDE). Per pack and size 200 draws: n photographs of the pack are the reference, up
-  to 20 of the others are held out, the frames of the pack's film are measured against the same reference; and
-  three sets of k = 3, 4, 5 held-out photographs, and of frames of different shots, are measured together.
-              held-out photographs      frames of the film        sets of 3 / 4 / 5 photographs | of frames
-    A  n=16    2.5 /  0.0 /  2.5                                   4.8  4.5  5.7
-       n=20    2.5 /  3.5 /  5.4                                   2.7  5.0  5.2
-       n=24    2.6 /  3.7 /  5.6                                   6.2  7.0  5.3
-       n=32    2.3 /  3.0 /  4.4                                   3.5  4.7  3.7
-       n=48    3.2 /  3.7 /  5.4                                   4.2  2.7  6.3
-       n=64    2.2 /  4.5 /  5.7                                   2.8  4.2  5.2
-    B  n=16    3.3 /  0.0 /  3.3         3.6 /  0.0 /  3.6         3.3  4.3  3.3 | 12.3 22.3 28.0
-       n=20    4.4 /  4.0 /  7.6         4.3 / 20.9 / 22.9         2.5  5.7  5.3 |  8.2 29.7 33.7
-       n=24    4.3 /  2.6 /  6.5         4.4 / 16.4 / 18.5         6.8  5.8  5.7 | 18.3 33.2 34.0
-       n=32    4.6 /  2.9 /  6.9         3.8 / 13.3 / 15.0         3.2  4.8  4.2 | 10.0 30.8 32.8
-       n=48    5.6 /  3.6 /  8.6         3.4 / 24.7 / 25.0         4.3  3.3  5.2 | 12.8 22.2 40.5
-       n=56    4.7 /  2.4 /  6.8         2.4 / 21.8 / 21.9         2.2  3.5  4.3 | 10.2 29.0 44.0
-    C  n=16    5.3 /  0.0 /  5.3        11.4 /  0.0 / 11.4         3.8  3.2  4.2 | 48.2 58.2 69.3
-       n=20    5.0 /  5.0 /  7.8        12.1 / 56.6 / 59.2         3.0  4.7  4.0 | 41.2 77.0 82.7
-       n=24    4.3 /  3.5 /  6.1        12.4 / 44.7 / 47.8         4.2  5.3  5.7 | 56.7 79.3 86.0
-       n=32    5.1 /  2.5 /  6.2        14.4 / 38.8 / 43.2         4.2  5.2  3.5 | 42.0 76.5 84.8
-       n=48    5.5 /  3.5 /  8.1        16.7 / 42.9 / 47.1         4.3  2.7  3.7 | 52.8 73.8 88.2
-       n=50    5.5 /  3.5 /  8.1        16.6 / 41.4 / 45.7         2.7  5.2  3.5 | 50.2 77.0 81.7
-    (with twelve photographs nothing is said of any picture: MIN_REF; the "together" rule needs nineteen)
-  So: a sentence on 2.5 to 8.6 % of photographs the rules had not seen, on 15 to 25 % of the frames of film B and on
-  43 to 59 % of those of film C from twenty photographs on; a set sentence for 2 to 7 % of sets of photographs, for
-  8 to 44 % of sets of frames of film B and for 41 to 88 % of those of film C.
-  Why a small reference is treated differently. With the plain reach of the "outside" rule
-                a sentence fell on 22 to 34 % of held-out photographs at n = 8, on 18 to 27 % at n = 12, on 11 to
-                19 % at n = 16 and on 7 to 10 % at n = 32, and as often on photographs as on the frames of film B:
-                a few photographs do not show what photographs span. With the reach widened by (48/n)^1.5 it fell
-                on 1 to 7 % at n = 12 to 32. The set rule spoke on 6 to 14 % of sets of four and five photographs
-                at n = 8 and 12 and on 2 to 8 % from n = 16 on: hence no sentence at all below sixteen photographs.
-  An earlier count with 20 draws a pack, two thirds as the reference: photographs 5.6, 5.4 and 6.2 %,
-                frames 21.9 and 43.3 %; each picture against all the others: photographs 3.1, 6.0 and 8.0 %, frames
-                25.0 and 36.6 %; the scenes of the two films as they were made (all shots of a scene together): a
-                set sentence for 6 of 10 scenes of film B and 7 of 11 of film C, any sentence for 7 and 10.
-  The photographs of one pack against the reference of another: a sentence on 16 to 18 % of the
-                photographs and 15 % of the sets. The reference must be the film's own pack.
-  What was tried before and dropped: one rule with a small margin
-                (photographs 9 to 14 %, frames 12 % and 38 %), a score on both sides of every number (it told
-                nothing), other lists of numbers for the "together" rule (the four were chosen among eight lists).
-
-What these figures do not show. The photographs were told from drawings, charts and frames of films by one reader.
-The list of four numbers was chosen on the same two films whose frames are counted above, so the shares of frames
-are flattering; the shares of photographs do not depend on the list. Both films were made by this harness: other
-renderers may lie elsewhere. Most single frames of a film get no sentence: no sentence is no pass.
+Use separate subjects for calibration and evaluation. The feature selection and earlier evaluation
+shared footage, so those observations cannot establish performance on unseen scenes or other renderers.
+Use a reference pack matched to the subject. A missing finding does not establish photorealism.
 
 WHAT THIS TEST REPRODUCES, on the small pack of tests/data/real (twenty-four photographs of twenty-four places, a
 strip, a drawing) and on pictures it makes itself as a renderer without lens or sensor would (boxes with flat faces

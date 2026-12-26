@@ -1,8 +1,10 @@
-"""What the two reviews of the first paving found (kit/paving.py), each finding as a check that fails on that version
-(the second review's: the same rules give the same road in any order of calls and whatever is switched off; a hole
-written back for a wet road asks the course for water; a window too long for a render is refused with the length
-it can have; the loose things' sampler gets one scale). The first review's:
-a strip takes only its own faces and lays its stones only there; a mesh is moved in metres, also without a
+"""Regression checks for kit/paving.py.
+
+The same rules give the same road in any order of calls and whatever is switched off. A hole
+written back for a wet road asks the course for water. A window too long for a render is refused with the length
+it can have. The sampler for loose objects gets one scale.
+
+A strip takes only its own faces and lays its stones only there; a mesh is moved in metres, also without a
 close-up, a tall repair keeps its height, a close-up's grid is in world metres and a ground of one face is not
 said to be divided; a road edge without grass or stones builds; a neighbour's pictures,
 objects and node groups stay; a layer looked at while it is off comes back; relief is 0 beside the surface and
@@ -322,7 +324,7 @@ FINDING = dict(strip_only=2, stones_on_its_faces=2, metres_are_metres=3, tall_re
                shapes_in_the_scene=5, loose_things_lie_on_it=6,
                neighbours_keep_theirs=7, off_and_on=8, nowhere=9, after_write_back=9, wet_mark_goes=10, bad_controls=11,
                refused_whole=14, on_the_road=15,
-               long_window_refused=102, one_scale=102, water_in_holes=103, any_order=104)   # 101 to 104: the second review's B1 to B4
+               long_window_refused=102, one_scale=102, water_in_holes=103, any_order=104)
 
 check('any_order', any_order)
 check('water_in_holes', water_in_holes)

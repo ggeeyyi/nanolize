@@ -48,10 +48,7 @@ add, code or settings. Ask only for a result this package owns. Leave both lists
 <!--/OUTCOME-->
 <!--RECIPE-->
 The film is judged at @RES@, on whole frames and on 1:1 crops, on how much there is to see, on how fine each thing
-is, on whether the place looks used, and on whether it is alive. The last film made this way was recognised as a
-render at first sight in every frame. The reasons given: everything stood too tidily and in line; the colours
-were too well matched; edges and surfaces were too clean, "like a miniature"; food looked like plastic; almost
-nothing moved. Look for exactly these faults, package by package:
+is, on whether the place looks used, and on whether it is alive. Check each package for the following faults.
 
 - things: areas of the crop with nothing in them; surfaces that could carry small things and carry none; one
   kind of thing repeated where a real place has ten kinds;

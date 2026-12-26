@@ -1,10 +1,7 @@
 # frame.md: one subject, and air around it
 
-In six films made this way the reviewers preferred the sparser version of a scene to the denser one, 34 votes
-to 8, on the question "which is the better film frame", although the denser one won "finer detail" 42 to 0.
-Their words: "the frame is full edge to edge and the eye does not know where to go", "everything has the same
-weight", "it looks like an inventory". Detail is not what a frame is judged on first. This card is for everyone
-who puts something into a frame or decides what the camera sees.
+Check the frame at thumbnail size first. The subject should stand out immediately. If several objects
+compete for attention, simplify the background or lower its contrast before adding fine detail.
 
 **Say what the frame is about, in five words, before you add anything.** "The lamp keeper's empty chair." If
 you cannot, the frame has no subject yet. Everything else in the frame is there to explain the subject, to lead

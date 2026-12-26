@@ -1,8 +1,7 @@
 """A variant at the places where one goes wrong quietly: a folder half made, a queue half written, a request that
 arrives while the variant ends, a scheduler started again over files that are no longer what it left, a scene that
 was changed or taken back, a build that failed inside and saved a file all the same, a request that could never be
-made. No worker and no node: the functions of variant.py are called with stand-in files. (Started from the tests of
-the review of the first version; each case fails on that version.)
+made. No worker and no node: the functions of variant.py are called with stand-in files.
 
   publication     a folder is there whole and pinned, or not at all
   live_claim      a queue that was being written is never seen by a worker, and no frame is ever in two chunks

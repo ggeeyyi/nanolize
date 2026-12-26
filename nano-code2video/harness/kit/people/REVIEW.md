@@ -77,29 +77,9 @@ including an empty one for a missing reader, use for example
 The pass rate is passes divided by passes plus failures. Keep the unseen
 count beside it. If all readings are unseen the rate is `None`.
 
-Two subagents of one model independently read shuffled standing stills for
-**shape, pose, support and dress**. Each cell counts readings of two cases
-by two readers. No unseen replies. The same cases recur at the other size.
-Heights are projected pixels at 2160 lines. The first column gives the
-two render heights, the next the approximate photo heights.
+Review **shape, pose, support and dress** at the intended size. Keep camera, light and action fixed
+when comparing bodies. Vary projected size and viewing angle to check for floating feet, stretched
+limbs, stiff clothing and sharply bent wrists. Report repeated views separately from independent cases.
 
-| Renders | Photos | Photos passed | Planted faults passed | Intended faults found | Crowd passed | Dressed passed |
-|---|---|---|---|---|---|---|
-| 159, 162 | 177, 203 | 4/4 | 0/4 | 4/4 | 0/4 | 4/4 |
-| 394, 402 | 430, 493 | 4/4 | 0/4 | 4/4 | 0/4 | 4/4 |
-
-Same camera, light and clip for both bodies. The new body wore a jacket
-on `stand_a` from behind and a shirt on `stand_b` from the front, frame 34.
-The front view and larger size deliberately stress the crowd kit beyond
-its intended use. Both readers caught floating feet and a stretched arm
-planted on the dressed body. On the crowd figures both readers saw
-rigid clothing and, from the front, sharply bent wrists.
-
-These are repeated views. Before adding fixed cloth creases we got 3/4
-dressed passes at each size. One reader saw stiff jeans from behind at
-both sizes. We then rendered the changed body and shuffled the cases
-again for the same readers. The table gives this last reading alone.
-The readers had also seen the reference photographs by F. Claudel and
-Jim Lesurf with the same faults planted on the crowd figures. Photo and render were easy to tell apart. Use these
-few stills to choose what to try. Motion, hands, faces and the rest of
-the size range have no such readings. There is no calibrated gate.
+Standing stills alone cannot establish the quality of motion, hands or faces. Check those separately in
+the shot. Treat the readings as guidance only. There is no calibrated gate.

@@ -1,5 +1,5 @@
-"""The faults a review found in the course (kit/course.py), one check for each, named as the review named them
-(B2 .. B4, M2 .. M8, S2, S3): each failed on the tree the review read. No GPU; Blender for the mesh.
+"""Regression checks for kit/course.py cover surface continuity, road geometry, motion, water,
+sampling, performance and input validation. The mesh checks use Blender. No GPU is required.
 
     python3 course_review.py TREE
 
@@ -61,7 +61,7 @@ def steps(C, lines, fine=1e-5):
 def B3_overlapping_strips():
     C = course.Course(LEGS)
     two = C.height(np.array([[40.0, 7.2 - 1e-8], [40.0, 7.2 + 1e-8]]))
-    assert abs(two[1] - two[0]) < 1e-6, 'the review\'s two points 0.02 micrometres apart: %.5f and %.5f m' % (two[0], two[1])
+    assert abs(two[1] - two[0]) < 1e-6, 'heights at two points 0.02 micrometres apart: %.5f and %.5f m' % (two[0], two[1])
     lines = [([x, 1.0], [x, 13.0]) for x in (12.0, 25.0, 40.0, 40.013, 55.5, 70.0, 79.0)]           # across, between the two legs
     lines += [([5.0, y], [78.0, y]) for y in (5.4, 6.1, 7.0, 7.2, 8.3)]                           # and along: over the cells of the search
     lines += [([5.0, 5.2], [78.0, 8.8]), ([5.0, 8.8], [78.0, 5.2])]
@@ -83,7 +83,7 @@ def B3_overlapping_strips():
     p = [40.0, 7.17]
     assert F.height(p) == F.under(p).height and F.height(p) == F.height([p, [0, 200]])[0], (F.height(p), F.under(p).height)
     return ('two legs 14 m apart and 8.5 m apart in height, each with strips 7 m wide: between them the height changes by at most %.1f mm over 0.5 mm '
-            'and %.3f mm over 0.01 mm (the review saw 8.54 m over 0.00002 mm); with the default strips and legs 6 m apart %.1f mm and %.3f mm; height() and '
+            'and %.3f mm over 0.01 mm; with the default strips and legs 6 m apart %.1f mm and %.3f mm; height() and '
             'under() agree at every point, alone or in any company' % (1e3 * big, 1e3 * small, 1e3 * big2, 1e3 * small2))
 
 
@@ -260,8 +260,8 @@ def M8_many_features():
     road = [p for p in course.pieces(L, detail=[[190, 215]]) if p['part'] == 'road' and p['step'].min() < 0.05]
     span = sum(float(p['s'].max() - p['s'].min()) for p in road)
     assert 25.0 <= span < 27.0, span
-    return ('%d patches on a kilometre: a million points on them in %.2f s; four contacts in %.0f microseconds a step (the review: 5.08 s and 6980 microseconds), '
-            'equal to the same points asked at once; detail asked for 25 m makes %.1f m of road dense (the review: 99.2 m)' % (k - 1, t1 - t0, 1e6 * per, span))
+    return ('%d patches on a kilometre: a million points on them in %.2f s; four contacts in %.0f microseconds a step, '
+            'equal to the same points asked at once; detail asked for 25 m makes %.1f m of road dense' % (k - 1, t1 - t0, 1e6 * per, span))
 
 
 @check

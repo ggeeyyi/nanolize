@@ -2651,9 +2651,8 @@ def _scatter_group(P, kind, sources):
         L.new(sock, m.inputs[0])
         m.inputs[1].default_value, m.inputs[2].default_value = 1.0 / span, -lo / span
         return m.outputs[0]
-    # One scale for both directions: the sampler's table has an entry for every row of its square grid that a face
-    # touches, and with each direction scaled by its own extent a face of a long narrow road was hundreds of times
-    # as tall as wide there (the second review measured 60 GB for 250 m of close-up on a road of a kilometre).
+    # Use the same scale on both axes. With separate scales, faces on a long, narrow road
+    # can span hundreds of grid rows, and the sampler allocates an entry for every row.
     span = max(P.s1 - P.s0, P.d1 - P.d0) + 2.0
     ext = (P.s0 - 1.0, span, P.d0 - 1.0, span)
     uv_src = comb(unit(named('s'), ext[0], ext[1]), unit(named('d'), ext[2], ext[3]))
@@ -2972,8 +2971,9 @@ def _world_cell(ob, chosen):
     return max(1e-6, math.sqrt(float(np.median(area[chosen] * grow))))
 
 
-CLOSE_FACES = 8e6       # what one close-up may divide into: a face costs 2.2 to 2.7 KB of main memory at render (measured by
-#                         the second review: 5.9 million faces 15.7 GB, 23.6 million 51.6 GB), and a worker has 60 GB for all
+# Limit close-up subdivision to leave memory for the rest of the scene.
+# Allow roughly 2.2 to 2.7 KB of host memory per face at render time.
+CLOSE_FACES = 8e6
 
 
 def close_up(P, grid=0.01, s=None, d=None):

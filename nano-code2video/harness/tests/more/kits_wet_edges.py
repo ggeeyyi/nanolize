@@ -1,9 +1,9 @@
-"""The faults a review found in the wet kit at ab45936, each held by a check that fails there: what binds a saved
+"""Wet kit regression checks cover what binds a saved
 simulation to its table, tables and archives that appear whole or not at all, a simulation made again from the
 events alone, the water balance of hollows, a blade's own history, the last partial step, thrown water as one
 sheet, a throw late in a long shot, the flux on a turned pane, rain kept out of rooms, transparent bounces kept,
 materials of other objects left alone, sticks that follow the shutter, sides with a shifted lens, uneven scale refused, rings counted as
-the shader makes them, a piece that begins just after a frame; and of the second review: no speed at which
+the shader makes them, a piece that begins just after a frame, no speed at which
 nothing moves on a raked pane, small drops that creep, strength that does not run into its top, the impacts as a
 small file with the blade's time on each swept drop, the mass of the rain as channels, a shot that may not make
 water other than the events name, the drops of a moving pane as one mesh in the pane's own frame."""

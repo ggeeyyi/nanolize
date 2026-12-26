@@ -18,7 +18,7 @@ The library is optional (`assets` is off by default), the folder is not: without
 | `production.json` | `{"scene": ...}`: the brief `scenes/corner.md` and every key at its default |
 | `supply.opts` | the supply's default limits, written as the one number that caps them: 80 GPUs |
 | `supply.16.opts`, `supply.40.opts`, `supply.200.opts` | the same supply for a cluster that offers 16, 40 or 200 GPUs |
-| [`EXPERIMENTAL.md`](EXPERIMENTAL.md) | the optional switches measured in this round, with what the real runs showed. None of them is on in `production.json`, and no default of the tree was changed for this release |
+| [`EXPERIMENTAL.md`](EXPERIMENTAL.md) | Optional settings, costs and limitations. The production example leaves these features disabled. |
 
 For a scene of your own, copy `production.json` and name your brief in `"scene"`. For a film of several scenes,
 see [docs/FILM.md](../../docs/FILM.md) and use `launch.sh POOL film NAME film.json`; `"profile": "film"`
@@ -32,12 +32,14 @@ blind vote, a fix session per shot, the farm, the quality check (report only), t
 (`research`), camera proposals (`dp`), surface and motion passes, the look pass, the asset library, and every
 switch of [EXPERIMENTAL.md](EXPERIMENTAL.md).
 
-`python3 trials/estimate.py examples/production/production.json` scales the archived 4K scene `booth` (6 shots, 3
-candidates, 13 packages) to these counts: 0.75 billion input tokens of the author model (98.8 % cached), 1.7
-million output, 13 dollars of Claude seats, 2.2 to 2.8 hours. It prints 120 frames where this scene has 360 (three
-shots of 120): multiply its GPU hours for frames by three (11 GPU hours at the baseline's mean of 42 s a frame
-with motion blur; 2 to 32 between its fastest and slowest shot). This config was not run for this release; the
-numbers are the tool's.
+Run `python3 trials/estimate.py examples/production/production.json` from the harness root to plan capacity.
+Allow roughly 0.75 billion author input tokens, 1.7 million output tokens, $13 in Claude usage and 2.2 to 2.8 hours.
+These are estimates based on a 4K workload with high input caching. Check model prices and cache rates for your site.
+
+**Frame count matters.** The estimator counts 120 frames for this config. The three shots total 360 frames,
+so multiply the frame-rendering estimate by three. At the baseline average, plan for about 11 GPU hours
+of rendering with motion blur, plus the time allocated to sessions and idle workers. Shot complexity can
+change the render cost substantially.
 
 ## More nodes: what to raise, and what each costs
 
@@ -55,8 +57,7 @@ limit that counts every job the cluster may still hold.
 | `--max-gpus` | `0` (no limit of its own) | always set it: it is the one number that bounds the pool | – |
 | `wave` (a film's config) | `0`: all scenes at once | lower it on a small cluster | scenes then run one after the other: the same tokens, a longer wall time |
 
-Ready-made lines (each is the default supply with other limits; none was run by this release as written here,
-they are arithmetic on the limits above):
+Choose a supply file that fits your allocation. These limits describe maximum capacity.
 
 | GPUs offered | File | Options |
 |---|---|---|
@@ -65,17 +66,13 @@ they are arithmetic on the limits above):
 | 80 | `supply.opts` | `--max-gpus 80` (the defaults: 2 session jobs of 8, 64 GPUs for frames) |
 | 200 | `supply.200.opts` | `--max-sess 4 --farm-gpus 160 --max-farm 40 --max-gpus 200` |
 
-What more nodes buy, as measured:
+### Choosing capacity
 
-- **A single scene of one shot is not limited by GPUs.** In the 17 real runs of this round (one take at 960 x 540,
-  about 95 to 170 minutes each) no task waited for a node and most GPUs were idle: the time went into five author
-  sessions that follow each other (75 to 80 minutes) and into the locks, which render on one GPU. More nodes would
-  not have made such a scene faster. The pools of those runs held at most 47 GPUs at one time, with up to nine
-  runs going at once.
-- **Sessions in parallel cost tokens, not wall time.** More candidates per shot (`shot_cands`), more packages,
-  more versions of a hard package run side by side on the session nodes: this is what `--max-sess` is for.
-- **The farm scales with GPUs** until every chunk has a worker. A film of 5,001 frames at 3840 x 2160 (ten
-  scenes) used 58.5 GPU hours of rendering and 372 GPU hours of allocated nodes in 899 minutes; a revision of
-  4,529 frames used 26.5 and 90.1 in 207 minutes (runs of earlier commits of this tree).
-- **Tokens do not change with the nodes.** They follow the config: see "What bounds the cost" in
-  [examples/README.md](../README.md).
+- **Check where work is waiting.** A lead, a builder, an integrator and a shot author may need to run
+  in sequence. Extra GPUs help only when there are tasks ready to use them.
+- **Session capacity.** Raise `--max-sess` if independent packages or shot candidates are waiting for
+  session nodes. Adding candidates also increases token usage.
+- **Farm capacity.** Additional workers can shorten the render until every ready chunk has a worker.
+  A node can accrue GPU hours while waiting for frames, so compare allocated time with render time.
+
+See [the cost controls](../README.md) before increasing the pool limits.

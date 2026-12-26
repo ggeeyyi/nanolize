@@ -26,9 +26,8 @@ integrator's fixes. It owns:
   runs; do not rely on a lamp existing or on a count. Packages change until the builders stop, and after your
   look is chosen a second round makes every package denser and may add lamps under the same names: `apply()`
   must do something sensible with a lamp it has never seen (a default by package and by kind of lamp);
-- the colour of the light. The reviewers of the last film said the colours were "too well matched: one teal, one
-  amber". A real place has lamps of different kinds and ages: a warm bulb, a greenish tube, a pinker one that is
-  failing, a bluish television behind a curtain, a dim one that needs replacing. Spread the colour temperatures
+- the colour of the light. Vary the sources by kind and age. A warm bulb, a greenish tube, a failing pink
+  tube and a bluish television behind a curtain can share a scene. Spread the colour temperatures
   and strengths of lamps of one kind (plus or minus 300 K, plus or minus a third) with a fixed seed, and make
   sure at least four clearly different light colours are in the wide shot;
 - atmosphere, lens and grade, from `~/kit/filmlook.py`: tested functions for thin air that lamps light up, for

@@ -16,11 +16,8 @@ Every function is independent, can be called again with other values (it replace
 stores everything in the .blend: no handlers, no drivers, no image files, no Image nodes; the compositor stays on
 the CPU.
 
-What is in the default set was decided by a blind comparison on the three shots of the pilot scene (wide, medium,
-close; 3840 x 2160, one H100; about 1,300 objects): reviewers who did not know which picture was which compared
-each variant with the frame as delivered, sides swapped, 8 votes a pair. The docstrings give the measured cost per
-4K frame and the votes as "variant : delivered : tie". Under 7 of 8 is not a result: shown the same picture twice,
-9 of 12 reviewers still called the left one "more like a photograph".
+Check the full frame and a native-resolution crop before enabling an effect. Compare motion in a short
+sequence, and time representative frames at the target resolution to set the render budget.
 """
 import math
 
@@ -181,18 +178,13 @@ def lens(scene, grain=0.05, grain_size=1.5, chroma=0.35, halation=0.25, softness
                 below 1 the grain is single pixels, 1.5 is fine grain, 2 to 3 is coarse
     chroma      share of the grain that differs between red, green and blue
     halation    strength of the red-orange glow around lamps and bright reflections
-    softness    size of a Gaussian blur in pixels (it has no effect below 1.25). Off by default: in the blind
-                comparison 1.5 px lost "finer detail" to no softening on all three shots (8:0, 8:0, 5:0 of 8) and
-                was not judged more like a photograph (2:6, 2:5, 1:3)
+    softness    Gaussian blur radius in pixels. Values below 1.25 have no effect. Leave it off to keep fine detail.
     chromatic   colour fringes towards the corners (lens dispersion)
     distortion  barrel (negative) or pincushion (positive) distortion; the frame is scaled to hide the border
     vignette    darkening of the corners, as a fraction (0.22 = corners 22 % darker), circular like a real one
 
-    Votes against the same frame without it, on wide, medium and close: "more like a photograph" 8:0:0 on all
-    three, "better film frame" 8:0:0 on all three, "finer detail" 0:8:0, 0:8:0, 0:7:1 (the grain covers the
-    pixel-level detail of a clean render; that is the price).
-    Cost, measured: under 1 s per 4K frame on the CPU compositor (88.9 against 88.5 s, 64.7 against 64.6 s and
-    95.0 against 94.7 s for the whole frame on the three pilot shots), no GPU time."""
+    Grain can obscure fine detail. Check edges, surface texture and small lettering at native resolution.
+    The lens nodes run in the CPU compositor."""
     nt, out, src = _tree(scene)
     _clear(nt, out, 'lens')
     nt, out, src = _tree(scene)
@@ -286,11 +278,8 @@ def lens(scene, grain=0.05, grain_size=1.5, chroma=0.35, halation=0.25, softness
 
 
 def grade(scene, saturation=0.88, look='AgX - Base Contrast', exposure=0.0):
-    """A gentler finish for scenes that came out as a tidy, saturated two-colour picture: a contrast curve nearer to
-    a camera's own, less saturation, and an exposure shift in stops. Not a default. Votes against the pilot's
-    own high-contrast finish: "more like a photograph" 6:2:0, 8:0:0, 7:1:0, but "better film frame" 0:8:0 on all
-    three shots. Use it when a scene must look plain and documentary. Cost, measured: none (88.6 against 88.5 s,
-    63.7 against 64.6 s, 97.4 against 94.7 s per 4K frame)."""
+    """Apply a contrast curve, saturation adjustment and exposure shift in stops.
+    Use this optional grade when a scene needs more restrained colour and contrast."""
     vs = scene.view_settings
     if look:
         try:
@@ -346,15 +335,9 @@ def haze(scene, density=0.02, box=None, color=(0.82, 0.90, 1.0), anisotropy=0.45
     bounces     volume bounces; 0 = single scattering, which is what thin air needs
 
     If the scene already fakes distance with a mist pass in the compositor, halve that when you add this.
-    Not a default: decide per shot. Votes for density 0.02 on top of the lens layer, against the lens layer alone:
-    medium shot, whole frame, "more like a photograph" and "better film frame" both 4:0; the same shot at 100 %
-    0:2 to 2:0 and 0:4 (the air is speckled at 560 samples); wide shot 2:6:0 and 2:6:0 (a blue veil over the shop
-    fronts, also at density 0.01); close shot no difference (at 0.7 m there is no air to see).
-    Cost, measured on the three pilot shots at 4K with the same noise threshold (0.045) and no time limit:
-    174 against 88 s (wide), 162 against 65 s (medium), 421 against 227 s (close) per frame, so 1.9 to 2.5 times.
-    The volume adds noise around every lamp, and each sample costs about 3.5 times as much (296 samples against
-    more than 1,000 in the same 91 s). Under a time limit the frame is simply noisier before denoising; give a
-    frame with haze about 1.7 times the time limit it had without."""
+    Choose the density for each shot. Long sight lines can lose contrast, while close subjects may show
+    little change. Inspect noise near lights at full resolution. Volume scattering increases render time,
+    so check the sample count and noise on a representative frame before setting a time limit."""
     for o in [o for o in bpy.data.objects if o.name.startswith(PREFIX + 'haze')]:
         bpy.data.objects.remove(o, do_unlink=True)
     for m in [m for m in bpy.data.materials if m.name.startswith(PREFIX + 'haze')]:
@@ -406,13 +389,8 @@ def haze(scene, density=0.02, box=None, color=(0.82, 0.90, 1.0), anisotropy=0.45
 def motion_blur(scene, shutter=0.5):
     """Motion blur with the shutter open for SHUTTER of the frame interval (0.5 = the 180 degree shutter of film),
     centred on the frame. Everything that moves by keyframes, Geometry Nodes or the camera is blurred.
-    In the default set because film has it and it is nearly free. A single frame does not gain from it (votes on
-    stills: no difference on the wide and close shot; on the medium shot, where the camera travels 8.7 mm a frame,
-    the still is softer, 3 to 8 pixels by calculation, and lost 1:7:0); what it does shows only in motion.
-    Cost, measured on the three pilot shots at 4K with no time limit: 90.3 against 88.4 s, 65.0 against 64.7 s,
-    229.8 against 227.3 s per frame, so 1 to 2 %. (In these shots the camera moves 0.3 to 25 mm a frame and few
-    objects move fast; a shot full of fast deforming objects costs more, because every such object is stored
-    at several moments.)"""
+    Review a moving sequence to judge the shutter setting. Fast deformation can increase memory and
+    render time because the renderer must store geometry at several instants within a frame."""
     r = scene.render
     r.use_motion_blur = bool(shutter)
     if shutter:
@@ -431,10 +409,8 @@ def dof(camera, size, fstop=None, coc_mm=0.024):
     to f/8, close f/4 to f/11 (closer than a metre the sharp zone is a few centimetres even at f/8). Returns the
     f-stop and the sharp zone in metres at the current focus distance. No cost.
 
-    Not a default: the reviewers preferred the wide apertures the pilot's shots were built with. Votes for f/4
-    against f/1.65 on the wide shot and f/2.8 against f/1.8 on the medium shot: "finer detail" 6:1:1 and 8:0:0,
-    but "more like a photograph" 2:6:0 and 0:8:0 and "better film frame" 0:4:4 and 0:8:0. Use it when a review
-    says a wide view looks like a miniature."""
+    Adjust the aperture when a wide view looks miniature. Check both subject detail and separation
+    from the background after changing the f-stop."""
     d = camera.data
     lo, hi = FSTOP[size]
     n = min(max(fstop if fstop else d.dof.aperture_fstop, lo), hi)
@@ -467,12 +443,8 @@ def quality(scene, size, time_limit=None, threshold=None):
     time_limit  seconds of sampling per frame at most (None leaves the scene's value, 0 switches the limit off)
     threshold   overrides the table's noise threshold
 
-    Votes against the frame as delivered: wide and medium no difference (those shots already reach their
-    threshold inside the pilot's 91 s limit); close shot, which the limit had cut off at 299 of 2,048 samples:
-    "more like a photograph" 6:1:1, "finer detail" 6:2:0, "better film frame" 2:0:6.
-    Cost, measured per 4K frame with no time limit: wide 88 s at threshold 0.04, 114 s at 0.03, 160 s at 0.02;
-    medium 70, 102 and 164 s; close (with the higher light paths) 371 s at 0.03 and 554 s at 0.02, against 227 s
-    with the scene's own paths at 0.045. With haze switched on multiply by 1.9 to 2.5."""
+    Check whether the render reaches the noise threshold before the time limit. Lower thresholds,
+    additional light paths and haze can increase the time needed to resolve fine detail."""
     q = QUALITY[size]
     c = scene.cycles
     c.use_adaptive_sampling = True
@@ -500,17 +472,11 @@ def quality(scene, size, time_limit=None, threshold=None):
 
 # ---------------------------------------------------------------- the set the blind comparison supports
 def standard(scene, size, vignette=0.0, close_limit=240.0):
-    """Switch on what blind judges preferred on all three pilot shots and what costs next to nothing:
+    """Apply a half-frame shutter and the lens layer. For close shots, apply the close-up quality
+    settings and raise an existing nonzero time limit to at least close_limit seconds.
 
-      motion_blur(scene, 0.5)            1 to 2 % more time; needed for anything that moves
-      lens(scene, vignette=vignette)     under 1 s a frame; against the same frame without it: "more like a
-                                         photograph" 8:0 and "better film frame" 8:0 of 8 judges, on every shot
-      quality(scene, 'close')            close shots only, with at least CLOSE_LIMIT seconds per frame: the pilot's
-                                         close shot reached 299 of 2,048 samples in its 91 s
-
-    vignette    0 when look.py already darkens the corners (the pilot's does); else about 0.22
-    Not included, because the votes do not support them as defaults: haze (helps the whole frame of a medium shot,
-    hurts a wide one, costs 1.9 to 2.5 times), grade and the f-stop limits of dof (both judged a worse frame)."""
+    Leave vignette at zero if the scene already darkens the corners. Otherwise try 0.22.
+    Enable haze, grading and depth-of-field adjustments separately for shots that need them."""
     out = dict(motion_blur=motion_blur(scene, 0.5), lens=lens(scene, vignette=vignette))
     if size == 'close':
         c = scene.cycles

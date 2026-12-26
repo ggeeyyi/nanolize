@@ -5,28 +5,12 @@
     seen.failures(seen.posed(h, fit))                  # one fitted grip
     seen.failures(seen.painted(h))                     # the nails in the baked skin maps
 
-The fit's contact error says that the pads sit on the thing. It says nothing about whether the hand looks like a
-hand, and the first judged round showed the gap: 0.00 mm of contact error and green proportions on hands that
-four or five of five judges refused on every card. These are the quantities behind the items they failed, so
-that a hand people would refuse for the same reasons does not come out green again:
+Pad contact alone cannot establish that a grip looks convincing. Check the thumb pivot and breadth,
+finger taper, joint shape, contact area under each pressing pad and nail coverage on each fingertip.
+Inspect the hand from the final camera to make sure individual digits remain visible.
 
-* the thumb, "as long and slim as a finger, a tube from near the wrist with no fleshy base": where the thumb
-  turns (the length of its base bone), how much of the ball of the thumb goes with it, how wide the thumb is
-  against the index finger and against its own length, how far the base bone stands off the index finger;
-* the fingers, "short tapered cones, knuckle-less": how much they narrow from the middle joint to the last joint
-  and to the nail, and whether the middle joint is wider than the shaft;
-* the pads, which "only touch without flattening": how much skin lies flat on the thing under each pressing pad;
-* the nails, "a nail-less stump" (second round): how much of the back of each fingertip the painted plate covers.
-
-Every range says where it comes from. `FIRST_ROUND` holds what the refused hand measured, `tests/more/
-body_numbers.py` checks that the refused hand still fails and the present one passes. Numpy only; everything
-is measured on the control mesh the rig skins, in metres.
-
-These ranges refuse a hand; they do not accept one. In the second judged round the shape, the opening and the
-patches were all inside them, and five of six cards were refused all the same: the open hand seen from above
-passed, the same hand seen from the height of the table and the closed grips did not, because the judges could
-not name the digits there (README, "The judged checks of the hand"). What decides is the judged card of the
-shot as it is framed.
+Measurements use the control mesh in metres and require NumPy. FIRST_ROUND stores reference values for
+the unmodified asset. tests/more/body_numbers.py checks both that baseline and the adjusted hand.
 """
 import numpy as np
 
@@ -67,16 +51,12 @@ POSED = {
 }
 PAINTED = {
     "nail plate / fingertip breadth squared (least digit)": (
-        0.30, None, "a nail is 0.6-0.7 of its fingertip's breadth and about as long as wide: 0.35-0.45. The cards of "
-                    "the second judged round had 0.02 on the thumb and 0.17 on the index finger, and judges wrote "
-                    "'a nail-less stump'; the first round's thumb had 0.25"),
+        0.30, None, "a nail is typically 0.6 to 0.7 of its fingertip's breadth and about as long as wide"),
     "nail plate / fingertip breadth squared (largest digit)": (
-        None, 0.60, "a plate larger than that runs over the end or the sides of the fingertip: the first round's "
-                    "fingers had 0.50-0.69 with the plate drawn over the tip, and judges saw nails on the pad side"),
+        None, 0.60, "an oversized nail plate can extend over the tip or sides of the finger onto the pad"),
 }
 RANGES = dict(SHAPE, **POSED, **PAINTED)
-# What the hand of the first judged round measured (the asset as extracted, its own rig and the fits of that round:
-# knob, pen, flat hand). All six cards were refused; the thumb failed with 28 of 30 judges, the lengths with 24.
+# Regression baseline for the extracted asset, its rig and the knob, pen and flat-hand poses.
 FIRST_ROUND = {
     "thumb base bone / hand length": 0.149,
     "ball of the thumb that goes with the thumb": 0.46,
@@ -235,7 +215,7 @@ def shape(h):
 
 
 def patch_areas(h, S, thing):
-    """Area (m2) of skin inside `thing`, per pad: `Hand.patches`, also for a hand of the first round's module."""
+    """Area (m2) of skin inside `thing` per pad, including rigs without Hand.patches."""
     if not hasattr(h, "region"):
         h.region = h.wi[:, 0]
     return H.Hand.patches(h, S, thing) if not hasattr(h, "patches") else h.patches(S, thing)

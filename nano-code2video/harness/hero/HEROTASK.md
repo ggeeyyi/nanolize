@@ -14,9 +14,8 @@ The picture is judged blind against other versions of the same shot, on 960 x 96
 The first question decides: **which one looks more like a photograph of real food.** The second is which has the
 finer detail. Judges are also asked, of each picture alone, whether it is a photo or a render at first sight.
 
-What reviewers said about the last attempt at this shot, so that you can avoid it: "a plastic model". The folds of
-the wontons were too hard and too bright, the pieces all had the same size and shape, the gloss was too even, the
-soup was nearly black, everything sat in the centre and was clean.
+Vary the size, shape and placement of the wontons. Keep the folds soft, the highlights uneven and the
+broth translucent. Check the rim and counter for believable signs of use.
 
 ## Rules
 
@@ -25,8 +24,8 @@ soup was nearly black, everything sat in the centre and was clean.
 - Blender 4.5.17, Cycles on the GPU.
 - Do not start sub-agents from this session.
 <!--CARDS-->
-- `~/kit/cards/` holds short craft cards (one or two screens each), written from measurements on this machine and
-  from the reviews of earlier films. Read `food.md` (food and liquids seen close) and `real.md` (why a frame reads
+- `~/kit/cards/` holds short craft cards (one or two screens each).
+  Read `food.md` (food and liquids seen close) and `real.md` (why a frame reads
   as a render, and what to do) before you start; `motion.md` (motion that survives the render farm) when you get to
   the steam. `~/kit/craft.py` is a small tested library that goes with them (dough, broth, wontons, steam, wear,
   wetness): calling a function from it costs you one line, and what it makes stays in the saved file. Start from

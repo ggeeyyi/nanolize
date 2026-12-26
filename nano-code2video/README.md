@@ -16,4 +16,4 @@ Create `nano-code2video/` in your agent’s `skills/` directory and copy the con
 
 The **v0.1.0 research preview** ships as source. The launcher takes a snapshot of a whole Git repository, so [extract a standalone checkout](harness/docs/QUICKSTART.md#2-get-the-tree-and-describe-your-site) before you start. Installing the skill or the nanolize Python package leaves the harness separate.
 
-[First run](harness/README.md#quick-start) · [Historical results](harness/docs/RESULTS.md) · [Limitations](harness/docs/LIMITATIONS.md) · [Apache-2.0](harness/LICENSE) · [Third-party notices](harness/NOTICE)
+[First run](harness/docs/QUICKSTART.md) · [Evaluation](harness/README.md#evaluation) · [Limitations](harness/docs/LIMITATIONS.md) · [Apache-2.0](harness/LICENSE) · [Third-party notices](harness/NOTICE)

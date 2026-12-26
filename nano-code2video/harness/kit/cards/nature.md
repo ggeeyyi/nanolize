@@ -44,23 +44,20 @@
   border. Put the layers once in `base.py` as a dict, `NATURE = scatter.plan({...})` (a file in `out/` is not
   handed over and is refused); each builder calls `NATURE.field(name, layer, sources, G, zone=...)`.
 
-**How much grows** (stems per hectare = 10,000 per m2; `spacing` is the least distance, not the mean one).
-*Plantation:* 2,500 planted; unthinned 2,300 at 20 years, 1,400 at 50, 1,050 at 75; thinned 730 at 33, 420 at 48,
-270 at 78 (Forestry Commission yield tables for Sitka spruce, from a summary): 0.45 with `spacing` 1.4 to 1.6 m
-gave 1,470 in a review. *Open old wood:* 270 to 480 (0.11 with 2.4 m gives 480; the sky shows through 100 m of
-it). *Thicket:* thousands; *hedgerow:* 4 to 6 plants a metre in two rows (no source checked). Low plants: `under.mix`.
+**How much grows.** Multiply stems per square metre by 10,000 to get stems per hectare.
+`spacing` sets the minimum distance between plants. For Sitka spruce, a summary of Forestry Commission yield
+tables gives 2,500 planted stems per hectare. Unthinned stands retain roughly 2,300 at age 20, 1,400 at 50 and
+1,050 at 75. Thinned stands can have 730 at 33, 420 at 48 and 270 at 78. For a target of about 1,470
+stems per hectare, try a density of 0.45 with `spacing` of 1.4 to 1.6 m and check the resulting count.
+For open old woods, aim for 270 to 480 stems per hectare. For the upper end, try 0.11 with 2.4 m
+spacing. A thicket can have thousands. For a hedgerow, start with 4 to 6 plants per metre in two rows.
+Use `under.mix` for low plants.
 
-**What it costs** (one H100; a route of 1,220 m in a strip 200 m wide; 15 fields of 34 trees with 160,000 to
-340,000 triangles each, 7 young trees, 88 low plants and stones, 8 scanned rocks and stumps): built in 86 s, a
-file of 570 MB, culled while made (whole fields take more of both); of 5.9 million things the path keeps 1.25
-million. A 4K frame at 128 samples: 224 to 268 s and 7.0 GB of the 80 GB card; without `keep` 1.5 times as long.
-With a course, a paved way, a floor, standing water and rain of the other packages and 144 individual trees:
-440 s (163 to 231 s at 64 samples) and 11.6 GB. Time and instances are the limit: `report()` warns above 2 million.
-`scatter.keep` plays the shot through, three settings of the scene a frame, with all but the camera's carrier
-hidden: for one shot of 960 frames on a stand-in set (a lane of 400 m, 137 objects, one field of cover) 0.9 s,
-where setting those frames plainly took 7.7 s; `scatter.check` 0.3 s. Its time follows the rig that carries the
-camera and the number of fields, not the set: time one build before you judge, and leave the call in when it
-runs long.
+**What it costs.** Cull the fields to the shot path, then check the instance count. `report()` warns above
+2 million. Time a representative build and render with the actual camera, foreground layers and weather.
+`scatter.keep` evaluates the scene three times per frame, hiding everything except the camera carrier.
+Its cost depends on the rig and the number of fields. Allow it to finish and run `scatter.check` again
+if the camera or lens changes.
 
 **Three mistakes that give a rendered landscape away.**
 1. **Even spread.** One density everywhere and the wood starting like a wall. A real edge is graded: mown verge,

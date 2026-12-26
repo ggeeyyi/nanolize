@@ -54,14 +54,13 @@ The same look, shot and frame number always give the same file.
    neighbours, and beads of light run together. `scatter.limit` and `halation.limit` (default 16: four stops above
    a white card) bound the light that is spread. The check counts small bright features before and after.
 
-**What it does not solve.** It does not turn a render into a photograph: surface, light and motion decide that,
-and both explorations found the judgement "photo or CG" unchanged by any finish. `detail_kept` is a number, not
-an eye: look at a 100 % crop. A film that sets `hue_keep` under 1, a coloured `balance` or a strong `halation`
+**Limits.** Surface detail, lighting and motion determine how photographic the shot looks. Inspect
+a 100 % crop alongside `detail_kept`. A film that sets `hue_keep` under 1, a coloured `balance` or a strong `halation`
 tint moves hues on purpose, and the check will say by how much. Distortion and weave resample the whole picture
 (cubic, 16 samples): they cost about a tenth of the fine contrast and most of the time. Grain is statistical, not
 a scan of a stock. Banding of 8-bit skies is not treated except by `dither`.
 
-**Cost.** See SCENE.md for the measured seconds per 4K frame; frames are independent, `--jobs N` runs N at once.
+**Cost.** Time a representative 4K frame with the intended look. Frames are independent, so `--jobs N` can run N at once.
 
 **In a run.** The path is off unless the run's config.json has `film_look` (`"none"`, a path to the film's LOOK.json, or
 the look itself). Then the farm writes the EXR frames and leaves the scene's own lens layer (`filmlook.lens`) out of

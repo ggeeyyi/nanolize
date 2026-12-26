@@ -5,9 +5,8 @@ tell the following about this shot:
 
 @UNTOLD@
 
-The shot has been made since. Decide, as the director of the film, whether it needs words on the picture. Words
-are the last resort: a film says things with pictures, and viewers who were shown frames with and without words
-and asked which looks better chose the frame without words 135 times out of 144.
+The shot has been made since. Decide, as the director of the film, whether it needs words on the picture. Use words
+only when the picture alone cannot convey information the audience needs.
 
 Answer "label" only if all three are true:
 - the audience must know this to follow the film (not: it would be good to know);

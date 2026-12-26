@@ -1,4 +1,4 @@
-"""kit/fitout/wear.py: what a review found stays repaired. Two Blender runs on the CPU, no model, no network.
+"""Regression checks for kit/fitout/wear.py. Two Blender runs on the CPU, no model, no network.
 
   controls (nothing rendered but the questions the module asks Cycles itself):
   nought leaves what is there, and a call that cannot be built leaves the material and the groups as they were;

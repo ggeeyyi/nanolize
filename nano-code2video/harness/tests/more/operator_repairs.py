@@ -1,10 +1,8 @@
-"""Repairs to kit/operate after its second review (2026-12-21), numpy only. Parts 1 to 4 are the reviewer's own
-test; 5 to 8 hold what was repaired beside it. Every part is run, what it measured is printed, and the test
+"""NumPy regression checks for kit/operate. Every part is run, what it measured is printed, and the test
 fails at the end with the list of the parts that did not hold.
 
 1. A switch written as the text "off" (docs/CONFIG.md shows that as the default) is off: no note, no lead paragraph.
-2. An acceleration with a NaN in it is refused with a sentence that counts the rows; before, every later step of
-   trunk and head was NaN and the plan solved without a word.
+2. Report how many acceleration rows contain NaNs and reject them before they affect trunk and head motion.
 3. A hand on a lever's ball is not inside the lever's shaft, the grip's `inside` counts the shaft, and the
    travel to the ball does not pass through it.
 4. A hand that an event sends away from a bar comes back to the place and the roll it had.

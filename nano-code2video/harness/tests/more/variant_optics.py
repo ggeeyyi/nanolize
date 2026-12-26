@@ -1,5 +1,4 @@
-"""What a comparison of two cameras must not miss, and what a mesh view must not leave as it was. (Started from the
-probes of the review of the first version, which read a sample of the frames and the frames only.)
+"""What a comparison of two cameras must not miss, and what a mesh view must not leave as it was.
 
 The comparison (kit/samecam.py), on a take of 960 frames:
   every_frame, frame_2   every frame is read: a camera that is elsewhere at one frame of 960 is found

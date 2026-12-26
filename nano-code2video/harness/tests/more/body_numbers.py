@@ -34,8 +34,8 @@ for n in slit.face_len:                       # cut the web between thumb and in
 slit.loop_vert, slit.face_len = np.array(lv), np.array(fl)
 assert cut > 3 and not slit.closed(), "a hand with the web cut out must not count as one closed skin"
 
-# what a viewer sees: the hand is inside every range, and the hand that judges refused (the asset as extracted,
-# with its own rig) is not: the recorded numbers of that round are what it still measures
+# The adjusted hand should pass the shape checks. The extracted asset is a negative control
+# and must still match its saved measurements.
 now, then = seen.shape(h), seen.shape(H.Hand(anatomy=False))
 assert not seen.failures(now, seen.SHAPE), seen.failures(now, seen.SHAPE)
 refused = seen.failures(then, seen.SHAPE)
@@ -58,8 +58,7 @@ assert any("contact patch" in r for r in seen.failures(seen.posed(h, light), see
 assert not seen.failures(seen.posed(h, firm), seen.POSED) and firm.patch > 2 * seen.posed(h, light)["contact patch / least to see (pressing pads)"]
 for f in (light, firm):
     assert f.limits_ok and f.open <= H.LIMITS["thumb_open"][1]
-# the nails in the baked skin: every digit shows a plate on the back of its fingertip, and maps that lost one
-# (the thumb's, as on the cards of the second judged round) are named
+# Check nail coverage and verify that the test detects a missing thumbnail.
 maps = skin.bake(h, res=512)
 nails = seen.painted(h, maps)
 assert not seen.failures(nails, seen.PAINTED), (seen.failures(nails, seen.PAINTED), nails)

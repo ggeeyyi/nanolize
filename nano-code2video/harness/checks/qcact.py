@@ -69,11 +69,9 @@ CROP_S = 600           # seconds all the crops of one reading may take together;
 NO_SEAT = ('hold', 'still_shot')    # three stills do not show that a picture stands still: no seat is asked about these
 AGAIN_KINDS = ('flash', 'colour_flash')
 SAME_TILE = 0.75       # codes: a frame rendered again is the same picture when no block of it differs by more than this on average
-# Where this comparison may be trusted (the second review of this package, two H100 nodes, Blender 4.5.17, 3840x2160):
-# with samples that do not depend on time (a fixed count, or adaptive sampling without a time limit) two renders of a
-# frame differ by at most 0.0003 codes in the largest block without the denoiser and 0.085 with OIDN. With adaptive
-# sampling under a time limit (3 s in that trial) one render of eight came back at 1.15 with no fault in it: there the
-# comparison can call a good frame another picture, which costs an exchange and a second look and no wrong picture.
+# Fixed sample counts or adaptive sampling without a time limit give more repeatable frames.
+# Time-limited sampling can produce enough variation to trigger a second inspection even
+# when both frames are correct. Allow for this extra work when setting the render budget.
 # The check of a preview (a reel: every k-th frame, 480 wide, a few samples, JPEG). Its noise is not a finding: a
 # place must leave its course by more, and over more of the picture, than in a farm frame; the tests that compare
 # detail and that look for flicker are off, since noise is detail and flickers. Measured in tests/more/qcact_early.py.

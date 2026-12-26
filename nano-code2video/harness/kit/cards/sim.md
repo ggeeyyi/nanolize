@@ -1,10 +1,8 @@
 # sim.md: let gravity place it, then keep only the result
 
-Reviewers keep naming the same tells: "everything stands too tidily", "the cloth is stiff, like a plastic
-model", "nothing hangs or sags", "the steam looks like cotton wool", "the wontons look like plastic". Each is
-what a hand-placed scene looks like, and each goes away when gravity does the placing. `~/kit/sim.py` runs a
-short physics simulation while you build (seconds), then bakes what came out into plain data and removes the
-simulation. Nothing in the saved file needs physics, a cache or Python, so it renders on the farm as it is.
+Let gravity settle loose objects, pull cloth into folds and shape soft surfaces. `~/kit/sim.py` runs a
+short simulation during the build, bakes the result into plain data and removes the simulation. The saved
+file needs no live physics, external simulation cache or Python to render on the farm.
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import sim
 
@@ -66,10 +64,9 @@ nothing; a street, a workshop, a hangar or a ship without hanging lines reads as
 of it is gathered and pinched behind the lump, and the wet sheet clings and sags; every seed gives another
 wonton. The material is physical instead of painted: more than half of the light goes through the sheet, the
 filling is a real object inside (meat-coloured lumps, green and orange specks), and thin folds glow against a
-back light. Seen in the test picture (two on a plate, 4K): a pleated neck, a thin frilled tail that lets the
-light through, wrinkles along the body and wet highlights: it reads as boiled dough, not plastic. The filling
-shows only as a faint tint with the defaults; for more of it raise `clarity` in `sim.skin(...)` from .62 towards
-.8 or give `sim.filling` a darker colour, and look at a crop (neither was tried). Use it INSTEAD of
+back light. Inspect a crop for a pleated neck, translucent edges, wrinkles and wet highlights. If the
+filling is too faint, try raising `clarity` in `sim.skin(...)` from .62 towards .8 or darkening
+`sim.filling`. Check the result in your lighting. Prefer `sim.soft_wrap` to
 `craft.wonton` wherever a camera comes nearer than a metre; `craft.wonton` (no simulation, instant) is enough
 for the bowls at the back. Rules that decide whether it reads as food: put a lamp behind and to the side (the
 glow through the folds is the whole effect); give the scene 8 or more transmission bounces; simulate three or
@@ -81,15 +78,13 @@ attribute) if you want the older, more opaque look; `craft.broth`, `craft.liquid
 **Air: `plume`, `beam`.** `plume` is a thin volume made of filaments that rise, curl and thin out (noise that
 moves with Scene Time: no cache). It scatters forward: put a lamp BEHIND it, seen from the camera, and keep
 what is behind it dark; lit from the front it nearly vanishes, as real steam does. `kind='smoke'` for incense,
-a cigarette, a chimney (it is also seen in front light). In the test picture the first setting gave filaments
-but a dense white column that ended in a flat top; the default was then halved and its fade to the top made
-stronger, and that setting has NOT been seen in a picture. So look at a crop and set `density` yourself (about
-.4 over a cup, 1 over a pot, 2 over a steamer); if it is white with a hard outline, it is too dense: that is
-the cotton wool. `beam` makes a spot lamp, a cone of haze
-exactly where the light is (a tenth of the cost of a room full of haze) and drifting dust motes. Use it only
-in a dark place where this spot is the main light: the haze scatters every light, and in the bright test scene
-the cone showed as a flat grey wedge with a visible end. Lower `haze` (default .10) before anything else. Both are volumes and cost render time in proportion to the frame area they
-cover; one or two per shot, placed where the shot looks.
+a cigarette or a chimney also works in front light. Check the top of the plume in a crop. Try `density`
+around .4 over a cup, 1 over a pot or 2 over a steamer. Lower it if the plume has a hard white outline.
+
+`beam` creates a spot lamp, a local cone of haze and drifting dust motes. Use it in a dark place where
+the spot is the main light. If other lights reveal the edge of the cone, lower `haze` (default .10).
+Both volumes cost render time in proportion to their coverage. Place one or two per shot where the
+camera can see them.
 
 **Falling: `rain`, `drips`, `sparks`.** Geometry Nodes that read Scene Time; endless, each drop with its own
 rhythm. A falling drop is recorded as a streak, and the functions draw streaks. Rain is seen only against the

@@ -26,8 +26,7 @@ light it either: two lighting sessions are doing that at this moment and you do 
    `finish()` and say so in `SET.md`.
 
 Do not tidy. A stool that lies on its side, a crooked sign, stains, mismatched colours, things left on the
-ground are there on purpose: the last film was marked down because everything stood in line and matched. Remove
-or move a thing only when it intersects, floats or blocks a camera.
+ground are there on purpose. Remove or move a thing only when it intersects, floats or blocks a camera.
 <!--DATA-->
 
 The things the block `data` of `contracts.json` names are moved by the simulation in `out/data/`: `build.py`

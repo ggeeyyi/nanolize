@@ -1,9 +1,9 @@
 # Card: food and liquids seen close
 
-For whoever builds food, drink or anything wet that a camera comes close to. Reviewers of the last film said of the
-bowl in the close shot: "plastic", "glazed porcelain dumplings", "black soup". Everything below was built, rendered
-and looked at on this machine at 100 %; the helpers are in `~/kit/craft.py` (`import sys;
-sys.path.insert(0, "/home/c2v/kit"); import craft`). The calls below are the whole recipe of the test bowl.
+For food, drinks and wet surfaces seen close, check how light passes through thin edges and reflects off
+uneven surfaces. Inspect a 100 % crop. The examples below use `~/kit/craft.py`.
+
+    import sys; sys.path.insert(0, "/home/c2v/kit"); import craft
 
 ## Why food reads as plastic, and what real food has
 
@@ -72,16 +72,16 @@ One H100, the test bowl (6 wontons, 345 000 faces, steam), Cycles with the denoi
   instead of three 15 %. Oil eyes, ripple, meniscus, flecks and drops: nothing measurable.
 - **Steam** reads only against something darker than itself and lit from behind or the side. Seen from above over
   a white bowl it is invisible and still costs its share: then leave it out, or lower the camera. Density 2 to 3
-  for a column the width of a bowl (5 was a solid white cone).
+  for a column the width of a bowl. If the steam forms a solid cone, lower the density.
 - **Light**: a soft lamp behind and to one side (thin edges glow, steam reads), a weak cool fill from the camera's
   side, one small bare bulb for the sharp highlights that say "wet". Keep the big lamp out of the direction in
-  which the liquid mirrors it to the camera: we had half the soup as a white sheet that read as milk.
+  which the liquid mirrors it to the camera. A broad white reflection can obscure the broth.
 - **Focus**: at 35 cm with a 70 mm lens, f/4 holds about one centimetre, the head of one wonton; f/2 holds 3 mm
   and the bowl turns to mush. Use f/4 to f/5.6 and focus on the nearest head, not on the centre of the bowl.
 
-## Mistakes we made, so that you do not
+## Troubleshooting close-ups
 
-- **Porcelain wontons**: a smooth coat (roughness 0.07) on a smooth shape. Fixed by a rough wrinkled coat.
+- **Porcelain wontons**: a smooth coat (roughness 0.07) on a smooth shape. Increase roughness and add wrinkles.
 - **Black soup**: shadow rays tinted on top of the absorption, density 22 per metre. Leave the tint to the volume
   (10 per metre for a broth), keep 8 transparent bounces, and check that the bottom of the bowl is visible.
 - **A tail through the porcelain**: a wonton near the wall, its tail pointing out. `tuck()`.

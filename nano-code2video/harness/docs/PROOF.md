@@ -108,9 +108,8 @@ file's objects, a shift in the compositor for one) is seen only as lost agreemen
 own motion a region no longer follows; below that it cannot be told from the tracker's own error. Every
 frame of the shot is read (a finished run: all the farm's frames, each held to its receipt and to the digest of
 the saved file the plan names); where fewer are read (a burst, a reel that was cut short) the sentence names the
-frames and says SAMPLED. On honest renders of the test scene the regions that follow had an agreement of 0.94 to
-0.995, a size of 0.96 to 1.05 and a lag within 0.03 frames; the limits above are set from those and from made-up
-frames, not from a production's footage.
+frames and says SAMPLED. The thresholds above were calibrated on a test scene and synthetic frames.
+Check their suitability for your production footage before relying on the verdict.
 
 **The camera by itself.** Between the saved file and the data nothing has to be measured: `kit/prooftrack.py`
 follows 25 points that stand still far away, and the camera's place, once as the file has them and once as the
@@ -195,7 +194,7 @@ bar for each gauge, and a lane of event ticks with their kinds. Alone it is 1920
 band under the film (1920 x 480) or a panel right of it, joined with the film's own sound. Frame f of a shot with
 N frames of earlier shots before it is the moment (N + f - 1) / fps of the scene (`--frames-before N`); where the
 data does not reach, the curves end and the value shows `-`. No plotting library: `kit/telemetry.py` draws into
-numpy pictures and writes PNG itself; ffmpeg only encodes. 960 frames of 1920 x 1080 took 13 s on 8 cores.
+NumPy arrays and writes PNG files. FFmpeg encodes the video.
 
 ## In a scene
 

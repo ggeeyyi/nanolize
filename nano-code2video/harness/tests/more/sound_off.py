@@ -1,14 +1,10 @@
-"""Without config `sound`, and with "ambience", a scene is byte for byte the scene it was before the sound that
-follows the picture existed; and what that sound cannot do yet is refused with a sentence when the scheduler starts.
+"""Check that omitting the sound setting and selecting "ambience" give the same scene.
 
     python sound_off.py TREE        exit 0 = pass
-The fake scene (_scene.py, the healthy case, every frame rendered) runs once without the key and once with
-"sound": "ambience". Compared: every task of the journal (name, kind, GPUs, minutes, command, read-only folders),
-every prompt, the bytes of every file a task was given, the keys of every stage record, the film's sound record and
-the bytes of the sound. The prompts are also held against a number taken on the tree before this package: the
-SHA-256 over name, NUL, prompt, NUL of all 154 tasks in the order of their names
-(dev/astra/path_sound/work/out/recipes/ambience.py, run on the unchanged tree). A package that changes a prompt of a
-scene that does not use it changes this number.
+
+Run the simulated scene twice. Compare the task journals, prompts, input files, stage keys,
+sound records and audio bytes. Check the prompts against the reviewed reference digest. It
+covers all 154 tasks in name order, with each name and prompt followed by a NUL byte.
 """
 import hashlib
 import json
@@ -22,7 +18,7 @@ sys.path.insert(0, str(tree))
 from _sound import end, rd, scene, sha, true  # noqa: E402
 
 root = Path(tempfile.mkdtemp(prefix='sound_off-'))
-BEFORE = '1b7ecf49cac11458023e20a3af5f902e241594dbf2a545256e32cefee9cf2037'
+EXPECTED_PROMPTS = '75944c0c67b2b90450146d1b3e5818b564361a02fea6d10b1c95205cedc0f2fb'
 VOLATILE = ('deadline', 'hard', 'born', 'question')
 
 
@@ -68,7 +64,7 @@ true('the one sound session of stage 2 is there, and nothing of the late sound',
      and not [k for k in a if k.startswith('task snd') and k != 'task snd'] and a['sound files'] == ['sound/ambience.wav']
      and 'sound_follow' not in rd(root / 'absent/stage/7-film.json') and a['film sound']['ok'], a['sound files'])
 true('no prompt carries a mark or a word of the late sound', not [n for n, v in pa.items() if b'SOUNDLATE' in v or b'SOUNDAMB' in v or b'sound session beside the farm' in v])
-true('the prompts are the ones of the tree before this package: %d tasks, %s' % (len(pa), da[:16]), len(pa) == 154 and da == db == BEFORE, (len(pa), da))
+true('prompts match the reference digest: %d tasks, %s' % (len(pa), da[:16]), len(pa) == 154 and da == db == EXPECTED_PROMPTS, (len(pa), da))
 
 print('--- what is not made yet is refused when the scheduler starts')
 CASES = [('a word that is no mode', dict(sound='loud'), 'has to be "ambience" or "follow"'),

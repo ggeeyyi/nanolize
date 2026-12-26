@@ -49,9 +49,8 @@ first plain version; the simulated one replaces it after your round, with the sa
 You have @BUILD_MIN@ minutes (`timeleft` shows what is left). At the deadline `region_@LID@.py` is collected as it
 is, finished or not, and it is also copied to the lighting sessions every half minute while you work. So keep it
 in a working state from early on, and work in passes: first every thing of your lists present in simple form,
-then @PASS2@, for as long as you have time. In the last film every builder handed in three to
-seven minutes early; do not: the time you leave is detail the film does not have. Stop changing the file 2
-minutes before the end.
+then @PASS2@. Use the available time to refine visible details. Stop changing the file 2 minutes before
+the end.
 
 After this round there is a second one: a fresh session gets your module, pictures of your package through the
 cameras at 4K, and a reviewer's notes, and continues your work. Write the module so that somebody else can

@@ -1,11 +1,9 @@
 # people: distant and middle-distance figures that move like people
 
 **Size limit: between 40 and 250 pixels of figure height on a 2160-line frame** (2 % to 12 % of the frame
-height). Tested by blind vote at 91 to 194 px (108:0 over the same shot without people). Above 250 px the
-tube limbs, the mitt hands, the missing face and the absence of cloth folds show: do not use the kit there.
-Under 40 px a figure is a few pixels of colour (one at 69 x 60 px read as a dark blob with a head).
-**Close hands, faces and bodies are out of its scope**: a hand that fills the frame needs a different tool,
-and in a blind comparison a hand-built close hand beat a generated one 12:0.
+height). Above 250 px the simple limbs, mitten hands, missing faces and lack of cloth folds become visible.
+Below 40 px the silhouette may be hard to read. **Close hands, faces and bodies are out of scope.**
+Choose a detailed rig for a close-up.
 `people.py check` measures every figure in the saved shot and fails the shot above the limit.
 Size on screen: pixels = focal length in pixels x 1.76 / distance. At 35 mm on 4K: 200 px at 32 m, 100 px at 65 m.
 
@@ -33,25 +31,20 @@ shots each role appears in, and the clothes' colours from the film's bible (see 
   by hand or stretch a path so that he "arrives on time": change the start point or the speed range.
 - Corners of a path are rounded to arcs of 6 m radius (`"corner_radius"` of a role changes it; where the
   stretches beside a corner are short the arc is tighter). The whole figure turns about its middle, so a
-  planted foot is dragged in a bend. Worst slide measured on three clips: straight 6 to 10 mm; turning
-  radius 9 m 15 mm, 6 m 17 mm (20 mm for a tall, fast figure), 4 m 22 mm, 2.5 m 33 mm, 1.5 m 55 mm. Give
-  paths wide bends, or let a figure that must turn sharply be small in the picture.
+  planted foot can slide in a bend. Use wide bends and check the feet at the intended camera distance.
+  For a tight turn, reduce the projected size of the figure and check the slide limits below.
 - Each figure gets its own clip (while the library has more), phase, speed, height (1.62 to 1.86 m), outline
   (build, shoulders, hips, head) and clothes; a figure that would read as a copy of another is drawn again.
   Two figures in step with one silhouette are the first thing a viewer sees.
 - **Lights.** Lamps with a receiver set ignore every object that is not in it: a new figure next to a lit
-  wall gets bounced light only and renders far too dark, nearly black indoors (found in two separate
-  explorations; measured here in open sun: a sixth of the light; a quarter of the archived scenes use such
-  lamps). `add` puts each figure into the receiver and blocker sets of the ground it stands on. If nothing is
-  under a figure, it stops and asks for `figures.link_lights(parts, like=<object>)`.
+  wall may receive only bounced light and appear nearly black. `add` puts each figure into the receiver and
+  blocker sets of the ground it stands on. If nothing is under a figure, it stops and asks for
+  `figures.link_lights(parts, like=<object>)`.
 - If any figure cannot be built, the ones already made are removed again: no half crowd is left in the file.
 
-**Props and light.** A small glowing thing in a hand (a lamp lens, a screen) is there to be seen: make it
-`figures.camera_only(prop)`. As a light source a 5 cm emitter made every 4K frame of a full set 34 % slower.
-Measured here: the camera sees the prop as bright as before, and the light it throws on the figure falls to
-a thousandth.
-If it must light something, add a small lamp object for that. Keep cloth albedo under 0.5: pale clothes under a
-strong lamp become the brightest thing in a dark frame.
+**Props and light.** Use `figures.camera_only(prop)` for a glowing prop such as a lamp lens or a screen.
+The camera still sees the glow. If the prop must illuminate a surface, add a small lamp object. Keep
+cloth albedo under 0.5 so that a brightly lit figure does not overwhelm a dark frame.
 
 **Checks to run** (the last is the one that counts: it runs on the saved shot, with that shot's camera and
 frames, not on the set at build time).
@@ -65,13 +58,12 @@ frames, not on the set at build time).
 3. Two figures whose paths cross merge into one blob for some frames: look at the first and last frame of
    each and move a path.
 
-**Cost**: 7,100 to 7,750 triangles per figure (measured here and in the exploration); eight figures added
-1.2 % to a 5.0 M triangle set and nothing measurable to the render time; building four figures and checking
-them takes a few seconds on a CPU node.
+**Cost.** Budget about 7,100 to 7,750 triangles per figure. Measure render time on a representative
+frame with the intended crowd size and lighting.
 
 **The library** lies outside the tree (`~/assets/mocap`: clips, their licence manifest, recipes, baked
 actions) and is made with `~/kit/people/library.py`. A clip without a licence record is not baked. One-shot
 actions end (the figure holds its last pose): start them so that they fill the shot.
 
-**Not in this kit:** carrying a load between two figures, pushing a cart, climbing stairs (the exploration
-had them; they were not ported because they are not covered by a test here), faces, fingers, cloth.
+**Unsupported.** The kit does not model two figures carrying a shared load, pushing a cart, climbing
+stairs, individual fingers, facial features or cloth deformation.

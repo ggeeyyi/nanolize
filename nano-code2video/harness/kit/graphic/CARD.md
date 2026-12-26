@@ -1,15 +1,11 @@
 # graphic: a 2D design sequence, drawn by a page and painted on CPU
 
-**When.** Only for a scene the director marked `graphic` with the one thing the audience must know and the
-film's pictures cannot say (how something works, where and when we are, a quantity). Not for decoration and
-not as a default: asked only "which frame looks better", viewers chose the plain frame 135:9 over the same
-frame with graphics; asked "do you understand more", they chose the graphics 72:0. A design earns its place by
-what it explains.
+**When.** Use a design sequence only for a scene the director marked `graphic`. It should explain a fact
+the viewer needs and the surrounding shots cannot convey, such as how something works, a place, a date or
+a quantity.
 
-**Why a page.** Four ways of making the same sequence were compared blind: the page painted by a browser was
-preferred in 93 % of its pairings, the same built and rendered in Blender in 68 %. The page gives exact type
-and vector edges at any size and needs no GPU: 480 frames at 3840 x 2160 took 29 minutes on CPU cores, and a
-simple page paints a 4K frame in 0.5 to 1 s on a CPU node of this cluster, inside the session sandbox.
+**Why a page.** A headless browser paints type and vector graphics at the requested resolution on the
+CPU. Time representative frames at the target size to estimate the cost of the sequence.
 
 **The one rule that makes it work.** Every frame is drawn from its number alone (`index.html?f=37&shot=S1`):
 no clock, no CSS animation or transition, no random number, no file from the network. Then frames can be

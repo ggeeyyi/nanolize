@@ -1,23 +1,19 @@
 ## The farm: what its frames cost, when it opens, and extra frames
 
-This page is for whoever runs a pool or changes the scheduler, the node supply or the render worker. It is not a
-prompt: no session reads it. Everything here is a mechanism of the farm, not a rule about one film.
+Use this guide to estimate GPU demand, schedule workers and request extra frames for editing.
 
 | config key | default | what it does |
 |---|---|---|
 | `handle` | `0` | extra frames to render before the first and after the last frame of every shot (0: none; at most 48). A shot's own `handle` in `contracts.json` wins. Not for a scene that renders chosen frames (`farm_frames`) |
-| `farm_order` | `"spread"` | the order a shot's chunks are taken in: `"spread"`, or `"name"` as it was |
+| `farm_order` | `"spread"` | How workers select chunks within a shot. Use `"name"` for filename order. |
 
-Without `handle`, `farm/plan.json` and the chunks in `farm/todo/` are what they always were, key for key and
-byte for byte (`tests/more/farm_same.py`). The price is kept beside the plan, in three files.
+The scheduler stores timing estimates separately from `farm/plan.json` and the chunks in `farm/todo/`.
 
 ### What a frame costs (`common/farmprice.py`)
 
-The plan's `expect_s` is the lock check's estimate, which extrapolates from 16 and 48 samples and is capped at the
-size budget: for nearly every shot it *is* the budget. Over the 46 archived farms that rendered whole shots
-(12,669 frames) it was off by 105 % (340 GPU hours planned, 166 used). The same check, and the finish, also render
-the middle frame of the very file the farm renders, at final settings, and store the time (`mid_frame_s`). That
-number was off by 11 %. A price is therefore taken from the best source there is:
+The lock check estimates `expect_s` from renders at 16 and 48 samples, capped at the shot's size budget.
+A middle frame rendered at final settings gives a more direct estimate. As completed frames arrive, their
+actual render times take priority. The scheduler uses the following sources in order.
 
 | source | what it is |
 |---|---|
@@ -29,33 +25,22 @@ number was off by 11 %. A price is therefore taken from the best source there is
 | `estimate` | the lock check's `timing.est_frame_s` (the plan's `expect_s`) |
 | `budget` | the size budget |
 
-*The lock's own frame.* A lock renders its stills sharp for the judges, so the time of its middle still leaves
-out what the motion blur costs on the farm. The lock therefore renders the middle frame once more as the file is
-saved, writes nothing and shows it to nobody, and records the time (`farm_frame: {seconds, by: frame}`; `by: still`
-where the file has no blur and the still is that frame already). That is one frame's render per lock, at most the
-shot's budget; the 236 lock checks of the archive's real runs used 211 s at the median and 491 s at most of their
-960 s. A check that has already run two budgets and three minutes leaves the frame out (`by: no time`), and one
-where it fails goes on (`by: failed`): it is no rule of the lock and no judge sees it. Such a shot is priced from
-the still, as a floor, until the finish stage or the farm's first frames say more. The 11 % above was measured on
-the archive, whose locks timed the middle frame with its blur: `timed` is that measurement again. What the blur
-costs can be read from any new lock: `farm_frame.seconds` over `mid_frame_s`.
+The judges see sharp stills. When the saved file uses motion blur, the lock check also times the middle
+frame with blur enabled. It records `farm_frame.seconds` and `by: frame` without saving another image.
+With blur disabled, the still supplies the timing directly (`by: still`). The extra render is skipped after
+two frame budgets plus three minutes (`by: no time`). If it fails (`by: failed`), the lock can still pass.
+In either case the sharp still gives a lower bound until better measurements arrive.
 
-While the farm runs the scheduler reads the receipts every minute and prices again. Three things keep that honest,
-each found by replaying the archive (`tests/more/farm_replay.py`, numbers printed by the test):
+The scheduler updates its estimates every minute from the frame receipts.
 
-- *Frames begun together.* Of frames begun at the same time the quick ones come back first, so the mean of what
-  has come back runs low (30 % low on a farm of 63 workers). Only the frames begun before the earliest frame still
-  being rendered are averaged; a shot needs 4 of them, the scene 8 before its ratio is used for the other shots.
-- *Spread chunks.* The first frames of a shot say little about its last ones (7.4 % off against 0.6 % for a tenth
-  of the frames spread over the shot). Every second chunk of a shot is taken first, in an order that reaches over
-  the whole shot at once; then the others as numbered, so that the last chunks out are neighbours and end
-  together. The plan and the chunks are the same; only the order of taking them differs.
-- *Frames in flight.* A frame being rendered is counted with what is left of its price, never below a quarter.
+- **Completed frames.** Fast frames finish first. To reduce this bias, the scheduler averages only frames
+  started before the oldest frame still rendering. It needs four qualifying frames for a shot or eight for
+  a scene before using those measurements.
+- **Chunk order.** The default `spread` order samples alternate chunks across the whole shot, then fills
+  the gaps in sequence. This helps the scheduler account for changes in scene complexity.
+- **Frames in progress.** The estimate retains at least a quarter of each frame's expected cost until it finishes.
 
-With these, the price of the frames nobody has begun is off by 4.7 % when a tenth of the frames are back and by
-2 to 3 % from a quarter on (frame-weighted, 27 farms of 200 frames or more), and the GPU time the farm still asks
-for by 4 % and 2 to 3 %. The worst single farm stays near 20 to 30 %, and a farm can be priced low by about that
-much: whoever orders nodes from these numbers should keep a margin.
+Allow extra capacity for shots with variable render times, especially while few frames have finished.
 
 Chunk names keep the plan's price in whole seconds (`g05_c0123_e00180.json`; a one-frame tail at 0.3 s a frame is
 named `e00000`). A name is not a price: with `farm/price.json` a chunk costs its frames times the price of now,
@@ -87,12 +72,7 @@ limit that this run's shot authors used (never less than half), plus the slowest
 stage waits for its last task), plus, when there is a finish stage, one lock check of middle length. At the end
 of the fix stage: one lock check of middle length for the finish. After the finish and with the plan: now
 (`source.at: now`). A run that has measured nothing goes by the limits as before.
-Over the 20 archived runs that reached their farm through real sessions, the limits said at the end of the shot
-stage that the farm would open 3.2 minutes later than it did on average (5.7 early to 11.0 late; more than 2
-minutes late for 13 runs); measured, 0.9 minutes earlier on average (4.2 early to 5.3 late; more than 2 minutes
-late for 4). At the end of the fix stage: 3.9 minutes late on average before, 0.1 early now. An early order
-costs idle GPU minutes and a late one the wait in the queue, so nothing is added for safety
-(`tests/more/farm_replay.py`, part 3; the fixture is made by `tests/data/farm_collect.py --opening`).
+The forecast includes no safety margin. Early orders can leave GPUs idle, while late orders may delay rendering.
 
 `RUN/farm_need.json`, from the opening on, rewritten every minute, whether frames arrive or not (the supply
 takes a figure that is more than five minutes older than the newest frame as an upper limit only).
@@ -117,8 +97,7 @@ seconds of the frames that are not back at the price of now, for a caller that d
 
 The film's event file (`records.py`) gets a line `forecast` for every forecast written (`stage`, `gpu_hours`,
 `at`, `frames`, `source`) and a line `price` when the farm opens (`what: open`) and whenever the price of the whole
-farm moves by more than 5 % (`what: again`, with `now_gpu_hours` and `remaining_gpu_hours`), so that the next
-replay of the estimate needs no archaeology.
+farm moves by more than 5 % (`what: again`, with `now_gpu_hours` and `remaining_gpu_hours`).
 
 The record of stage `6-farm` gains `price`: the plan's, the opening and the real GPU hours, per shot the plan's,
 the opening and the real seconds per frame, the two errors, and `priced_low`, the shots that cost more than their
@@ -157,13 +136,10 @@ of the farm are about the shot's own frames only.
 - *What came.* `farm/handles/gNN.json` says how a shot's extra frames ended; `fq.handles(farm)` gives, per shot,
   `asked`, `have` (on both sides, counted from the shot), `frames` and `ended`; the record of `7-film` carries it
   as `handles` (more may come after the scene has ended), the record of `6-farm` what was asked as `handle`.
-- *What authors must know.* A shot whose keys lie on frames 1 and N only gets no extra frames. Of 68 archived shot
-  files, 55 go on moving one frame outside the shot at both ends, 6 at one end, 7 at neither; four frames out, a
-  third of the moving cameras have stopped. The authors of a shot with a handle are therefore told, in one
-  sentence, that its motion must continue H frames beyond both ends (`roles/SHOT.md`, `FIX.md` and `SOLO.md`,
-  between the marks of the tag `HANDLE`, which `sched.role` keeps only when the shot's handle is above 0). With
-  `handle: 0` no prompt changes by a byte.
+- *Animation.* Extend object and camera motion by `H` frames at both ends. Keying only frames 1 through N
+  can leave a frozen image outside the shot and cause handles to be rejected. The shot, fix and solo roles
+  receive this instruction when the shot requests handles.
 
-`node/agent.py` sends GPUs only to a farm with chunks in `todo/`, and that stays so (see *Spare time only*).
-`pool/supply.py` reads the plan's `expect_s` for an open farm;
-`remaining_gpu_hours` of `farm_need.json` is the number to read instead.
+The node agent assigns GPUs only to farms with work in `todo/`. For an open farm, the supply
+uses `remaining_gpu_hours` from `farm_need.json` when available and falls back to `expect_s` from
+the plan. A stale estimate can only reduce the planned demand.

@@ -27,8 +27,7 @@ Your direction: **@DIRECTION@**
   three-quarters gives volume. Horizon level unless the tilt means something.
 - A move with a start, a reason and an end (it reveals something, follows something, or settles on the subject),
   slow enough for the length of the shot, eased at both ends; or no move at all. No orbiting for its own sake.
-- Air: empty or quiet areas are part of the frame. The last films were marked down for frames filled edge to
-  edge with things of equal weight.
+- Leave some quiet space around the subject. Avoid filling the frame with objects of equal visual weight.
 - The reviewers judge the middle frame of each shot. The first and the last frame must also hold.
 
 ## The limits

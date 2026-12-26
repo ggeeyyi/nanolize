@@ -35,8 +35,7 @@
   keyframes (with cyclic or noise F-curve modifiers for endless motion), animated node values, Geometry Nodes
   that read Scene Time.
 - `~/kit/` is read-only and holds what is given to you:
-  - `~/kit/cards/*.md`: short craft cards, each one or two screens, written from measurements on this machine and
-    from the reviews of earlier films. Your task says which ones are yours; reading one takes a minute.
+  - `~/kit/cards/*.md`: short craft cards, each one or two screens. Read the ones your task calls for.
   - `~/kit/craft.py` and `~/kit/filmlook.py`: small tested libraries that go with the cards (surfaces, motion,
     food and liquids; air, lens, grade, sampling). Read the header of the file, call a function, then look at
     a crop. What they make is stored in the scene and survives saving and the farm.

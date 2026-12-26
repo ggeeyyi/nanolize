@@ -150,8 +150,7 @@ any case is each shot's `intent`, `subject`, `size`, `must_see` and length: get 
    - `seen`: from how close each camera sees the package: `near` (under 3 m), `mid`, `far` (over 10 m) or `no`.
 <!--DENSITY-->
    - `inventory`: every kind of thing the package must contain, with a count. Counts are data: the builder is
-     checked against them. In the last film the builders delivered six times what their lead asked for, so the
-     lists were the limit, not the builders: ask for three times what feels generous. As a starting point: at
+     checked against them. Ask for three times what feels generous. As a starting point, include at
      least 40 large or medium things per package; small things on every surface that can carry them (shelves
      with more than 8 per level); things that give scale (railings, cables, pipes, window bars, switches, screws).
      A `near` package needs things down to a centimetre (crumbs, thread, coins, bottle caps); a `far` one needs
@@ -163,8 +162,7 @@ any case is each shot's `intent`, `subject`, `size`, `must_see` and length: get 
      place holds. Be generous where a camera comes `near` and where the story happens: things down to a
      centimetre (crumbs, thread, coins, bottle caps, screws, labels), things that give scale (railings, cables,
      pipes, switches). Be sparing where a camera only passes, and say in the brief which areas must stay quiet
-     or bare so that the subject of a frame has air around it: in the last films every package was filled as if
-     it were the subject, and the frames lost for it. A `far` package needs variety of silhouette and of lit
+     or bare so that the subject of a frame has air around it. A `far` package needs variety of silhouette and of lit
      and unlit openings rather than small parts.
 <!--/FRAMEFIRST-->
    - `disorder`: at least 8 kinds per package, with counts: what is out of line, worn, broken, mended, dirty,

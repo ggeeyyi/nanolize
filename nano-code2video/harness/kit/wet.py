@@ -3,11 +3,9 @@ surfaces, in the air in front of a camera that moves. Blender 4.5, bpy + numpy (
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import wet
 
-Reviewers of earlier films wrote "wet ground shines too evenly" and "rain looks pasted on". Both are what water
-looks like when it is a property of a material or a layer over the picture. Here it is a thing with causes: drops
-arrive at the rate and from the side the rain and the pane's own speed give, they grow, run, are pushed and are
-swept; water stands where the ground is low and nowhere else; a surface is wet by what it is made of and by where
-it lies. Everything is worked out once while the scene is built (plain numpy, the same result for the same seed)
+The rain direction and pane velocity determine how drops arrive on the glass. Drops merge, run and
+respond to the wiper. Water collects in low areas of the ground, and surface wetness varies with
+material and exposure. The scene builder computes the result once in NumPy with a repeatable seed
 and put into the file as plain data: points with attributes, Geometry Nodes that read Scene Time, keyed node
 values, packed pictures. No physics, no cache, nothing that needs Python (the one driver, in veil(), reads the
 shutter from the render settings and is no script). See cards/wet.md.

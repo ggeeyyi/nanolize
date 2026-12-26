@@ -14,8 +14,7 @@ pass a look-development artist makes over a finished set: every surface the came
 surface of that kind has, and the surfaces of the place belong to one place.
 
 Read `~/kit/cards/real.md` first@ASSET_CARD@. Then look at the frames and the crops before you write anything, and
-list, largest area in the frame first, the surfaces that give the picture away as a render. The reviews of the
-last films named these most often:
+list, largest area in the frame first, the surfaces that give the picture away as a render. Check for these faults.
 
 - surfaces of one flat colour and one roughness over a large area (walls, floors, table tops, hulls, cloth);
 - edges that are perfectly sharp and perfectly clean; no wear where hands, feet, water or wheels go;

@@ -1,10 +1,9 @@
 
 ## You hold the subject of the close shot (version `@CAND@`)
 
-`@ID@` is what the close shot `@SID@` looks at, from a few tens of centimetres, for @DURATION@, at @RES@. In the
-last film this was the weakest picture: the reviewers called the food "a plastic model", with folds "too hard
-and too bright", pieces "all the same size" and a gloss "too even". Everything above still applies; this section
-says where your time goes.
+`@ID@` is what the close shot `@SID@` looks at, from a few tens of centimetres, for @DURATION@, at @RES@.
+At this distance, repeated shapes, rigid folds and uniform gloss are easy to see. Inspect the material and
+the silhouette at full size. Everything above still applies.
 
 Two sessions work on this package at the same time, each on its own; one of them is a different model. When both
 are done, frame @MIDF@ of `@SID@` is rendered with each version and judges who know nothing about either

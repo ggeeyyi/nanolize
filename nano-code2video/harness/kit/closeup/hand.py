@@ -130,8 +130,7 @@ class Hand:
     """Rest data of one hand and its kinematics. All coordinates are in the hand's own frame."""
 
     def __init__(self, path=None, side="L", length=None, anatomy=True):
-        """anatomy=False gives the asset as it was extracted (the hand of the first judged round): its thumb turns
-        about a joint in the middle of the ball of the thumb and its digits are slimmer; kept for comparison."""
+        """Use anatomy=False for the extracted asset with its original thumb pivot and slimmer digits."""
         d = np.load(find_asset(path))
         self.side = "R" if str(side).upper().startswith("R") else "L"
         self.bones = [str(b) for b in d["bones"]]
@@ -1180,7 +1179,7 @@ def follow(hand, first, moves, move_root=True, iters=12, avoid=None):
 def selftest(path=None, verbose=True):
     """Numbers only. Returns (ok, lines). Besides the rig and the fits it holds the hand and every fitted grip
     against what a viewer sees (`seen.py`): the shape at rest, the nails in the baked skin, how far the thumb
-    opens, the patch under each pressing pad. The asset as it was extracted, which judges refused, must fail that."""
+    opens and the patch under each pressing pad. The unmodified asset is a negative control."""
     try:
         from . import seen
     except ImportError:
@@ -1192,14 +1191,14 @@ def selftest(path=None, verbose=True):
         lines.append(("ok   " if good else "FAIL ") + text)
     q = seen.shape(Hand(path))
     for name, (lo, hi, _) in seen.SHAPE.items():
-        say((lo is None or q[name] >= lo) and (hi is None or q[name] <= hi), "seen: %s = %.2f (%s to %s; first round %.2f)" % (
+        say((lo is None or q[name] >= lo) and (hi is None or q[name] <= hi), "seen: %s = %.2f (%s to %s; baseline %.2f)" % (
             name, q[name], "-" if lo is None else "%g" % lo, "-" if hi is None else "%g" % hi, seen.FIRST_ROUND[name]))
     q = seen.painted(Hand(path))
     for name, (lo, hi, _) in seen.PAINTED.items():
-        say((lo is None or q[name] >= lo) and (hi is None or q[name] <= hi), "seen: %s = %.2f (%s to %s; first round %.2f)" % (
+        say((lo is None or q[name] >= lo) and (hi is None or q[name] <= hi), "seen: %s = %.2f (%s to %s; baseline %.2f)" % (
             name, q[name], "-" if lo is None else "%g" % lo, "-" if hi is None else "%g" % hi, seen.FIRST_ROUND[name]))
     refused = seen.failures(seen.shape(Hand(path, anatomy=False)), seen.SHAPE)
-    say(len(refused) >= 5, "seen: the asset as extracted (the hand judges refused) is outside %d of %d ranges" % (len(refused), len(seen.SHAPE)))
+    say(len(refused) >= 5, "seen: the unmodified asset is outside %d of %d ranges" % (len(refused), len(seen.SHAPE)))
     for side in ("L", "R"):
         h = Hand(path, side=side)
         if side == "L":

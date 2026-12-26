@@ -1,16 +1,14 @@
-"""Water (kit/wet.py): two things a short proof does not show and the long shot does (from the second review of
-ab45936, where both fail).
+"""Checks for rain density, veil transmission, drop trails and surface sheen in kit/wet.py.
 
 Without Blender: the same pane in the same rain gets drops of the same sizes at the same rate whether the shot
-lasts one second or eight, a raked pane that travels and an upright window that stands in the wind alike. The budget of drops (max_drops) counts by the second; a budget for the whole shot
-gave the long shot a fifth of the drops of its own proof and left out everything under a millimetre.
+lasts one second or eight, a raked pane that travels and an upright window that stands in the wind alike. The drop budget
+(max_drops) applies per second so that long shots retain small drops and consistent density.
 
 In Blender, on a CPU: a picture of an even sky through the far rain as wet.veil() makes it without further
 arguments is nearly as bright as the sky without it. Each sheet is one transparent surface on the way of a ray,
 and a renderer that ends a ray after eight of them gives a slate sky.
 
-From the round on the look: the rear a running drop draws is one to three radii of its head long, not a scratch
-of ten; and a concrete yard and an asphalt lane whose pores are just full, under an even sky, are brighter seen
+A running drop leaves a trail one to three head radii long. A concrete yard and an asphalt lane whose pores are just full, under an even sky, are brighter seen
 low along the ground with wetten's sheen than without it, by more than they are from straight above."""
 import json
 import math

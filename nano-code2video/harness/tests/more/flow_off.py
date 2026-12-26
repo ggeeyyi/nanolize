@@ -27,9 +27,6 @@ s.CFG['lock_queue'] = False
 assert request() == (text, first)
 assert sorted(p.stem for p in (run / 'tasks').glob('*.json')) == ['S1a', 'lock_S1a']
 print('off', hashlib.sha256(text.encode()).hexdigest(), first['question'], hashlib.sha256(first['cmd'].encode()).hexdigest())
-# Digests recorded by this test on base-f6. Includes the command, input attachment order and roles.
-# The question was recorded again for v0.1.0, when the sandbox home was renamed to /home/c2v: the files a lock reads
-# name that home. The tree before the rename gives 9793caba...; that tree with the rename alone, and this one, give the
-# digest below. The text and the command (printed above) are the same in all three.
-assert hashlib.sha256(text.encode()).hexdigest() == 'e7e75cfdb0a6077ebb86bb6c3b35eafc97e191b3eed048ed55c3e61eb8d5e82d'
-assert first['question'] == '2a5511b01ae8761a92752cb95f03201047711b5ff733e5d50bd35f02131743d4'
+# Check the short-shot prompt and the lock request, including its ordered input attachments.
+assert hashlib.sha256(text.encode()).hexdigest() == '1931185fc88eec254e884e53310e49645da96c88b9a919b5e07e7b14c687810b'
+assert first['question'] == '97617c3fad751bb997332162a8e2c6a7fc96419a0ddaa017679f80bb8fa45478'

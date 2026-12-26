@@ -1558,8 +1558,8 @@ def _bends(o):
     """What bends the mesh of an object while the shot runs: the kind of its modifier, 'shape keys' when
     they are keyed or driven, or that parts.settle() has yet to make it move (a line asked with swing(later=True)
     or cable(follow=)); '' for a thing that keeps its shape. The patterns of age lie in the space of the
-    mesh as it is at each moment and its dust follows the world's up: on a surface that bends they would swim
-    (a third to two thirds of the pixels of a sliding strip changed in a review). Until age can be read from a
+    mesh as it is at each moment and its dust follows the world's up. On a deforming surface the patterns
+    would slide across the mesh. Until age can be read from a
     rest position, such a thing is left alone."""
     for md in getattr(o, 'modifiers', ()):
         if md.type in _BENDS:

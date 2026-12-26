@@ -5,7 +5,7 @@ and the report say of what the look did not see, also of a delivered version tha
 a shot when the triage fails once and the stage is made again; the close look with pictures the probe rendered
 inside each element's frames (pilot_close_render); and a later round of fixing on a long take, which gets the reel
 as the first fix does. Judges are stand-ins; the looks are the real pilots.py on made-up pictures. No scheduler, no
-Blender. (The reviewer's test of the first review round, on the tree as it is after both repairs.)"""
+Blender."""
 import json
 import sys
 import tempfile

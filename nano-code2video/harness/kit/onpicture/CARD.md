@@ -2,8 +2,8 @@
 
 **When.** Only on the shot whose contract carries `"info"`: the one thing the viewer must learn there that
 the picture cannot say. One label or one caption usually carries it. The plain frames stay; viewers compare
-the two versions blind, and the graphics stay only if they understand more (72:0 in the exploration) and do
-not find that it fits the film less. Asked which frame merely looks better, they chose the plain one 135:9.
+the two versions blind. Keep the graphic only if viewers learn more and it fits the film at least as well
+as the plain image.
 
 **How it is made.** Nothing is rendered again. `track` opens the saved shot file and computes, for every
 frame, where your point lands in the picture and whether the camera can see it; `layout` places the words
@@ -32,11 +32,9 @@ date (25 characters) are settled for 50 frames; a comparison of two numbers with
 for 100. `show` gives the frames; `layout` refuses words that are given less, so give a longer line more
 frames or fewer words, and do not give every text the same time.
 
-**The lens.** The farm's frames have been through the compositor, and the film look bends them there (the
-archived films use distortions of -0.002 to -0.007: a point moves by up to about 13 px on a 4K frame). The
-track follows that bend by itself: it finds the look's lens node (`FILM_lens_glass`, or the only lens
-distortion node in use) and applies that node's own formula. Checked against rendered frames: 0.3 px behind a
-lens seven times stronger than a film uses, where the unbent position was 7.6 px off; 0.2 px without a lens.
+**The lens.** The compositor can bend the farm's frames. The track looks for the active lens distortion
+node (`FILM_lens_glass` or the only lens distortion node in use) and follows that node's formula to keep
+the anchor aligned.
 The unbent position is kept beside it (`pinhole`), and what was found is recorded under `"lens"`.
 `"glass": false` in the spec switches the following off; a shot with several lens nodes stops the track
 until you say so. Compare one painted frame with the delivered frame at the label's point all the same.
@@ -55,7 +53,7 @@ until you say so. Compare one painted frame with the delivered frame at the labe
 
 **After you.** The printed frames go to their own folder with a receipt each (digest of the plate, of the
 overlay and of the layout); the farm's frames are not touched. `--soften 0.8` blurs the overlay by that many
-pixels so that vector edges sit in a film frame (the exploration used 0.78 to 0.86 at 4K); the default is off.
+pixels to soften vector edges. This option is off by default.
 
 **Not built:** grain under the graphics, counters that change value, and a second crop after the farm. If
 the shot is reframed in the edit, track again.

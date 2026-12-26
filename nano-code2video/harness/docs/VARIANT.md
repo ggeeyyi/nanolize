@@ -116,15 +116,12 @@ darker towards the root. A volume is not drawn. Scattered copies are drawn like 
 dense in the frame that its lines would merge they are thinned in the shader, so a far forest is an even tone.
 Far things fade towards the ground colour between `near` and `far`, taken from where things are in the frame.
 
-**Why a wire shader and not Freestyle or Line Art.** The view is emission only: no light is traced, so a frame is
-priced by pixels and samples and not by what the scene holds. Measured on one H100 on the test cove (a terrain of
-51,000 triangles, a scatter of instanced trees, 30,000 strands of grass, motion blur kept), 64 samples:
-2.7 s a frame at 3840 x 2160 and 1.0 s at 1920 x 1080 once the file is loaded (the first frame of a process 3.3 s
-and 1.6 s); at 32 samples 1.9 s and 0.8 s; with the blur off at 24 samples 1.7 s and 0.7 s.
-A film of 960 frames at 4K is then
-about 45 minutes of one GPU, a quarter of an hour of a four-GPU node (see "A long take at 4K" below for a
-measured one). Freestyle and Line Art were not timed here.
-They were not chosen because both compute their lines on the CPU from the whole view at every frame, so their
+**Why a wire shader and not Freestyle or Line Art.** The emission-only shader skips lighting calculations.
+Resolution and sample count drive much of the render cost. Time a representative frame after loading the
+scene. At 2.7 seconds per 4K frame, for example, allow about 45 GPU-minutes for 960 frames, or roughly
+15 minutes on a four-GPU node with overhead. See "A long take at 4K" below for a slower example.
+
+Freestyle and Line Art both compute their lines on the CPU from the whole view at every frame, so their
 cost grows with the triangles in view where this one does not; both draw outlines and creases unless every edge
 is marked; instanced scatter has to be made real for Line Art; and neither takes part in motion blur or lens
 distortion, so their lines would not lie on the film's picture. The wire shader is the film's own render with
@@ -289,20 +286,15 @@ ways on; `gate.py RUN/variants/NAME --resume` after a repair) and does not fail.
 first two ends with exit status 1 and starts nothing. A variant that failed stays failed: ask for it under
 another name (there is no `--again`).
 
-**A long take at 4K.** A mesh view of one shot of 960 frames at 3840 x 2160 is one `mk` task (the camera is read
-at all 960 frames; 49 minutes at most from its start on a node) and 40 chunks of 24 frames. The chunks are
-rendered by every GPU of every node that has the folder, so the time is the frames times the seconds a frame
-takes, divided by the GPUs: measured on H100 at 64 samples with the
-motion blur kept, the `mk` task took 13 s on its node, a frame 3.9 s to render (14 frames a minute for one GPU),
-and two nodes of one GPU each on the same queue made 27 frames a minute, no frame twice. That is about 70
-GPU-minutes for the take: about 18 minutes of rendering in one `gpu4` job (the default `--kind`), about 9 in a
-`gpu8` job or in two `gpu4` jobs (`--submit` a second time: a second job beside the first adds its GPUs), after
-about a minute for the start and the make. Plan with 25 minutes from the start of one `gpu4` job. A job that is
-ended early leaves the receipts of its frames, and the next one goes on from them. (What was
-run: the whole take over four jobs of one GPU each, at most two at a time, the first two ended from outside: 960
-frames, none twice, 65 GPU-minutes of rendering, 26 to 27 frames a minute while two rendered, and the films
-`film_4k.mp4` and `film_1080.mp4` cut in 1.1 minutes at the end. The figures for four and eight GPUs in one job
-are computed from that, not run.)
+**A long take at 4K.** A 960-frame mesh view at 3840 × 2160 needs one `mk` task and 40 chunks of 24 frames.
+The task checks the camera at every frame and has a 49-minute limit from its start on a node. GPUs on nodes
+that share the folder can render chunks in parallel. If a job ends early, the next job uses the existing
+frame receipts to resume.
+
+For example, at about four seconds per frame with 64 samples and motion blur, budget roughly 70 GPU-minutes
+including overhead. That works out to about 18 minutes of rendering in a `gpu4` job (the default `--kind`)
+or 9 minutes in a `gpu8` job or two concurrent `gpu4` jobs. Use `--submit` again to add the second job.
+Allow around 25 minutes from the start of one `gpu4` job, including setup and encoding. These are estimates.
 
 A run that rendered only chosen frames (`farm_frames`) has no film and no moment of its sound that belongs to
 those frames: its variants are made of the same frames, one after the other, silent, and say so in `warnings`.

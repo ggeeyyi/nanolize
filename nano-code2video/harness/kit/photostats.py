@@ -47,16 +47,10 @@ compare(picture, references) answers in sentences, by three rules (findings(), s
             of the photographs, so small that chance does it for a share ALPHA of sets of photographs.
 With fewer than MIN_REF photographs nothing is said at all.
 
-How far to trust it (measured on three reference packs of 75 to 96 photographs and the delivered frames of two
-earlier films, 48 and 41 shots; the photographs were told from the other pictures of the packs by eye; the table
-is in the head of tests/more/real_measure.py). Photographs the rules had not seen, 16 to 64 others being the
-reference, 200 draws for each size: a sentence on 2.5 to 8.6 % of them. Frames of the two films, from twenty
-photographs on: a sentence on 15 to 25 % of the frames of one and on 43 to 59 % of those of the other. Five shots of
-a film measured together: a set sentence for 28 to 44 % and 69 to 88 % of such sets, for 2 to 7 % of sets of three to
-five photographs. So a sentence is evidence, and no sentence is not: most single render frames get none. The four
-numbers of RENDER_SIDE were chosen among eight candidate lists on those same two films, so the shares of film frames
-are flattering; the shares of photographs do not depend on the list. Against the photographs of another subject the
-rules speak on 16 to 18 % of photographs: the reference must be the film's own pack.
+Use a reference pack that matches the subject. Differences in subject matter can trigger findings even
+for photographs. RENDER_SIDE was calibrated on development footage, so use separate scenes to evaluate
+it. The rules can miss rendered frames. An empty finding list gives no verdict on realism. See
+tests/more/real_measure.py for the checks that can be repeated with the bundled examples.
 
 Needs numpy and ffmpeg (`~/bin/ffmpeg`, or FFMPEG in the environment, or --ffmpeg FILE); one thread.
 """
@@ -138,11 +132,8 @@ WORDS = {
 for _h in HUES:
     WORDS['sat_' + _h] = ('saturation of the %ss' % _h, 'The %ss are duller' % _h, 'The %ss are more saturated' % _h, '%.2f', .04)
 NAMES = list(WORDS)
-# The side on which a render usually lies, from what renderers and cameras do in general: edges one pixel wide and
-# gradients without grain (no lens, no sensor), nothing near white (a cautious exposure under a film-like transform),
-# purer colour than weathered things have. Only these numbers enter the "taken together" rule. The list was settled
-# among eight candidates on the frames of two earlier films (tests/more/real_measure.py): the share of photographs
-# the rule speaks on does not depend on the list, the share of renders it finds does.
+# Directions for the combined test. Thin edges, smooth gradients, extra highlight headroom
+# and pure colours can distinguish a render from a photograph of the same subject.
 RENDER_SIDE = dict(edge_razor='high', gradient_share='high', headroom='high', colourfulness='high')
 
 
@@ -501,10 +492,8 @@ def said(name, side, x, v, how, place=None):
 
 
 def widen(n):
-    """By how much the reach of the "outside" rule grows for a reference of n photographs: a few photographs span
-    less than photographs do, and their spread is a guess. Measured (the head of tests/more/real_measure.py): with
-    the plain reach a sentence fell on 18 to 27 % of held-out photographs at n = 12 and on 7 to 10 % at n = 32; with
-    this factor on 2 to 7 % and on 1 to 6 %."""
+    """Widen the outside rule's margin for small reference sets, which can underestimate the spread.
+    At FULL photographs and above the multiplier is one."""
     return max(1.0, FULL / float(max(n, 1))) ** 1.5
 
 

@@ -11,17 +11,10 @@ or a body. Read `~/kit/closeup/README.md` first.
     look     a small studio that renders the hand alone, to look at it before it goes into a scene
     extract  how the hand asset was cut from its CC0 source (run once; scenes never need it)
 
-Sessions are pointed here by kits.py (see kit.json) when their contract tags a hand, a body or a contact. The
-hand is behind the run's `closeup_hand` switch, which is off unless config.json sets it: NOT READY BY DEFAULT.
-It was judged twice on 2026-12-20 (the harness's list of facts for a hand, judge/close/hand.json, five Fable
-judges a card, six cards a round: knob, pen and flat hand, two views each; both tables are in the README).
-Round 1, the asset as cut out: every card refused by four or five of five; fails of 30: thumb 28, lengths 24,
-surfaces 15, joints 13, grip 13, digits 12, placement 6. Round 2, the thumb re-based at the wrist with its ball
-and web, the fingers' profile, pads pressed flat: the open hand seen from above was refused by one of five, the
-other five cards by all five (thumb 24, lengths 20, digits 18, surfaces 17, grip 16, joints 6, placement 0),
-because in the closed grips and from the height of the table the digits could not be named. The switch needs
-at most one refusal of five on every card, so it stays off. The numbers seen.py had for round 2 (shape, thumb
-opening, pad patches) were all inside their ranges on that hand: they refuse a hand, they do not accept one.
+Contracts that specify a hand, body or contact direct sessions to this kit. The experimental hand is
+disabled by default. Set `closeup_hand` in config.json to enable it. Use seen.py to screen geometry,
+then review the rendered grip from the intended angle with judge/close/hand.json. Check that the
+fingers remain distinct at table height and in closed grips, even when all measurements pass.
 Contact locking and the performance layers need no hand and are offered without the switch.
 """
 

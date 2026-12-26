@@ -335,7 +335,7 @@ bound over a restart), `editsafe_stop` (the named stop, resume, an edit kept or 
 (runs from the showrunner to a refused cut), `editsafe_unread` (a declared run that no shot reads is named), `edit_again` (what an edit that is made again keeps),
 `editsafe_scene` (contract, role texts, plan review, lock, data),
 `editsafe_off` (a film and a scene without any of it against a tree without `editsafe.py`), `editsafe_guard`
-(what a review found: the cut as it is laid, spare frames with receipts, pictures of the ranges an edit uses, a
+(the assembled cut, spare frames with receipts, pictures of the ranges an edit uses, a
 set-aside that is interrupted, a driver that dies when the time is up, the sentence of a film that was cut).
 
 ## Revising a delivered film

@@ -50,9 +50,8 @@ python3 tools/library_fetch.py "$ROOT/assets" --list "$LIST_FILE"
   carries a client name and nothing else.
 - It writes `models/`, `pbr/`, `atlas/`, `hdri/`, `thumbs/`, `_meta/`, `index.json`, `hdri_light.json` and contact
   sheets (`sheets/`) into the library.
-- The tree ships the fetcher, not a list of items: which items a library holds is the operator's choice. The
-  library behind the runs of this release held 1,075 items in 26 GB; its fonts, motion capture and maps of Earth
-  and Moon came from other sources and are not fetched by this tool.
+- Choose the asset IDs for your library. The fetcher does not include a default list or download fonts,
+  motion capture data or planetary maps. Provide any of those resources separately if your scene needs them.
 - Run it in a batch job (`--streams`, `--jobs`), not on a login node.
 
 ## Why a run starts from a clean git checkout
@@ -97,10 +96,9 @@ Cost is bounded by counts and clocks, each of them hard:
 | home space | a node takes no session when the home has less than 1 GB free (`PILOT_HOME_MIN_GB`) | environment of the node |
 | an account that refuses work (rate limit, spend cap, login ended) | a hold opens by itself, nothing more is ordered for the sessions that wait, and a small probe job asks again; a cap of the provider is never worked around | automatic; `launch.sh POOL pause` opens one by hand |
 
-Tokens do not depend on how many nodes a pool has: they depend on how many sessions the config asks for and how
-long each may work. A session uses its clock to the end as a rule, so `count x minutes` is the number to watch.
-Measured in this round on scenes of one 10-second take at 960 x 540 (17 runs): an author session of 10 to 25
-minutes read 5 to 22 million input tokens, about 98 % of them cached.
+Estimate token use from the number of sessions and the time allowed for each. For a single 10-second shot
+at 960 × 540, allow roughly 5–22 million input tokens per 10–25 minute author session. This estimate assumes
+about 98% cached input. Check your cache hit rate and model prices before budgeting a larger run.
 
 ## How to stop
 

@@ -3,12 +3,10 @@
 **What this is.** `~/assets` holds external CC0 and public-domain material: 120 environment pictures (4k),
 571 texture sets (2k, a few 4k), 323 scanned and modelled things (plants, rocks, dead wood, street and
 workshop things, furniture), 52 sheets of cut-outs (leaves, grass, litter), and maps of the Earth, the
-Moon and the stars. `~/kit/assets.py` turns them into worlds, materials and objects in one line. The counts
-are those of `~/assets/index.json`. The library is new: no film has been judged with it yet, so nothing below is a
-verdict of reviewers. What reviewers did say about the films made without it: "edges and surfaces too clean,
-like a miniature", "everything too well matched". A photograph carries the irregular stains, chips and colour
-drift that a noise pattern lacks, and a photographed sky gives every reflection something real to show. Both
-also bring faults of their own, and those are what this card is about. The costs are measured on this machine.
+Moon and the stars. `~/kit/assets.py` turns them into worlds, materials and objects in one line. Check
+`~/assets/index.json` for the local inventory. Use photographed surfaces for irregular stains, chips and
+colour variation. A photographed sky can anchor reflections to the setting. Check scale, repetition and
+lighting in the final view. Treat the costs below as estimates for this hardware.
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import assets
     assets.find('pbr', 'plaster')                        # names; or open ~/assets/sheets/pbr_01.jpg ... and choose by eye

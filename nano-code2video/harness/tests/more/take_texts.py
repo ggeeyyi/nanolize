@@ -1,10 +1,8 @@
-"""The texts of a long take, and the texts of every other scene byte for byte as before. No Blender, no session.
+"""Check long-take instructions and byte-exact short-scene prompts without Blender or live sessions.
 
-1. Before. Sixteen texts (lead, solo, shot author, fix session, and the judges of motion, of a pair, of the
-   checklist and of a fix) of the default scene (three shots of 120 frames) and of a scene whose lead plans one
-   shot of 96 frames have the size and the SHA-256 they had before take.py existed. The table was made on the
-   base of this package (commit 0aba9d2) with dev/astra/path_take/work/out/recipes/prompts.py; a change to a
-   role text that is meant for every scene changes it on purpose.
+1. Compare sixteen prompts against their expected sizes and SHA-256 digests. The default scene has
+   three 120-frame shots. The second scene lets the lead plan one 96-frame shot. Both cover the
+   lead, solo, shot author, fix session and four kinds of judges.
 2. A scene that is one long take (one shot of 960 frames): the lead, the solo session (roles/TAKESOLO.md), the
    shot's author and the fix session are told the real numbers (the length, the threshold, the limit of 999, the
    places of the lock) and how to plan and look at such a shot (`events`, the reel, kit/track.py); no tag and no
@@ -40,18 +38,18 @@ tmp = tempfile.TemporaryDirectory()
 root = Path(tmp.name)
 LEFT = re.compile(r'@[A-Z_0-9]+@|<!--/?[A-Z]+-->')
 GOLDEN = """
-fixed lead 19581 98998565bd8a0cd2bd607bd19e7eb6241c2620952e3a94c39d159c8d436f283e
-fixed solo 16037 2a32655f6194683e503e3888a526e0cab7e381c8d82aba1a094c0aef07669248
-fixed shot 17247 f3df6353a16a8ed20e5da16c1d4e4c6e7a0eeb4346718a2bf50ee3908cfecd6a
-fixed fix 13987 c57411e4a8bb1c7c441513f209b79265c53cade2271609f22e096bb417dbacf4
+fixed lead 19074 311e9412c2b1456e9a319d403ebd3344e75a00d012d6f9dd80975d0829776282
+fixed solo 15651 ab1977d5cc6d41512e1783dd100dd44607b2d163a66865a4246cba898748c600
+fixed shot 16744 ebe686269e6864c6deb70384d2a3cc017f4498225618558ef11ffe1109540bed
+fixed fix 13601 31c4fba5be397b21640b3b9c77872dfec38c7f1301e2e569826625cccbac634e
 fixed MOTION 1463 9c7b6f14c138646f3f542a40199730771f79a42b10015733d336fbd2fd7be038
 fixed PAIR 1706 ba18172dacdbbcbab8e0caa73cc102eee79df5639be56ab25275e372c0cc693e
 fixed CHECK 3191 ef1866329685acce9a62becbc409abb08625d4aae75441c014ff96adc331bd8d
 fixed FIXJ 954 50f1379e43a2ff9406f3268f9599d7de6b408bfdad2d6406403a8bbf9d00c117
-free96 lead 20152 79722ff3d872dbfc92d5dfa99a24960e2b2ed693abe5ab903145297149ca900a
-free96 solo 16037 8d80035e59b14c928b56b0213d31eb5cad761282f10f27c821d49a0b572fef07
-free96 shot 17245 d5dd1c358e55d9ed344c28efaa58c888cb67332df932e8fa8788a3465981c3b9
-free96 fix 13987 0f03f104c4870784e768491a2ddfa1e275037ecbbb971d17cdf349712b7002b5
+free96 lead 19645 22c1640e07fecc356e947960057722744a1aa52d7b0e9429c135bbc303b3e875
+free96 solo 15651 2d0b87a3b97ca4a46cf1f272807d6467b2c1170e137e6a0cfad9512a71a9c56d
+free96 shot 16742 64ff426f855258c3422a4d3cfa0cd32804f68a5882c0cebeea372551e0f3c022
+free96 fix 13601 43027dc12c59048b40bcc1000472d6cbdca62f3f29039ab38611736ac9ec258e
 free96 MOTION 1461 52dbac71e7b4af5e64afde050ca45f8f754cc3c019187f6ddd299e35c943d82d
 free96 PAIR 1706 7256e255fdf304a7d4a9fb0f8d3d3f9b3728e8b8ad7ecbf2b6550e0e438d7ae3
 free96 CHECK 3188 c3b4fcf19fb0a2bc73b14bba8690ad6f49b499ab88d23eefa7bca95242afed1c
@@ -92,7 +90,7 @@ def judges(s, n, a, b, tag='mj'):
     return out
 
 
-# ---------------------------------------------------------------- 1. every other scene: byte for byte as before
+# ---------------------------------------------------------------- 1. short scenes: compare to the reference prompts
 golden = {tuple(line.split()[:2]): (int(line.split()[2]), line.split()[3]) for line in GOLDEN.strip().splitlines()}
 wrong = []
 for name, cfg, n in (('fixed', {}, 120), ('free96', dict(free_shots=True, min_shots=1, max_shots=1, frames_min=96, frames_max=96, frames_total=96), 96)):

@@ -7,10 +7,8 @@ contract", never "fine".
 """
 import math
 
-# Defaults, all reported next to the numbers they judge. Each has a reason of its own (frames that still overlap,
-# the 30 degree rule) and none was fitted to a film. On the 42 archived contracts (143 shots, 99 cuts inside
-# scenes) they flag 1 cut as two close framings and 3 as a change of side; on the 10 scene boundaries of the two
-# archived films of several scenes, 1 as close framings (2026-12-20).
+# Report each threshold alongside its measurement. The defaults use framing overlap
+# and the 30-degree rule as guidelines for inspecting cuts.
 THRESHOLDS = dict(
     alike_shift=1.0,     # subjects less than one framing width apart: the two frames still overlap
     alike_scale=1.4,     # framing widths within this ratio

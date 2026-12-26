@@ -23,8 +23,6 @@ SIZE=WxH              the size of the stand-in pictures and of the run's frames 
 PLUG=file.py          a test's own stand-ins: its function task_done(name, task, work, role) is called when a task has
                       been carried out and before its result is published (see _hooks_scene.py)
 Prints one line `RESULT {json}` with the exit code of the scheduler.
-
-Adapted from the driver of the second review of the eleven patches (fix/ver/V5_corebreak/work/out/probes/demo.py).
 """
 import contextlib
 import functools

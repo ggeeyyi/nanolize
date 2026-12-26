@@ -8,10 +8,9 @@ those. The hand itself is offered only in runs that allow the asset library and 
 (`closeup_hand`); where your note does not list it, build the hand as your scene would and use the kit for
 its contacts and its motion.
 
-Reviewers of earlier films named the same faults in every hand a scene team modelled from nothing: "the thumb
-is stuck on through a slit, with no base and no web", "the fingers are equally long and thin", "stiff spread
-fingers", "the grip does not close on the knob". These are faults of anatomy, and more skin detail does not
-hide them. `~/kit/closeup/` gives one hand with a real skeleton, checked numbers and fitted grips.
+Check that the thumb has a base and web, that the fingers differ in length and bend naturally, and that the
+grip closes on the object. Skin detail cannot hide faults in anatomy. `~/kit/closeup/` provides a rigged hand
+with checked proportions and fitted grips.
 
 **One hand for the whole film.** If the film's shared module (`shared.py` in your folder) already has a function
 for this hand, call that one: the film has decided. Otherwise build it once for the scene, in the module of the
@@ -66,9 +65,9 @@ What you get, with the numbers it was checked against:
   to 0.95; a cone is less), and the middle joint 1.05 times the shaft (1.02 to 1.15). For every fitted grip:
   the thumb's opening (10 to 50 degrees) and the patch of skin under each pressing pad (at least 30 mm2 on a
   plane, less on a thin thing). In the baked skin: the nail plate of every digit over the square of its
-  fingertip's breadth (0.33 to 0.46 now; 0.30 to 0.60). `seen.FIRST_ROUND` holds what the hand measured that
-  judges refused; that hand (`hand.Hand(anatomy=False)`) is outside seven of the nine ranges of its shape, and
-  the test keeps it there. These numbers refuse a hand; they do not accept one (see the judged checks below).
+  fingertip's breadth (0.33 to 0.46 for the supplied hand, allowed range 0.30 to 0.60). `seen.FIRST_ROUND`
+  stores the regression baseline for `hand.Hand(anatomy=False)`. These checks can rule out a hand. Visual
+  review is still required (see [visual checks for hands](#visual-checks-for-hands)).
 - Skin (`skin.py`): tendons and veins on the back, folds across the knuckles, the creases of the fingers
   and the palm, nails with plate, groove, half-moon and free edge on the back of the last segments only, redder
   knuckles and fingertips, a paler palm. `seed` changes veins and mottling; `texture=2048` for a hand that
@@ -131,46 +130,18 @@ one still at the film's own resolution (`perform.review_frames` names the frames
 lines in your report. `~/kit/closeup/look.py` renders the hand alone in a grip, with the close cut of the hand
 that such a look is given (`--close`), to try tone, size and sleeve before it goes into your scene.
 
-## The judged checks of the hand (2026-12-20)
+## Visual checks for hands
 
-The hand was put to the harness's list of facts for a hand (`judge/close/hand.json`) twice, on cards made with
-`look.py`: the close cut of one frame over four whole frames, five Fable judges a card, six cards a round. The
-numbers are the judges of five who failed the line; `?` counts those who answered that the picture does not show
-it, which is not a fail. `low` looks from the height of the table on the thumb's side, `back` from above behind
-the hand, `three` from above on the thumb's side.
+The experimental hand (`closeup_hand`) is **off by default**. Its visual quality is unverified across
+poses and camera angles. Test each grip from the intended camera position. Mark details hidden from
+view as unknown and check them from a second angle. The nail coverage check (`seen.painted`) measures
+the size of each nail, so also inspect nail placement and shape in the rendered image.
 
-| card | round | digits | thumb | lengths | surfaces | joints | grip | placement | accept |
-|---|---|---|---|---|---|---|---|---|---|
-| knob (pinch), low | 1 | 1 | 5 | 5 | 0 | 1 | 3 | 0 | 5 |
-| knob (pinch), low | 2 | 3 | 5 | 4 | 4 (1?) | 3 | 4 | 0 | 5 |
-| knob, back | 1 | 5 | 5 | 5 | 1 | 2 | 3 | 5 | 5 |
-| knob, three | 2 | 1 | 4 | 4 | 4 (1?) | 2 | 3 | 0 | 5 |
-| pen (tripod), low | 1 | 0 | 4 | 4 | 1 | 1 | 2 | 0 | 4 |
-| pen (tripod), low | 2 | 4 | 5 | 2 | 3 | 0 | 5 | 0 | 5 |
-| pen, back | 1 | 5 | 5 | 5 | 4 | 4 | 5 | 1 | 5 |
-| pen, three | 2 | 5 | 5 | 5 | 0 (1?) | 1 (1?) | 4 | 0 | 5 |
-| flat hand, low | 1 | 1 | 4 | 0 | 4 | 0 | 0 | 0 | 4 |
-| flat hand, low | 2 | 5 | 5 | 5 | 5 | 0 (2?) | 0 | 0 | 5 |
-| flat hand, back | 1 | 0 | 5 | 5 | 5 | 5 | 0 | 0 | 5 |
-| flat hand, three | 2 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |
-| all 30 | 1 | 12 | 28 | 24 | 15 | 13 | 13 | 6 | 28 |
-| all 30 | 2 | 18 | 24 | 20 | 17 (3?) | 6 (3?) | 16 | 0 | 26 |
+Use `look.py` and the criteria in `judge/close/hand.json` to check a close crop alongside four full frames.
+Inspect an open hand, a pinch on a knob and a tripod grip on a pen. Compare the low view from table height on
+the thumb side (`low`) with views from above behind the hand (`back`) and above on the thumb side (`three`).
 
-Round 1 was the asset as it was cut out, with its own rig. Round 2 was the hand as it is described above (the
-thumb turning at the wrist with its ball and web, the fingers' profile, the pads pressed flat), with one fault
-that was found in the judges' words only afterwards: that round's change of the nails had left the thumb with
-6 mm2 of plate (0.02 of its breadth squared) and the index finger with 41 mm2. It is repaired and measured now
-(`seen.painted`); the repaired nails have not been judged.
-
-What the second round says. The open hand seen from above is taken for a hand: "a short, thick thumb grows from
-a fleshy base and joins through a V-shaped web". The same hand in the same pose seen from the height of the
-table was refused by all five, and so were the two closed grips in both views. There the judges could not name
-the digits: the thumb is "a broad, jointless, nail-less wedge", in the pen grip "no distinct thumb can be
-named", the fingers "fuse into one mass", the ring and little finger are out of sight, the back of the hand
-reads as "oversized" against two short fingers, the pen "looks laid across the hand, not held", and the
-fingertips run into the blur of the knob, which turns during the exposure. Every quantity `seen.py` had for that
-round (the shape, the thumb's opening, the pads' patches) was inside its range on that hand; the nails were
-added after it. So the hand stays behind `closeup_hand`, which is off: the rule was at most one refusal of five
-on every card, and one card of six met it. What is still missing is what lets a viewer name a digit in a closed
-grip (the nail and the creases of the joints on the side that shows, a gap between neighbours, the thumb's tip
-in view), and a grip pose that shows it; neither has a number here yet.
+An open hand can read well from above and lose its shape at table height. In closed grips, check the thumb tip,
+nails, joint creases and gaps between fingers. Make sure the ring and little fingers remain distinguishable,
+the object looks held and motion blur does not merge the fingertips into the object. Check the pose and angle
+at delivery size even when all measurements pass.

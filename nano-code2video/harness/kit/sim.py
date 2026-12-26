@@ -2,9 +2,8 @@
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import sim
 
-Reviewers of earlier films named the same tells again and again: things stand too tidily, cloth is stiff, nothing
-hangs or sags, steam looks like cotton, soft food looks like plastic. Each of them is what a hand-placed scene
-looks like, and each goes away when gravity places the thing instead. The functions here run a short physics
+Use gravity and contact to settle props, drape cloth and give soft materials their shape.
+The functions here run a short physics
 simulation at build time (seconds), then BAKE what came out into plain data (object transforms, mesh shapes, shape
 keys with keyframes, Geometry Nodes that read Scene Time) and remove the simulation. So the saved file holds no
 physics, no cache and nothing that needs Python, and renders on the farm as it is. See cards/sim.md.

@@ -1,7 +1,6 @@
 """The set preview of a scene with settings builds each shot in a Blender of its own. What its report says of the
 settings is what all those builds read together: a setting only the first shot reads is not `unread` because the
-last shot did not read it, and a name one build asked for that the contract does not have is `undeclared`.
-(From the review of the first version, where the report was the last build's.)"""
+last shot did not read it, and a name one build asked for that the contract does not have is `undeclared`."""
 import sys
 from pathlib import Path
 

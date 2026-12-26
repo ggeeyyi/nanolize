@@ -1,9 +1,8 @@
 # motion.md: motion that survives the render farm, and is seen
 
-**The measured problem.** In the last film 248 things were animated in the wide shot and 174 in the medium one,
-yet the things that moved covered only 3.4 % and 4.5 % of the frame, and the reviewers wrote "the drips from the
-eaves are almost invisible". Enough things moved; they were too small, too dim and too slow to see. A frame in
-which nothing visibly moves for five seconds is a photograph of a model.
+**Check visible motion.** Play the shot at delivery size and speed. Movement can disappear if a subject
+is too small, dim or slow. Check its silhouette and contrast against the background before animating more
+objects.
 
 **The rule of the farm.** The frames are rendered from the saved `.blend` by many machines, in small groups of
 frames, out of order, with Python switched off. So the state of every moving thing must be a function of the

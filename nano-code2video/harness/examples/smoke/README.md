@@ -37,26 +37,11 @@ Not real:
 
 ## What to expect
 
-The log (`OUT/smoke-JOBID.out`; `OUT` is `ROOT/exp/smoke` for a checkout at `ROOT/exp/c2v`) shows the stages as
-they end, then one line per check, then the verdict:
-
-    05:15:27 +45 s: after 1-lead
-    05:15:47 +65 s: after 2-build
-    05:16:27 +105 s: after 3-look
-    05:20:13 +331 s: after 4-shots
-    05:22:08 +446 s: after 5-fix
-    05:23:44 +542 s: after farm open, 0 frames
-    ...
-    05:25:31 +649 s: the wait ended
-    ok   the scene ran to its end -- finished
-    ok   the scheduler says "scene finished" -- 10.5 min by its own clock
-    ok   every stage left its record: 1-lead, 2-build, 3-look, 4-shots, 5-fix, 6-farm, 7-film -- on disk: ...
-    ok   the farm rendered every frame of every shot -- 42 of 42 frames, 2 shots
-    note the farm workers rendered on: 'CPU (fallback, smoke example)'
-    ok   film/film_4k.mp4 is encoded and was read back -- 170754 bytes, frames 42, size [480, 270], sound True
-    ok   film/film_1080.mp4 is encoded and was read back -- 791306 bytes, frames 42, size [1920, 1080], sound True
-    ...
-    SMOKE PASS: a scene of stand-in sessions went from its lead to film_4k.mp4 and film_1080.mp4 in 649 s (Cycles on the CPU)
+The job writes `OUT/smoke-JOBID.out`. For a checkout at `ROOT/exp/c2v`, `OUT` defaults to `ROOT/exp/smoke`.
+Watch for the scene stages, the farm opening, and the final checks. The farm should render all 42 frames
+across two shots. The job reads back both files and checks their frame count, dimensions and audio.
+The smoke configuration renders at 480 × 270, so `film_4k.mp4` contains that resolution despite its name.
+The second output, `film_1080.mp4`, is upscaled to 1920 × 1080.
 
 **Success** is the last line `SMOKE PASS: ...` and exit code 0 of the job. **Failure** is `SMOKE FAIL: ...`, with
 the failed checks marked `FAIL` above it and the last lines of the scheduler, the node, the farm workers and the
@@ -77,26 +62,14 @@ What is left behind, in `OUT/smoke-JOBID/`:
 | `pool/smoke/s/` | the folder of every session and every code task: its prompt, what it wrote, its log |
 | `install/` | the frozen copy the pool ran from (the patched clone it was made from is removed at the end) |
 
-Nothing removes the result folder, and it is not small: 11,000 files and 2.1 GB when measured (the job prints
-both in its line `result folder ...`), 1.9 GB of them the render caches Blender leaves in `pool/smoke/s/*/cache`.
-Delete `OUT/smoke-JOBID/` once the verdict is read; nothing else refers to it. On a file system with a quota on
-the number of files, point `OUT` somewhere with room.
+Budget roughly 2 GB and 11,000 files per job, including Blender caches. The `result folder` line reports
+actual usage. Choose an `OUT` location with enough space and file quota. The job retains `OUT/smoke-JOBID/`
+until you remove it.
 
 ## How long
 
-Measured with `smoke.json` as it is, on nodes of 24 cores (216 stand-in sessions, 22 code tasks, 42 frames at
-480 x 270):
-
-| Node | From the start of the job to the film | Minutes per stage |
-|---|---|---|
-| a CPU node: Cycles on the CPU throughout (one run) | 649 s | `1-lead` 0.4, `2-build` 0.3, `3-look` 0.7, `4-shots` 3.8, `5-fix` 1.9, `5b-look` 1.6, `6-farm` 1.7, `7-film` under 0.1 |
-| a GPU node with its card hidden from the job (three runs) | 551 s, 551 s, 554 s | `1-lead` 0.3 to 0.4, `2-build` 0.3 to 0.4, `3-look` 0.5 to 0.6, `4-shots` 3.3 to 3.4, `5-fix` 1.6, `5b-look` 1.4 to 1.5, `6-farm` 0.9 to 1.1, `7-film` under 0.1 |
-
-So: about 11 minutes on a CPU node, plus the wait in the queue before and about a minute and a half after the
-verdict until the job has stopped its pool and ended. The second row is not a CPU-only time: there one of the four
-farm workers still rendered on the card (see the last section). Most of the time is Blender on the CPU: the set
-builds and the locks of stage `4-shots`, the fix, the look pass, then the farm. The scene may take 45 minutes
-before the job gives up (`MINUTES`), the job itself 70. The job prints its own `note minutes per stage` line.
+Allow about 11 minutes on a 24-core CPU node, plus queue time and pool cleanup. The scene timeout
+defaults to 45 minutes (`MINUTES`) and the job limit is 70 minutes. The log reports time per stage.
 
 ## Other uses of the job
 

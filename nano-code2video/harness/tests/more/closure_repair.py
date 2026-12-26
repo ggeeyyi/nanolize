@@ -72,7 +72,7 @@ class Repair(unittest.TestCase):
     def item(self, fid):
         return next((x for x in closure.items(self.r) if x['id'] == fid), None)
 
-    # ---- B3: a second look that judged nothing
+    # ---- a second look that judged nothing
     def test_unexamined_fix_is_told(self):
         r = self.r
         self.looks(S1a=dict(t0=rec(), t1=rec(what='the dial')), S1fix=dict(t0=rec(status='not examined')))
@@ -95,7 +95,7 @@ class Repair(unittest.TestCase):
         it = self.item('unverified:S1:close_t0')
         self.assertTrue(it and it['state'] == 'left' and 'frame 6, outside the frames 2 to 3' in it['why'] and it['frames'] == [2, 3], it)
 
-    # ---- M5, M6: no minutes, no work
+    # ---- no minutes, no work
     def test_zero_minutes_buy_nothing(self):
         r = self.r
         self.cfg.update(closure_wait_min=0, closure_triage_min=0)
@@ -118,7 +118,7 @@ class Repair(unittest.TestCase):
         self.assertEqual((asked, st['stage']), ([], 'done'))
         self.assertIn('closure_triage_min is 0', self.item('qc:S1:lamp')['why'])
 
-    # ---- M4: the last tally, and a finding that comes after it
+    # ---- the last tally, and a finding that comes after it
     def test_nothing_is_open_after_the_last_word(self):
         r = self.r
         closure.add(r, 'qc', 'S1', 'lamp', 'the lamp flickers')
@@ -140,7 +140,7 @@ class Repair(unittest.TestCase):
         again = closure.add(r, 'qc', 'S1', 'door', 'the door moves', version='b')       # found again on another version, after the end
         self.assertEqual((again['state'], closure.tally(r)['open']), ('left', 0))
 
-    # ---- M7: the seat knows what it was not sent
+    # ---- the seat knows what it was not sent
     def test_seat_is_told_what_it_does_not_see(self):
         r = self.r
         (self.out / 'check/strip.png').write_bytes(b'strip')
@@ -157,7 +157,7 @@ class Repair(unittest.TestCase):
             self.assertIn('1 picture(s) of this finding could not be sent', b)
             self.assertIn('"cannot tell"', b)
 
-    # ---- M3 and the long take: every element on its own frame, in the finish and in the file as it was
+    # ---- the long take: every element on its own frame, in the finish and in the file as it was
     def finish_run(self, votes):
         """A look pass that chose the finish `dark` for S1, whose look saw t0 on frame 3, t1 on frame 9 and t2 outside
         its frames. votes: {(side, element): judges of each family that reject}."""
@@ -200,7 +200,7 @@ class Repair(unittest.TestCase):
         res, asked, cut = self.finish_run({('finish', 't1'): 2, ('asis', 't1'): 2})
         self.assertEqual((res['look']['S1']['closure']['worse'], res['shots']['S1'].get('look')), ([], 'dark'))
 
-    # ---- M9: late answers of a finish look, and findings of a finish that is kept
+    # ---- late answers of a finish look, and findings of a finish that is kept
     def test_finish_findings_reach_the_ledger(self):
         r = self.r
         e = dict(k='t0', kind='contact', named='contact', source='tag', what='the hand on the lever', frame=3, box=[0, 0, 1, 1], picture='p', control='c',
@@ -222,7 +222,7 @@ class Repair(unittest.TestCase):
         closure.close_scene(r, self.cfg, {}, ask=quiet)
         self.assertEqual({x['id']: x['state'] for x in closure.items(r, source='finish')}, {'finish:S1:t0': 'left'})
 
-    # ---- the second review, m3: the probe of a look at a fix gave nothing; nobody is asked about another picture
+    # ---- the probe of a look at a fix gave nothing; nobody is asked about another picture
     def test_wrong_picture_is_not_asked_about(self):
         r = self.r
         asked = []
@@ -237,7 +237,7 @@ class Repair(unittest.TestCase):
         self.assertEqual(looks['S1fix']['close']['t0']['status'], 'not examined')
         self.assertIn('the probe gave no place for the element', looks['S1fix']['close']['t0']['error'])
 
-    # ---- M2: rejected on a frame outside its frames
+    # ---- rejected on a frame outside its frames
     def test_off_window_rejection_is_a_remark(self):
         r = self.r
         close = dict(t0=rec(3, frame=480, level='address', what='the strap buckle', window=[300, 310]), t1=rec(3, frame=480, level='address', what='the dial'),
@@ -267,7 +267,7 @@ class Repair(unittest.TestCase):
         self.cfg['closure'] = 'report'
         self.assertEqual(self.h.look('S1', text, True), (text, True))                 # "report" and off: the pilots' text as it is
 
-    # ---- M6: what closure started is counted
+    # ---- what closure started is counted
     def test_spend_is_counted(self):
         r = self.r
         closure.write(r / 'closure/S1/second_S1fix.json', dict(stage='done', before='S1a', after='S1fix', worse=[]))

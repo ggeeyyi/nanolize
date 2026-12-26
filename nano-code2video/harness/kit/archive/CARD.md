@@ -46,6 +46,5 @@ footage, recordings, fonts and motion-capture clips alike.
     loads, and a reference picture stays a reference picture. A stranger does not stop the scene: it is written
     into the scene's licence record, and the film is marked as not to be released until it is gone.
 
-**What the exploration found.** One archivist session gathered 83 files with their licence text in one
-sitting; only one of the 83 entries was checked again by a second reader (it stood). Treat a pack as read
-once: `credits` lists what must be read again, and a public release needs that done.
+**Before release.** Check the items flagged by `credits` against live sources and resolve outstanding
+rights questions before sharing the film.

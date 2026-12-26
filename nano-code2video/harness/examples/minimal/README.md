@@ -20,11 +20,10 @@ The pool check requires the directory even though this example uses no external 
 | `start.sh` | init, check, scene, the estimate; with `--go` the supply |
 | `dry.sh` | a dry start of `minimal.json` with stand-in sessions on one GPU (the job of `examples/smoke`) |
 
-`dry.sh`, measured on one 80 GB card: the scene had its film after 5 minutes, the job ended after 7. 39 stand-in
-sessions and 9 code tasks ran; the stand-in's shot of 18 frames was rendered on the card at 960 x 540 and both
-masters were read back; stage `6b-qc` ran. It leaves about 4,000 files and 1.2 GB in `OUT/minimal-dry-JOBID/`
-(delete the folder once the verdict is read). What it shows: every key of `minimal.json` is taken, and a scene
-with these settings goes through every stage on one GPU. What it cannot show: anything about real sessions.
+Allow about seven minutes on one 80 GB GPU for `dry.sh`, including cleanup. The stand-ins produce an
+18-frame shot at 960 × 540. The job runs the scene stages, including `6b-qc`, and reads back both masters.
+Budget about 1.2 GB and 4,000 files in `OUT/minimal-dry-JOBID/`. You can remove that folder after reviewing
+the verdict. This dry start checks the configuration and pipeline without evaluating real model output.
 
 ## The config, key by key
 
@@ -39,10 +38,10 @@ with these settings goes through every stage on one GPU. What it cannot show: an
 | `shot_cands` | `1` | `2` | one author for the shot, no vote between candidates |
 | `budget` | 20 s a frame for every size | 80 / 90 / 150 | what a lock aims at for a frame of this size |
 | `view_s` | `20` | `40` | seconds of render time per preview picture |
-| `lead_min`, `build_min`, `light_min`, `r2_min`, `shot_min`, `fix_min` | `12`, `18`, `18`, `10`, `25`, `12` | `17`, `28`, `34`, `16`, `22`, `10` | the session clocks of the 17 real runs of this round (one take at 960 x 540) |
-| `set_min`, `lock_min` | `15`, `20` | `12`, `16` | the clocks of the set builds and of the locks in the same runs |
-| `frame_first`, `selfcheck` | `true` | `false` | as in the same runs: the better frame decides a vote; authors look at their own pictures before they hand in |
-| `claude_effort`, `review_effort` | `"high"` | the CLI's default | as in the same runs |
+| `lead_min`, `build_min`, `light_min`, `r2_min`, `shot_min`, `fix_min` | `12`, `18`, `18`, `10`, `25`, `12` | `17`, `28`, `34`, `16`, `22`, `10` | authoring time limits in minutes for this single shot |
+| `set_min`, `lock_min` | `15`, `20` | `12`, `16` | time limits for set builds and preview renders |
+| `frame_first`, `selfcheck` | `true` | `false` | reviewers prioritize the frame, and authors inspect the images before submission |
+| `claude_effort`, `review_effort` | `"high"` | the CLI's default | effort for Claude and review sessions |
 | `claude_topup` | `0` | `2` | no further pass for a Claude session that stops early |
 | `pilots`, `plan_review` | `"off"` | `"report"` | the four pilots and the cold reading of the plan only report; off saves their judge calls and the wait for the close looks |
 | `qc_act` | `"report"` | `"off"` | the scene waits (bounded) for the quality check of the farm's frames and writes down what it finds: stage `6b-qc` |
@@ -53,8 +52,7 @@ the builders writes one track from the synopsis; it does not follow the picture,
 for the quiet of the room), `fable` on (Claude seats beside the Codex ones, and the second version of the hero package by
 Claude), `assets` off (no library needed), the judges per comparison (2 Codex, 1 Claude).
 
-Not smaller, on purpose: the session clocks. In those runs the author sessions used their clocks almost to the
-last second (576 to 599 of 600 s), and a version handed in 0.92 s late was void. Shorter clocks are untested.
+Allow time for submission. Shorter session limits are untested, and late work can be discarded.
 
 ## The supply, capped at the GPUs given
 
@@ -83,19 +81,15 @@ than this scene ever asks for.
 These estimates use timings and model usage from earlier ten-second shots at 960 × 540.
 Actual charges depend on your accounts, cache hit rates and allocation time.
 
-| | Expected | From |
-|---|---|---|
-| wall time | 80 to 105 minutes | lead 12; builders 18, then the integrator 6 to 8; the lighting vote 1; the shot 25 and its lock 4 to 11; the fix 12 and its lock 3 to 8; 96 frames on 4 GPUs 2 to 5; the film 1 to 2; waits between them |
-| author model, input tokens | 120 to 160 million, about 98 % of them cached | lead 5; 3 builders at 10 to 14; 3 round-2 sessions at 7; 2 lighting sessions, 19 to 31 together; integrator 6 to 9; shot and fix 32 to 39; sound 5 to 8 |
-| author model, output tokens | 0.3 to 0.4 million | 0.43 to 0.48 million in the runs with 5 packages |
-| Claude seats | 3 to 5 dollars | the second hero version 2.0 to 2.6; critic, checklist and the judges of lighting, hero and fix about 1.3; no close looks, no plan reader |
-| at the list prices `trials/estimate.py` uses | about 75 to 105 dollars for the author model | 2 % of the input at 8 dollars a million, 98 % at 0.40, the output at 40 |
-| GPU hours | 5 to 8 allocated (one node of 4 GPUs for the run); 0.3 to 0.8 of them render the frames | 96 frames at 10 to 30 s; hard limit 16 (see above) |
-| session homes | at most 30 author and 80 judge sessions of Codex (`--hi 30 --med 80` in `start.sh`) | about 13 and 17 are expected |
+| Resource | Planning estimate |
+|---|---|
+| Wall time | 80–105 minutes |
+| Author model | 120–160 million input tokens (about 98% cached) and 0.3–0.4 million output tokens |
+| Model costs | About $75–105 for the author model at the rates in `trials/estimate.py`, plus $3–5 for Claude sessions |
+| GPU hours | 5–8 allocated on one four-GPU node, including 0.3–0.8 for the final frames |
+| Codex session homes | Up to 30 author and 80 judge sessions (`--hi 30 --med 80` in `start.sh`) |
 
-`python3 trials/estimate.py examples/minimal/minimal.json` gives a second number, higher on purpose: 0.21 billion
-input tokens, 7 dollars of Claude seats, 2.2 to 2.8 hours. It scales a 4K scene of an earlier round by the counts
-of the config and knows neither the shorter clocks nor the smaller frame. Treat it as a conservative estimate. The harness does not enforce a monetary cap.
+For a conservative estimate, run `python3 trials/estimate.py examples/minimal/minimal.json`. It scales from a 4K workload without adjusting for the smaller frame size and shorter sessions. The harness does not enforce a monetary cap.
 
 ## While it runs, and after
 

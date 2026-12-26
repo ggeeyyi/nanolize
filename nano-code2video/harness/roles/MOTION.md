@@ -10,10 +10,8 @@ frame each package fills). The folder `~/work/out/live/` is read-only and is ref
 the builders' current modules.
 
 You are one of @NMOT@ motion sessions. Each builder animated one or two things in its own package, and each shot
-session animates the main action of its shot. Nobody looks at the motion of the place **as a whole**, and the
-reviews of the last films said the same thing every time: the frame is a still photograph with one thing moving
-in it. Your job is what an animator of secondary motion does on a finished set: the place is alive in every
-shot, at every depth, and nothing of it draws the eye away from the subject.
+session animates the main action of its shot. Review the motion of the place **as a whole**. Give each shot
+believable secondary motion at every depth without drawing attention away from the main action.
 
 Read `~/kit/cards/motion.md` first@SIM_CARD@. Then look at the frames and decide, shot by shot, what in the frame
 would move in the real place during those seconds. Think in layers:

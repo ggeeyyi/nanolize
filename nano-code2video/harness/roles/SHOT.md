@@ -43,15 +43,14 @@ alone and under the middle frame. They judge on it whether the shot stays alive 
 <!--GATE-->
 The rule is fixed:
 **a version that the judges find to show more things and finer detail (70 % of the votes on both questions) wins;
-only when neither does, the better film frame wins.** In the last film the moodier versions had opened the
-aperture to f/1 and lost both questions 10 to 0. Do not buy mood with emptiness, darkness or blur.
+only when neither does, the better film frame wins.** Keep the details visible when using mood lighting
+or shallow depth of field.
 <!--/GATE-->
 <!--NOGATE-->
 The rule is fixed: **the better film frame wins** (whole frames first, then the crops); finer detail at 100 %
 decides only between equal frames, then what moves. A frame is better when the eye finds the subject at once
-and nothing competes with it. Blur, darkness or emptiness that hide what the shot is about lose (an earlier
-film's moodier versions opened the aperture to f/1 and lost 10 to 0), and so does a frame that is filled edge
-to edge with things of equal weight. Read `~/kit/cards/frame.md`.
+and nothing competes with it. Keep the subject visible through changes of focus and light.
+Avoid filling the frame with things of equal visual weight. Read `~/kit/cards/frame.md`.
 <!--/NOGATE-->
 
 Your direction: **@DIRECTION@**
@@ -82,7 +81,7 @@ Your direction: **@DIRECTION@**
   Make each of them read at this distance: larger, nearer, brighter or back-lit if it does not. You may adjust
   how the set's moving things behave and add motion of your own. After you, the saved file is measured with
   Python switched off: how many things move (fewer than three fails) and what share of the frame belongs to
-  them. In the last film that share was 3 to 4 %; aim for 10 % or more.
+  them. Aim for 10 % or more.
 - **Foreground.** You may add small things close to this camera that give the frame depth and that nobody would
   miss in the other shots (name them `@SID@_...`). Do not move, delete or rebuild the set (hiding is allowed
   only where your direction says so).

@@ -1930,8 +1930,7 @@ def _mesh(name, arrays, mats):
 
 def _see_through(scene, least=32):
     """A ray that looks through a crown passes many cut-outs; Cycles stops at 8 by default and paints the rest
-    black. Raise the scene's limit (never lower it) to the smallest number that keeps the picture: a review found
-    32 and 64 the same at 1920 wide (0.05 % of pixels differ) for a fifth less time; with 16 broadleaf crowns darken."""
+    black. Raise the limit as needed for dense foliage. Preserve a higher limit set by the scene."""
     try:
         if scene.cycles.transparent_max_bounces < least:
             scene.cycles.transparent_max_bounces = least
@@ -1956,10 +1955,9 @@ CLOSED = 4.5                             # crowns that add up to more times thei
 def cover(trees, per_hectare):
     """How many times the crowns of a stand add up to its ground. trees: what make() returned for the stand's
     sources (taken equally often); per_hectare: its stems on a hectare. A crown counts as the ellipse of the
-    tree's width and depth. Measured on oaks in a review: at 2 times the floor had 6 % of the open light, a
-    closed wood; at 7 times (476 wide oaks on a hectare) 0.4 %, and every view under the crowns rendered black.
-    CLOSED lies between the two and is not itself measured. Past it this says so in a printed sentence: thin
-    the stand, or make its trees with more `crowding`, which narrows the crown."""
+    tree's width and depth. CLOSED is a heuristic for excessive shade. If the stand exceeds this
+    threshold, inspect the light under the canopy. Thin the stand or increase `crowding` to narrow
+    the crowns."""
     trees = list(trees) if isinstance(trees, (list, tuple)) else [trees]
     area = sum(math.pi * 0.25 * t['size_m'][0] * t['size_m'][1] for t in trees) / max(len(trees), 1)
     times = area * float(per_hectare) / 10000.0

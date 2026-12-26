@@ -13,10 +13,8 @@ All words of this film are set by one scheme, and the type of your sequence foll
 words stand, how they come and go). The scheme: @WORDS_STYLE@
 <!--/WORDSTYLE-->
 
-You make all of it: design, type, drawing, motion and sound. It is not built in 3D and not rendered on a GPU:
-you write a page that draws any frame from its number, and a headless browser paints the frames on CPU. In a
-blind comparison of four ways to make such sequences, this one was preferred in 93 % of its pairings (built in
-Blender: 68 %), and 480 frames at 3840 x 2160 took 29 minutes without a GPU.
+You handle design, type, drawing, motion and sound. Write a page that draws any frame directly from its
+number. A headless browser paints the frames on the CPU. This sequence uses no 3D scene or GPU.
 
 What the wording above about "sets", "packages", "density" and "shots rendered on the farm" asks of a built
 place, read for your sequence as: one idea per picture, a clear order in which the eye reads it, type set with

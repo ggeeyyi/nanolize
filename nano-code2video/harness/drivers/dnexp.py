@@ -133,8 +133,7 @@ def stage_vote(rn):
                 other = pic.replace(base + '_', v + '_', 1)
                 pa, pb = Path(b['pictures'][pic]), Path(e['pictures'][other])
                 for m, model in enumerate(models):
-                    # Sides alternate over pictures and judges. (Until 2026-12-19 the count of earlier questions was
-                    # added here, which made all nine judges of one comparison see the same order.)
+                    # Alternate sides by picture and judge. Keep the order independent of earlier questions.
                     flip = ((pi + m) % 2 == 1) != bool(CFG.get('invert'))      # invert: the same pairs, sides swapped
                     left, right = (pb, pa) if flip else (pa, pb)
                     nm = 'j_%s_%s_%d_%d' % (key, v, pi, m)

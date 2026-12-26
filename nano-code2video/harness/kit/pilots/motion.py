@@ -9,8 +9,7 @@ For each shot, `pairs` pairs of neighbouring frames spread over its whole length
                  times the pair's own noise level, at most 20/255, so that grain alone does not count as motion)
     shift        how far the whole picture moved between the two frames (a camera move), in picture widths
     share_local  the same share after that move is taken out: things moving on their own
-The default floor, 0.01, is the lowest tenth of what this measure gave on the 80 shots of the 21 archived runs
-that still had their frames (median 0.078; 2026-12-20): a place to start looking, not a line a shot must clear.
+Use the default floor of 0.01 to flag shots for inspection. Adjust it to suit the intended motion.
 A shot is marked `low` when the median share is under `floor`; a shot the contract marks as a hold
 (`"hold": true`) is exempt and says so. A shot that could not be measured is "failed" with the reason, which is
 not the same as "nothing found". Needs numpy and ffmpeg; one thread.

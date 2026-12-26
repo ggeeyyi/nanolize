@@ -1,10 +1,8 @@
 # sky.md: skies, sea and space that hold the frame together
 
-A sky is the largest thing in most wide shots and the light of every exterior. What gives a rendered sky away,
-from the test renders this card was written on: a plain gradient with no sun in a place and no horizon haze;
-light on the set that does not come from where the sky is bright; a horizon that is a hard line between a blue
-card and a flat plane; a sea that is glass or a blue carpet; cloud that looks like snow (bumps without valleys
-in shade); a planet lit from a different side than the craft in front of it; stars as bright as the sunlit hull.
+Match the brightest part of the sky to the direction of light on the set. Use horizon haze to separate
+distant land from the sky. Check cloud shadows, the texture of the sea and the direction of reflections.
+In orbital views, light the planet and craft from the same direction and expose stars relative to the hull.
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import sky
 

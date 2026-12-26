@@ -1,10 +1,9 @@
 # wet.md: water on a pane, thrown over it, standing on the ground, in surfaces and in the air, from its causes
 
-Reviewers keep naming the same tells: "the wet ground shines too evenly", "the rain looks pasted on", "the
-drops on the glass are white dots", "the thrown water is a brown decal". `~/kit/wet.py` works water out from
-its causes while you build (numpy, the same result for the same seed) and puts it into the file as plain data:
-points and meshes with attributes, Geometry Nodes that read Scene Time, packed pictures. The saved file needs
-no physics, no cache and no Python. Every call prints a line that starts with `WET`. LOOK at a 100 % crop.
+Match the water to the shape of the glass, the wiper path, the ground and the light. `~/kit/wet.py` uses
+NumPy and a fixed seed to calculate the water at build time. It stores points and meshes with attributes,
+Geometry Nodes driven by Scene Time and packed images. The saved file needs no physics, cache or Python.
+Every call prints a line starting with `WET`. Inspect a 100 % crop.
 
     import sys; sys.path.insert(0, "/home/c2v/kit"); import wet
 
@@ -146,22 +145,18 @@ water (`damp=True` keeps dark patches), a course's water objects are hidden. Wit
 
     import settings; wet.dry(1.0 if settings.get('weather', 'rain') == 'dry' else 0.0)
 
-## Costs (H100, 3840 x 2160, 128 samples, motion blur; a pane of 1.9 m2 that shakes, 28 m/s, 5 mm/h)
+## Costs and timing
 
-A frame without water 22 s, with all of it 44 s: the pane's water 10 s (skin 7.5, runs 2.5, drops 3), near rain
-12 s, the five far sheets 7 s (`far=False` saves them; `max_count=20000` thins the near rain). Building that
-pane for a shot of 3.5 s takes 40 s and adds 200 MB to the file. Build time and file grow with the shot's
-length, a frame's time does not: one shot of 40 s of this pane with two throws builds in 4.5 minutes (7 GB
-while it builds, 15 GB while it renders), its file is 1.5 GB, its frames take 46 to 55 s. `max_drops=40000`
-saves little of that (half a minute, 0.2 GB, the same frames): what weighs is the water that runs. For a long
-take make the water once in the data program; a shot's build takes only the drops and runs of its own frames.
+Time a frame with and without water at the target resolution. Check the glass, near rain and far sheets
+separately. `far=False` omits the five far sheets and `max_count=20000` thins the near rain. Recheck the
+view through the glass after either change.
 
-What `pane` and `veil` cost before a frame is rendered, measured once on a stand-in set (a lane of 400 m with
-its paving, floor, cover and standing water, 137 objects; one shot of 960 frames, the pane and the camera on a
-keyed carrier; one CPU job): setting the 960 frames plainly 7.7 s, `wet.pane` with a blade at 5 mm/h 7.1 s (two
-settings of the scene a frame), `wet.veil` 0.3 s. While they play the shot through they hide all but what carries the
-pane, the camera and the arms, so their time follows that rig (its keys, drivers and constraints), not the size
-of the set. On your set time one build before you judge; a call that runs long stays in.
+Build time and file size grow with the length of the shot. The cost of rendering a single frame depends
+on the visible water. Reducing `max_drops` may save little when most of the cost comes from running water.
+For a long take, compute the water once in the data program and load the drops and runs for each shot.
+
+`pane` and `veil` evaluate the rig that carries the glass, camera and wiper arms while hiding the rest of
+the set. Include the rig's keys, drivers and constraints when timing a build. Allow slow calls to finish.
 
 ## What not to do
 

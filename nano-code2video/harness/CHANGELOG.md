@@ -27,7 +27,7 @@ See the [draft release notes](docs/releases/v0.1.0.md) for scope, known issues a
   `siteconf.py`, [docs/SITE.md](docs/SITE.md)), and `tools/job.sh`, which submits the job scripts with its values.
 - Three examples: `examples/smoke` (no GPU, no model), `examples/minimal` (one node of 4 GPUs), `examples/production`.
 - Documents: [README.md](README.md), [docs/QUICKSTART.md](docs/QUICKSTART.md),
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/RESULTS.md](docs/RESULTS.md),
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [evaluation](README.md#evaluation),
   [docs/LIMITATIONS.md](docs/LIMITATIONS.md), beside the reference pages
   [docs/CONFIG.md](docs/CONFIG.md) and [docs/MAP.md](docs/MAP.md) and the guides of the single abilities.
 - 477 tests in `tests/core/` and `tests/more/`, run in the sandbox by Slurm jobs (`tests/ck.sh` runs the tests
@@ -37,10 +37,9 @@ See the [draft release notes](docs/releases/v0.1.0.md) for scope, known issues a
 
 ### Experimental
 
-Off unless their config key is set. What each one showed in real runs is in
-[docs/LIMITATIONS.md](docs/LIMITATIONS.md#experimental-options).
+See [experimental options](docs/LIMITATIONS.md#experimental-options) for evidence and compatibility limits.
 
-- `hard_versions`, `lock_queue`: supported by evidence inside real runs; off by default.
+- `hard_versions`, `lock_queue`: optional asset comparisons and shared preview rendering.
 - `owner_rounds`, `compose`, `medium` with `medium_repairs`, `figure_kit`, `frame_tiles`, `outcome_notes`,
   `asset_scout`, `asset_supply`, `asset_ledger`, `texture_check`, `texel_check`, `sim_cands` with
   `motion_review`, `time_preview_min`, `photo_floor`, `sound_library`, `profile` and `accept_off`.
@@ -48,10 +47,7 @@ Off unless their config key is set. What each one showed in real runs is in
 - The film lanes of [docs/LANES.md](docs/LANES.md) (graphics on the picture, design sequences, archive
   material, people) and the other views of [docs/VARIANT.md](docs/VARIANT.md).
 
-### Changed since the trees the published results were measured on
-
-The runs in [docs/RESULTS.md](docs/RESULTS.md) were made on development snapshots before this release. Between
-them and v0.1.0:
+### Changes in this preview
 
 - The repository layout was reorganised. The programs moved from the root into
   folders by what they do (`pool/`, `node/`, `drivers/`, `common/`, `stages/`, `lanework/`, `filmwork/`,
@@ -69,6 +65,4 @@ them and v0.1.0:
 
 ### Known issues
 
-See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short: results are from one cluster; the picture does not
-yet pass for camera footage; two runs of one config differ more than configs do; a one-shot scene is bound by
-five sessions in series and by locks that render on one GPU.
+See [known problems](docs/LIMITATIONS.md#known-problems) for review gaps, scheduling constraints and verification limits.

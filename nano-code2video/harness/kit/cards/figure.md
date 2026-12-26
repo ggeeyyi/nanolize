@@ -17,7 +17,7 @@ check. Tell the lead what is missing. Never substitute a frozen actor or a hand 
 | Outline, `[]`, 40–250 px | Existing people rig, mitt hands. See `~/kit/people/CARD.md` for this rig. |
 | 251–600 px, or at least 40 px with `cloth`, `skin`, `hands` or a choice of dress or build | Dressed adult on the same rig. Skin on head, neck and hands only. One male base, fixed hair and face, two outfits. Use a side or back view. Static incidental hands. Cloth bends with the bones. No free folds, bare limbs, contact grips or independent finger work. |
 | Seated reach, including a close view over the shoulder | `operate` with gloves, side or back only. Standing scale at least 40 px, up to 3700 from behind and 10700 from the side. Test the layout below. |
-| `face`, `fingers`, a bare hand as subject (`action: hand`), or a higher demand | Outside. The closeup hand has yet to pass its own review. No stack has an acting face. |
+| `face`, `fingers`, a bare hand as subject (`action: hand`), or a higher demand | Outside the supported range. The closeup hand is experimental. No stack has an acting face. |
 
 The crowd band comes from its card. 600 is the largest scale tried on the dressed body
 in stills and short strips. It is a working ceiling. The seated sizes are the frame
@@ -104,7 +104,5 @@ shoe deformation. Inspect both handles separately if the cut uses them.
 Apply **[the figure review](../people/REVIEW.md)** at `~/kit/people/REVIEW.md` to
 a native crop at maximum size and a consecutive strip through the event, then play it.
 Check only the promised visible items. Send close hand and acting face requests back to planning.
-In shuffled standing controls at both 159–203 and 394–493 px, readers passed 4/4
-photo readings, 0/4 planted faults, 0/4 crowd and 4/4 dressed (3/4 in an earlier
-reading before adding creases). Two readers of one model, repeated subjects, stills only.
-The card advises. No score accepts a shot.
+Use measurements to locate potential defects. Decide whether to accept the shot by inspecting the result
+in motion.
