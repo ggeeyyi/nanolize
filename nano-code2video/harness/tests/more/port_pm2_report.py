@@ -46,9 +46,9 @@ Cases, each a process of its own:
              matches FAMILY no more once onemodel.unsaid has passed over it, or a sentence that says what a MODE
              is: it matches FAMILY only inside one of the two wordings "a run of both tools" and "a site with both
              tools" (OFMODE) and has no word of judging in it (CLAIM). No program of this branch has one. The
-             seat seam's branch has three, found on a trial join: common/lib.py:519 (the error of
-             review_effort that wants the kind of session named), common/needs.py:101 (what a session is given of
-             a login file that also holds a stored API key) and common/needs.py:419 (where a session finds `rg`).
+             seat seam's branch has three, found on a trial join: in common/lib.py the error of
+             review_effort that wants the kind of session named, in common/needs.py STORED_KEY (what a session is
+             given of a login file that also holds a stored API key) and, in notes, where a session finds `rg`.
              Anything else fails here: an eighth
              sentence about model families that is added to a program must be added to WORDS and UNSAID. Each
              phrase of WORDS is found in a program, UNSAID has a sentence for each, and no sentence of UNSAID, of

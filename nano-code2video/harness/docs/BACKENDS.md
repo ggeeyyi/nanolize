@@ -74,8 +74,12 @@ cluster the scheduler does that. If the supervisor itself is killed, the job is 
 is found by its mark and ended at the next request. A worker, the probe of a hold and a helper job are all
 such jobs.
 
-The record of a job is `POOL/local/job-ID.json` for a job of a pool and `<local.state>/jobs/job-ID.json` for
-any other. Its fields: `job`, `name`, `mark`, `log`, `script` or `wrap`, `args`, `pool`, `worker`, `limit_s`,
+The record of a job lies by its log file. The log of a pool's job is in `POOL/log`, and its record is
+`POOL/local/job-ID.json`. The rule looks at the folder only: any job whose log is in a folder named `log` has its
+record in the folder `local` beside that folder. So a helper job started with `-o SOMEWHERE/log/FILE` has its
+record in `SOMEWHERE/local/job-ID.json` (the folder is made), and `job list` and `job stop` of `SOMEWHERE` see it.
+The record of every other job is `<local.state>/jobs/job-ID.json`.
+Its fields: `job`, `name`, `mark`, `log`, `script` or `wrap`, `args`, `pool`, `worker`, `limit_s`,
 `host`, `state` (the site's `local.state`), `supervisor`, `start`, `alive` (the last sign of life, renewed
 every 10 seconds), `backend`, `models`, `swept`, `made` (folders the job had to make), `cache` (below),
 `break_s` (the break this start ended), and at the end `end`, `rc`, `how` (`ended`, `cancelled`, `time limit`,
@@ -179,7 +183,7 @@ On a cluster there is no break: its rule is the one it had.
 | Helper | On `local` | Shown |
 |---|---|---|
 | the probe of a hold | a job of this machine beside the worker | with a stand-in command |
-| `tools/job.sh [options] SCRIPT ARGS` (and with it `tests/ck.sh`, `tools/drystart_job.sh`, `tools/recut_job.sh`, `tools/addmusic_job.sh`, `tools/proofrun_job.sh`) | `python3 pool/supply.py <local.state>/job-logs job submit ...`. Of a script's requests `-J`, `-o` and `-t` are kept; `-c` and `--mem` are read and not enforced | `tools/job.sh --print`. A real start: NOT VERIFIED |
+| `tools/job.sh [options] SCRIPT ARGS` (and with it `tests/ck.sh`, `tools/drystart_job.sh`, `tools/recut_job.sh`, `tools/addmusic_job.sh`, `tools/proofrun_job.sh`) | `python3 pool/supply.py <local.state>/job-logs job submit ...`. Of a script's requests `-J`, `-o` and `-t` are kept; `-c` and `--mem` are read and not enforced; an option that would not be carried out is refused (the table of options below) | `tools/job.sh --print`. A real start: NOT VERIFIED |
 | `drivers/variant.py --submit` | a job of this machine, but it is a worker: it is refused while the pool's worker lives. Use `--pool` on one machine | NOT VERIFIED |
 | `examples/smoke/start.sh`, `examples/minimal/dry.sh` | start the example as a job of this machine and say how to watch it and how to stop it | NOT VERIFIED |
 | `node/bench.sh` | not built for this backend. It needs no scheduler: `bash node/bench.sh BENCH MINUTES` | untested |
@@ -188,11 +192,25 @@ The words of `python3 pool/supply.py FOLDER job ...`:
 
 | Word | What it does |
 |---|---|
-| `submit [sbatch options] SCRIPT [ARG...]` | starts a job of this machine as `sbatch` would submit one; prints its id |
+| `submit [options] SCRIPT [ARG...]` | starts a job of this machine at once; prints its id. Its options are in the next table |
 | `cancel ID...` | ends those jobs (SIGTERM first) |
 | `list` | the jobs of the pool FOLDER that live, and its break if one is open |
 | `stop` | waits until the jobs of the pool FOLDER have ended; ends what dead jobs left |
 | `start`, `fill`, `ID ...` | the backend's own processes; not for people |
+
+The options of `sbatch` that `job submit` takes, on its command line and in the `#SBATCH` lines of the script:
+
+| Options | What `job submit` does |
+|---|---|
+| `-J` `--job-name` `--comment` `-o` `--output` `--export` `--wrap` `-t` `--time` `-D` `--chdir` `--parsable` | carried out |
+| `-A` `--account` `-p` `--partition` `-q` `--qos` `-N` `--nodes` `-n` `--ntasks` `-c` `--cpus-per-task` `--mem` `--mem-per-cpu` `--gres` `-G` `--gpus` `-w` `--nodelist` `-x` `--exclude` `-C` `--constraint` | read and not enforced: they say what a job asks of a cluster's supply, and one machine has what it has |
+| every other option, among them `-H` `--hold` `--begin` `--dependency` `--array` `--test-only` `--wait` `-e` `--error` | refused: one sentence names the option, the exit code is 2, and no job is started |
+
+A job of this machine starts at once and once, and nobody waits for its end. An option that asks for something
+else is refused and never dropped: dropped, `-H` would start the job that was to be held. An option that takes
+no value (`--nice`) does not take the script for its value. The supply's own requests (a worker, the probe of a
+hold) are read by the same rules, and there no option is refused: the supply writes them itself, in the form
+it writes them for a cluster.
 
 ### A test pool
 

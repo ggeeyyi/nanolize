@@ -26,7 +26,7 @@ them), not a stand-in pool: the lines that decide about a login run as on a real
    run, as on v0.1.0 (the hold of the kind `login`), not this one.
 4. A run whose stamp cannot be read: an ALARM once for the node, no task of it taken, the copies of a login in
    its folder blanked; a second look says nothing more; when the file is a stamp again the run goes on.
-"""
+A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import base64
 import json
 import os

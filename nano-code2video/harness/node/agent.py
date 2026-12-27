@@ -243,21 +243,30 @@ def local_forgive():
 
 def local_usage(cards, t0, t1):
     """(in use at the start, most in use) on these cards between two moments, in MiB and by every process, from this
-    node's own log of `nvidia-smi` (a line per card every 10 s). None for what the log does not say."""
-    first, most = {}, None
-    try:
-        with open(POOL / 'usage' / (ME + '.csv'), 'rb') as f:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - int(80 * len(GPUS) * ((time.time() - t0) / 10 + 8))))
-            rows = f.read().decode('utf-8', 'replace').splitlines()
-    except OSError:
-        rows = []
-    for row in rows:
+    node's own log of `nvidia-smi` (a line per card every 10 s). None for what the log does not say.
+    The log has a line for every card of the machine, named in `local.gpus` or not: it is read from its end, first
+    as far back as the cards of this worker would have written, then twice as far each time, until a line from
+    before the first moment is met or the whole log is read."""
+    def read(row):
         c = [x.strip() for x in row.split(',')]
         try:
-            at, card, used = time.mktime(time.strptime(c[0].split('.')[0], '%Y/%m/%d %H:%M:%S')), int(c[1]), int(c[3].split()[0])
+            return time.mktime(time.strptime(c[0].split('.')[0], '%Y/%m/%d %H:%M:%S')), int(c[1]), int(c[3].split()[0])
         except (IndexError, ValueError):
-            continue
+            return None
+
+    first, most, rows = {}, None, []
+    try:
+        with open(POOL / 'usage' / (ME + '.csv'), 'rb') as f:
+            size, back = f.seek(0, 2), max(80, int(80 * len(GPUS) * ((time.time() - t0) / 10 + 8)))
+            while True:
+                f.seek(max(0, size - back))
+                rows = [x for x in map(read, f.read().decode('utf-8', 'replace').splitlines()) if x]
+                if back >= size or (rows and rows[0][0] < t0 - 25):
+                    break
+                back *= 2
+    except OSError:
+        rows = []
+    for at, card, used in rows:
         if card not in cards:
             continue
         if t0 - 25 <= at <= t0 + 1:
@@ -1092,7 +1101,8 @@ def orphans():
                             blank_login(task['dir'])
                         if LOCAL:                    # its worker went: what that took of the task's time is given back (hold.gone)
                             task = hold.gone(run, task, max(now - age, (hb or {}).get('t', 0)), time.time(), log)
-                        requeue(run, task, base, 'node %s stopped answering' % owner)
+                        if not requeue(run, task, base, 'node %s stopped answering' % owner) and LOCAL:
+                            hold.lost(run, task, time.time(), 'too little time left to restart')       # it was not put back: no return (hold.returns)
             try:
                 os.unlink(mine)
             except OSError:
@@ -1668,7 +1678,8 @@ finally:
                     # leaves a home whose task is held again: neither of the two is the other's spare (tests/more/port_pm3_login.py, 6f)
                 if LOCAL:                            # this worker goes: a task that was running comes back as hold.gone says
                     r['task'] = hold.gone(r['run'], r['task'], None, time.time(), log)
-                requeue(r['run'], r['task'], base, 'node %s stopped' % ME)
+                if not requeue(r['run'], r['task'], base, 'node %s stopped' % ME) and LOCAL:
+                    hold.lost(r['run'], r['task'], time.time(), 'too little time left to restart')     # it was not put back: no return
                 (r['run'] / 'q/run' / r['file']).unlink(missing_ok=True)
     for w in workers.values():
         try:

@@ -2,7 +2,7 @@
 
 Begin with a short film rendered on a CPU node. Then try a real scene on four GPUs. [Review the cost estimates](#6-what-it-costs) before you launch real sessions.
 
-This guide covers Slurm. For one machine, see [local scheduling](BACKENDS.md) and [hardware requirements](HARDWARE.md). The [single-tool walkthrough](PERSONAL.md) is experimental. Keep both tools enabled for normal runs.
+This guide covers Slurm. For one machine, see [local scheduling](BACKENDS.md) and [hardware requirements](HARDWARE.md). The [single-tool walkthrough](PERSONAL.md) is experimental. Keep both tools enabled and leave `models` in the run configuration and `models.mode` in the site file unset. See the [known issues](../CHANGELOG.md#known-issues).
 
 Run the setup commands on the login node. Set `ROOT` to an absolute path on storage that the login and compute nodes share. The examples use Bash.
 
@@ -18,7 +18,7 @@ Run the setup commands on the login node. Set `ROOT` to an absolute path on stor
 | Codex CLI, logged in | Author, judge and reviewer sessions. The site file sets the default model. Use the run options `--effort` and `--med-effort` to set reasoning effort. |
 | Claude Code, logged in | judges and reviewers of the second family, optional authors |
 | The asset library (its content is optional) | CC0 material, about 25 GB, used only by runs whose config says `assets`; `tools/library_fetch.py` fills it from Poly Haven and ambientCG. Its folder `ROOT/assets` must exist all the same; it may be empty (section 2) |
-| 1 GB free in the home folder | below that the nodes take no session |
+| 1 GB free in the home folder | Below 1 GB, `tools/launch.sh POOL check` reports `NOT OK` and exits with status 1. A running node logs an alarm and continues accepting sessions. |
 
 For the smoke test, the model logins and GPUs can wait. You still need a valid site configuration and
 the directory named by `tools.codex_package`, which the sandbox mounts. The CPU job requests 24 cores and
@@ -158,13 +158,10 @@ test and ends with the verdict, `RESULT PASS: ran N, passed N, failed 0, timed o
 for `RESULT PASS`. The results are kept in `ROOT/exp/v4ck/NAME-JOBID/`.
 
 Without a list the job takes every test of `tests/core/` and `tests/more/`, and **one job cannot finish them**.
-The script stops its loop after 3300 s (the job asks for 60 minutes), a single test may take up to 900 s, and
-the full suite can take more than seven hours in total. If the job reaches its limit before a verdict, the last
-line starts with `RESULT FAIL: the run ended with rc 124` and lists how many tests finished. To run the whole
-suite, split the test names across several jobs. The harness does not automate this step.
-
-Two tests, `pool_hold` and `pool_records`, expect a node on which no GPU is visible: they pass on a CPU node
-and fail on a node of a GPU partition.
+For v0.2.0, the suite is 642 tests. Split the test names across several jobs. The harness does not automate this step.
+Each job requests 60 minutes and stops its loop after 3,300 seconds. A single test can take up to 900 seconds.
+If a job reaches its limit before a verdict, the last line starts with `RESULT FAIL: the run ended with rc 124`
+and lists how many tests finished.
 
 **Dry start.** `tools/drystart_job.sh TREE [MINUTES] [CONFIG]` runs the real start path with stand-in sessions
 on one CPU node; its log ends with `DRY START PASS` or with what failed.
@@ -282,8 +279,8 @@ before starting a pool. See [known limitations](LIMITATIONS.md) for factors that
   scene is. `mode: "solo"` lets one session make the scene alone.
 - **Sessions.** Options after the config go to `pool/mkrun.py`: `--hi N --med N` set how many session homes the run
   may ever use, which bounds its sessions. A run that has none left waits for a person; it takes no more.
-  In a run of Codex sessions only (`models`: `codex`) each pool may make twice the number given: the seats that
-  a Claude session sits on in a run of both tools take homes too. `pool/mkrun.py` prints both numbers.
+  Experimental Codex-only runs can allocate twice that many homes because Codex also fills Claude's roles.
+  `pool/mkrun.py` prints both counts. Keep both tools enabled for this release.
 - **Clocks.** There is no budget in tokens or dollars inside the harness. A session uses its clock to the end as
   a rule, so the number of sessions times their minutes (`shot_min`, `build_min`, ..., `time_scale`) is what to
   watch. The table "What bounds the cost" in [examples/README.md](../examples/README.md) lists every bound.

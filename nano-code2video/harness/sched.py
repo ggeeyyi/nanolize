@@ -3933,14 +3933,23 @@ def returned_told():
     """A run of the backend `local`, at the end of its scene: the tasks that were started again after their worker
     went (a stop, a kill, a restart of the machine; node/hold.py gone), in the delivery's record (`returned`) and
     in the log. Such a task did its work over with its whole clock: the film lacks nothing by it, so this is no
-    line of `lacks`."""
+    line of `lacks`. A task that went back and was NOT started again, because too little of its time was left for
+    a start (its record says lost), is not among them, and nothing here says that the film lacks nothing by it: the
+    record names it under `lost`, the log in a sentence of its own, also when nothing else happened."""
     got = hold.returns(RUN)
-    if got['returns'] or got['left']:
+    lost = got.get('lost') or []
+    if got['returns'] or got['left'] or lost:
         deliver.fact('returned', got)
-        log('%d task(s) of this scene were started again with their whole clock after their worker went (%d return(s), %.0f s given back): %s%s'
-            % (got['tasks'], got['returns'], got['seconds'], ', '.join(got['names']) or '-',
-               '; %d time(s) a task came back with only the time it had left (at most %d returns with the whole clock): %s'
-               % (got['left'], got['most'], ', '.join('%s (%.0f s it had worked were not given back)' % (p['task'], p['spent_s']) for p in got['past'])) if got['left'] else ''))
+        again = ('%d task(s) of this scene were started again with their whole clock after their worker went (%d return(s), %.0f s given back): %s%s'
+                 % (got['tasks'], got['returns'], got['seconds'], ', '.join(got['names']) or '-',
+                    '; %d time(s) a task came back with only the time it had left (at most %d returns with the whole clock): %s'
+                    % (got['left'], got['most'], ', '.join('%s (%.0f s it had worked were not given back)' % (p['task'], p['spent_s']) for p in got['past'])) if got['left'] else '')
+                 ) if got['returns'] or got['left'] else ''
+        gone = ('%d task(s) of this scene went back to the queue after their worker went and were NOT started again: too little of their time was left for a start, '
+                'and their records say lost: %s' % (len({x['task'] for x in lost}), ', '.join(
+                    '%s (%s)' % (x['task'], 'sent back with its whole clock, %.0f s that no clock used' % x['seconds'] if x['clock'] == 'whole' else 'sent back with only the time it had left')
+                    for x in lost))) if lost else ''
+        log('; '.join(x for x in (again, gone) if x))
 
 
 def pilots_end():
@@ -4150,10 +4159,10 @@ def main():
         ADVICE.collect()                            # config advice: which session named which note; a note nobody names is a finding
         INTAKE.end(fx)                              # config intake: what was handed on and verified by nobody stands as unverified
         COMPOSE.delivery(fx)
-        aside(REOPEN.end, fx)                       # config reopen_rounds, reopen_report: what a kept round left to the farm's checks; what stays open upstream
+        aside(REOPEN.end, fx)                       # config reopen_rounds: what a kept round left to the farm's checks; its sentences before the ledger's end
         closed = CLOSURE.end(fx)                    # config closure: nothing a check found is open when the scene ends
         closed = COMPOSE.notice(closed)
-        aside(REOPEN.counted, closed)               # config reopen_report: a finding the ledger's end names is counted there, once; the rest under `upstream`
+        aside(REOPEN.counted, closed)               # config reopen_report: what stays open upstream gets its record; one the ledger's end names is counted there, once
         deliver.told('closure', closed and closed.get('left') and '%d findings of the checks stay open at the end of the scene' % len(closed['left']),
                      closed and '; '.join('%s: %s' % (x.get('id'), x.get('why')) for x in closed.get('left') or []))       # and its last line says what stays open
         if hold.local_run(RUN):                     # one local machine: the tasks that came back after their worker went

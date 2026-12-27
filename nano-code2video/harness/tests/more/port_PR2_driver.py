@@ -42,7 +42,14 @@ question).
    started (78), nothing is printed for bubblewrap, and what was found is said beside the sentence of node/box.sh.
 7. The check's line about a card whose device file is not known, when verdicts() is the FIRST question a process
    asks about the driver's files (the check's own process): it names the driver's folder where there is one, as
-   it does when it is asked again, and carries the sentence of row 3 where there is none."""
+   it does when it is asked again, and carries the sentence of row 3 where there is none.
+8. What that line says a task of such a card gets is what the fence gives it. On a machine without the driver's
+   folder the fence is empty (the sandbox is left as it is), and the line says that a task is kept to its GPU by
+   CUDA_VISIBLE_DEVICES alone. Where the driver's folder is there, the fence is a new /dev with the driver's own
+   files and the device files of the cards the folder names: the line says that the task gets its card's device
+   file only if the driver names it when the task starts, and otherwise has no GPU and fails, and it does not say
+   that CUDA_VISIBLE_DEVICES alone keeps it. Each is asked as the first question of a process and after 17
+   others."""
 import json
 import os
 import subprocess
@@ -175,11 +182,11 @@ print('RESULT ' + json.dumps(out, sort_keys=True))
 '''
 
 
-def child(where, order='driver_files'):
+def child(where, order='driver_files', uuid=None):
     """What a new process finds on the stand-in machine `where` when `order` is its first question (CHILD above)."""
     drivers, devices = where
     was = listing(drivers.parent)
-    p = subprocess.run([sys.executable, '-B', '-c', CHILD, str(tree), str(Path(__file__).resolve().parent), str(drivers), str(devices), UUID, order],
+    p = subprocess.run([sys.executable, '-B', '-c', CHILD, str(tree), str(Path(__file__).resolve().parent), str(drivers), str(devices), uuid or UUID, order],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=300)
     lines = [l for l in p.stdout.splitlines() if l.startswith('RESULT ')]
     assert p.returncode == 0 and len(lines) == 1, 'the process that asks the stand-in machine %s: rc %d, %s' % (drivers.parent.name, p.returncode, (p.stdout + p.stderr)[-1500:])
@@ -364,4 +371,31 @@ for tag, where in (('none', lay('none7', filed='notit')), ('nokernel', lay('noke
     assert got['check'] == got['first'] and got['three'] == [None, None, None] == got['three_after'] and got['listed'] == 1 and got['wrote'] == [], (got['check'], got['three'])
 print('7 ok: the check\'s line is the same when verdicts() is the first question of a process and when it is asked again: it names the driver\'s folder '
       'where there is one, and carries the sentence where there is none', flush=True)
+# ---------------------------------------------------------------- 8. the check's line says what the fence does
+# (a finding of a reader: the line said "kept to its GPU by CUDA_VISIBLE_DEVICES alone" on every machine, also where the driver's
+# folder is there and does not name the card. There the fence gives the task no card at all.)
+ALONE = 'so a task is kept to its GPU by CUDA_VISIBLE_DEVICES alone'
+FENCED = ('so a task that is given this GPU gets its device file only if the driver names it when the task starts; otherwise the task has no GPU and fails. '
+          'It is never given every GPU')
+STRANGER = P.uuid(5)                    # a card that no driver's folder of this test names
+wrong = []
+for tag, where, uuid, made in (('no folder holds `gpus`', lay('none8', filed='notit'), UUID, []),
+                               ('the kernel\'s folder is not there', lay('nokernel8', kernel=False), UUID, []),
+                               ('the driver\'s folder does not name the card', one, STRANGER, fence(one, 'gpudrv', card=False)),
+                               ('the driver\'s folder, beside two others, does not name the card', real, STRANGER, fence(real, 'gpudrv', card=False)),
+                               ('the driver\'s folder names no card', empty, UUID, ['--dev', '/dev']),
+                               ('the driver\'s folder names the card and the facts do not', one, UUID, fence(one, 'gpudrv'))):
+    for order in ('verdicts', 'driver_files'):
+        got = child(where, order, uuid)
+        assert got['fence'] == ['ok', made], 'the fence of the card on the machine where %s: %s (this row wants %s)' % (tag, got['fence'], made)
+        assert got['check'][0] == 'ok' and len(got['check'][1]) == 1, 'the check has not ONE line about the card (%s): %s' % (tag, got['check'])
+        assert order != 'verdicts' or got['first'] == got['check'], (tag, got['first'], got['check'])
+        line = got['check'][1][0]
+        if not line.endswith(FENCED if made else ALONE) or (ALONE in line) != (not made):
+            wrong.append('%s (the line asked %s): the fence is %s, and the line says: %s'
+                         % (tag, 'first' if order == 'verdicts' else 'after 17 questions',
+                            'a new /dev that shows %d device files' % ((len(made) - 2) // 3) if made else 'not made, the sandbox is left as it is', line))
+assert not wrong, 'THE CHECK\'S LINE DOES NOT SAY WHAT THE FENCE DOES (%d of 12):\n  %s' % (len(wrong), '\n  '.join(wrong))
+print('8 ok: the check\'s line says what the fence does: kept by CUDA_VISIBLE_DEVICES alone where there is no driver\'s folder; where there is one, the '
+      'card\'s device file only if the driver names it when the task starts, else no GPU, and never every GPU', flush=True)
 print('port_PR2_driver ok')

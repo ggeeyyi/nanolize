@@ -815,9 +815,9 @@ def library(good, said, lib):
 
 
 def home_text(site, said):
-    """The check's sentence about the home's free space (`said`: "home: N GB free (the nodes stop taking sessions
-    under 1 GB)"), for a pool that made one of the two choices: the same number, the folder, and what really
-    happens under 1 GB. A node only writes an alarm then; it is `check` that refuses."""
+    """The check's sentence about the home's free space (`said`: "home: N GB free (under 1 GB this check says NOT
+    OK; a node that runs writes an alarm and goes on)"), for a pool that made one of the two choices: the same
+    number, the folder, and what really happens under 1 GB. A node only writes an alarm; it is `check` that refuses."""
     return ('%s in %s (`check` refuses a start under 1 GB; a worker that runs writes an alarm under 1 GB and goes on)'
             % (said.split(' (')[0], site.home))
 

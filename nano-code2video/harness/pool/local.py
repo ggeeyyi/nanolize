@@ -126,12 +126,16 @@ TICK = 10.0                  # seconds between two signs of life in a job's reco
 LOOK = 1.0                   # seconds between two looks at the heartbeat of a job's worker
 NO_SIGN = 120.0              # seconds a worker may run without a heartbeat before the break it should end is ended for it (node/agent.py DEAD_AFTER)
 RETRY = 600.0                # seconds before a machine that could not be measured is measured again
+LEAVE = 10.0                 # seconds the launcher gives a supervisor that refused the job to leave, before the caller has the refusal
 UNUSABLE = 'the machine cannot be used'      # `how` of the job of a worker that was never let go for that reason
 FLAGS = {'--parsable', '--exclusive', '--requeue', '--no-requeue', '--hold', '-H', '--wait', '-W', '--overcommit', '-O', '--oversubscribe',
          '-s', '--contiguous', '--no-kill', '-k', '--quiet', '-Q', '--verbose', '-v', '--test-only', '--ignore-pbs', '--reboot',
-         '--spread-job', '--use-min-nodes'}        # sbatch options that take no value; every other option takes one
+         '--spread-job', '--use-min-nodes', '--nice', '--get-user-env', '--propagate', '--help', '-h', '--usage', '--version', '-V'}
+#                                                    sbatch options that take no value, or one only after `=`; every other option takes one
 WORDS = {'-J': 'name', '--job-name': 'name', '--comment': 'mark', '-o': 'log', '--output': 'log', '--export': 'export', '--wrap': 'wrap',
          '-t': 'time', '--time': 'time', '-D': 'chdir', '--chdir': 'chdir'}       # the options a local job goes by
+SIZES = ('-A', '--account', '-p', '--partition', '-q', '--qos', '-N', '--nodes', '-n', '--ntasks', '-c', '--cpus-per-task', '--mem', '--mem-per-cpu',
+         '--gres', '-G', '--gpus', '-w', '--nodelist', '-x', '--exclude', '-C', '--constraint')       # what a job asks of a cluster's supply: `job submit` reads these and enforces none
 KEEP = ('--no-notify', '--notify-quiet', '--poll', '--probe', '--max-claude')     # the options of `auto` that mean something on one machine
 POOL_MARK = re.compile(r'c2v:[^:]+:[0-9a-f]{6}$')                                 # supply.Pool.tag
 
@@ -327,8 +331,9 @@ def sweep(end=True):
 
 # ---------------------------------------------------------------- the request, read
 
-def _order(cmd):
-    """What an sbatch command line asks for: the options a local job goes by, the script and its arguments."""
+def _order(cmd, said=None):
+    """What an sbatch command line asks for: the options a local job goes by, the script and its arguments.
+    `said`, a list, gets every option that was read, kept or not."""
     o, i = dict(args=[]), 1
     while i < len(cmd):
         w = cmd[i]
@@ -349,18 +354,20 @@ def _order(cmd):
                 val = cmd[i] if i < len(cmd) else ''
         if key in WORDS:
             o[WORDS[key]] = val
+        if said is not None:
+            said.append(key)
         i += 1
     return o
 
 
-def _in_script(path):
+def _in_script(path, said=None):
     """The options a job script names for itself in its #SBATCH lines (sbatch reads them; the command line wins)."""
     o = {}
     try:
         with open(path, errors='replace') as f:
             for n, line in enumerate(f):
                 if line.startswith('#SBATCH'):
-                    o.update({k: v for k, v in _order(['sbatch'] + shlex.split(line[7:], comments=True)).items() if k != 'args'})
+                    o.update({k: v for k, v in _order(['sbatch'] + shlex.split(line[7:], comments=True), said).items() if k != 'args'})
                 elif n and line.strip() and not line.startswith('#'):
                     break
     except (OSError, ValueError):
@@ -557,10 +564,14 @@ def _run_job(spec, go, parent):
 
 def _start(spec):
     """(the launcher, a short process) Fork the supervisor-to-be, which forks the job, held back, and then becomes
-    the supervisor; print what the supervisor answers: `ok ID`, `again`, or `no REASON`."""
+    the supervisor; print what the supervisor answers: `ok ID`, `again`, or `no REASON`. A `no` is printed when the
+    supervisor that gave it has left (it leaves by itself: refuse()), so that the caller, which may look at the
+    jobs at once or order again at once, does not find the refused attempt still listed (jobs()). A supervisor
+    that has not left LEAVE seconds after its answer is not waited for: the answer is printed as it is."""
     go_r, go_w = os.pipe()
     ans_r, ans_w = os.pipe()
-    if os.fork() == 0:
+    sup = os.fork()
+    if sup == 0:
         try:
             null = os.open(os.devnull, os.O_RDWR)
             for fd in (0, 1, 2):
@@ -609,6 +620,15 @@ def _start(spec):
             if not got:
                 break
             text += got
+    if text.startswith(b'no '):
+        t1 = time.time()
+        while time.time() - t1 < LEAVE and time.time() - t0 < 50:
+            try:
+                if os.waitpid(sup, os.WNOHANG)[0]:
+                    break
+            except OSError:
+                break
+            time.sleep(0.002)
     print(text.decode('utf-8', 'replace').strip() or 'no the supervisor did not answer')
     return 0
 
@@ -1043,30 +1063,48 @@ def _busy(pool):
 
 
 def _again(pool):
-    """(tasks, returns): how many tasks of this pool's runs were started again with their whole clock after a break,
-    and how often in all. The part that keeps the clocks (node/hold.py, rule W) writes one line of RUN/queued.jsonl
-    for each such return, with the field `again`: 1 for a task's first, 2 for its second. The runs are those of
-    POOL/runs.txt. A run without such a line, as every run of a cluster, counts nothing."""
-    tasks = returns = 0
+    """(tasks, returns, lost): how many tasks of this pool's runs were started again with their whole clock after a
+    break, and how often in all; and how many times a task went back after a break and was NOT started again. The
+    part that keeps the clocks (node/hold.py, rule W) writes one line of RUN/queued.jsonl for each return with the
+    whole clock, with the field `again`: 1 for a task's first, 2 for its second; and one line of
+    RUN/returned_lost.jsonl (hold.LOST) for each going after which the worker did not put the task into the queue
+    again, too little of its time being left: the line of such a going is no return and is not counted as one. The
+    runs are those of POOL/runs.txt. A run without such a line, as every run of a cluster, counts nothing."""
+    tasks = returns = lost = 0
     try:
         runs = dict.fromkeys(x.strip() for x in open(os.path.join(pool, 'runs.txt')).read().split('\n'))
     except OSError:
-        return 0, 0
+        return 0, 0, 0
     for run in runs:
         if not run:
             continue
+        gone = set()                                    # (task, the claim of the worker that went): the goings that ended the task
+        try:
+            with open(os.path.join(run, hold.LOST)) as f:
+                for line in f:
+                    try:
+                        o = json.loads(line)
+                        gone.add((o.get('task'), o.get('claim')))
+                    except (ValueError, AttributeError):
+                        continue
+        except OSError:
+            pass
+        lost += len(gone)
         try:
             with open(os.path.join(run, 'queued.jsonl')) as f:
                 for line in f:
                     if '"again"' in line:
                         try:
-                            n = json.loads(line).get('again')
+                            o = json.loads(line)
+                            n = o.get('again')
                         except (ValueError, AttributeError):
+                            continue
+                        if gone and (o.get('task'), o.get('start')) in gone:
                             continue
                         tasks, returns = tasks + (n == 1), returns + bool(n)
         except OSError:
             pass
-    return tasks, returns
+    return tasks, returns, lost
 
 
 def supplies(pool):
@@ -1132,16 +1170,42 @@ def _said(folder):
         out.append('BREAK since %s (%s): none of the pool\'s clocks runs until a worker gives its first sign of life; the supply starts a '
                    'worker when work waits' % (time.strftime('%m-%d %H:%M:%S', time.localtime(float(b.get('start') or 0))), b.get('why')))
     out += unkept(folder)
-    tasks, returns = _again(folder)
+    tasks, returns, lost = _again(folder)
+    if lost:
+        out.append('%d time%s a task went back to the queue after a break and was NOT started again: too little of its time was left (its record says lost)'
+                   % (lost, '' if lost == 1 else 's'))
     if returns:
         out.append('%d task%s started again after a break%s' % (tasks, ' was' if tasks == 1 else 's were',
                                                                 '' if returns == tasks else ' (%d times in all)' % returns))
     return out
 
 
+def _untaken(rest):
+    """Why `job submit` starts nothing for these words, or None. A job of this machine starts at once and once, and
+    nobody waits for it: an option that asks for something else (a held job, a later start, a job after another, an
+    array, a test of the request, a wait for the end), and every other option that would not be carried out, is
+    named and refused. Dropped in silence, `-H` would start the job that was to be held. The options that are
+    carried out are WORDS and --parsable; what a job asks of a cluster's supply (SIZES) is read and not enforced.
+    The #SBATCH lines of the script are held to the same: sbatch reads them too."""
+    said, lines = [], []
+    o = _order(['sbatch'] + list(rest), said)
+    if o.get('wrap') is None and o.get('script'):
+        _in_script(o['script'], lines)
+    odd = [k for k in said if k not in WORDS and k not in SIZES and k != '--parsable']
+    odd += ['%s (a #SBATCH line of %s)' % (k, o['script']) for k in lines if k not in WORDS and k not in SIZES and k != '--parsable']
+    if not odd:
+        return None
+    return ('not started: `job submit` on the backend `local` starts a job at once and takes no option it does not carry out: %s (it carries out: %s; '
+            'it reads, and enforces none of, what a job asks of a cluster\'s supply: %s)' % (', '.join(odd), ' '.join(list(WORDS) + ['--parsable']), ' '.join(SIZES)))
+
+
 def job(folder, rest):
     """The words of `supply.py FOLDER job ...` on this backend:
-      submit [sbatch options] SCRIPT [ARG...]   start a job of this machine as `sbatch` would submit one; prints its id
+      submit [options] SCRIPT [ARG...]          start a job of this machine at once; prints its id. Carried out: -J, -o,
+                                                -t, -D, --comment, --export, --wrap, --parsable. Read and not enforced:
+                                                what a job asks of a cluster's supply (SIZES). Every other option of
+                                                sbatch is refused by name, on the command line and in a #SBATCH line of
+                                                the script: nothing starts, exit 2
       cancel ID...                              end those jobs (SIGTERM first)
       list                                      the local jobs of the pool FOLDER that live, and its break if one is open
       stop                                      wait until the jobs of the pool FOLDER have ended (at most KILL_WAIT + 75 s), end
@@ -1166,6 +1230,10 @@ def job(folder, rest):
                 f.write('%s supervisor of job %s:\n%s\n' % (time.strftime('%F %T'), word, traceback.format_exc()))
             return 1
     if word == 'submit':
+        no = _untaken(rest[1:])
+        if no:
+            print(no, file=sys.stderr)
+            return 2
         p = request(['sbatch'] + rest[1:])
         if p.returncode:
             print(p.stderr.strip(), file=sys.stderr)

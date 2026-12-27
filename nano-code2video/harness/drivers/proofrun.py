@@ -156,9 +156,35 @@ def three(cfg):
     return (cfg or {}).get('proof_summary') == 'three'
 
 
+# The keys that are a switch or one of a few words, with the values docs/CONFIG.md gives each: (key, its values, the
+# words of the refusal). master_frames is not a key of the proof; it is held here because the scheduler calls
+# validate() at every start, before any stage, and the key acts in the scheduler's film stage alone. deps is no key
+# of the proof either and is held here for a scene's start ALONE: the record itself reads the key by its truth
+# (common/lib.py _deps()), and the film's own stages and the other drivers never come here.
+TAKES = (('proof_picture', ('', 'exposed'), '"" or "exposed"'),
+         ('proof_place', (True, False), 'true or false'),
+         ('proof_geometry', (True, False), 'true or false'),
+         ('proof_lens', (True, False), 'true or false'),
+         ('proof_evidence', (True, False), 'true or false'),
+         ('proof_truth', ('', 'report', 'judge'), '"", "report" or "judge"'),
+         ('master_frames', (True, False), 'true or false'),
+         ('deps', (True, False), 'true or false'))
+
+
+def takes(cfg, key, values, words):
+    """Refuse a value of `key` that is none of `values`, with one sentence that names the key, what it takes and what
+    it got. A value is held by its type as well: 1 is not true and "false" is not false. An absent key is not a
+    value, and JSON null is read as the key absent, as it always was: nothing is asked of either."""
+    v = (cfg or {}).get(key)
+    if v is not None and not any(type(v) is type(x) and v == x for x in values):
+        raise ValueError('config: "%s" is %s; got %r' % (key, words, v))
+
+
 def validate(cfg):
     """Check the operator's keys before work starts. An absent key keeps the scene as it was."""
     cfg = cfg or {}
+    for key, values, words in TAKES:
+        takes(cfg, key, values, words)
     v = cfg.get('proof_at')
     if v is not None and not (isinstance(v, (list, tuple)) and all(x in PHASES for x in v)) and v not in PHASES:
         raise ValueError('proof_at must be a list of %s' % ', '.join(PHASES))
@@ -1572,6 +1598,13 @@ def main(argv):
         return 2
     out = Path(o.out).resolve() if o.out else run / 'proof'
     cfg = _read(run / 'config.json') or {}
+    try:                                                    # a proof made by hand reads the run's config as it is now: a value a key of the proof does not take is said, and no list is made
+        for key, values, words in TAKES:
+            if key.startswith('proof_'):
+                takes(cfg, key, values, words)
+    except ValueError as exc:
+        print(exc)
+        return 2
     spec, mounts = plan(run, cfg, only=o.shot, parts=dict(program_tests=not o.no_program, picture=not o.no_picture, telemetry=not o.no_telemetry),
                         burst=o.burst)
     if three(cfg):

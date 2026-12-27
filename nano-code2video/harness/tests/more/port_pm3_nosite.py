@@ -104,15 +104,15 @@ with ThreadPoolExecutor(8) as pool:
 for k in 'LSET':
     print('NOW %s %s' % (k, ' '.join(r for r in progs if now[r] == k)))
 ref = {r: k for k, names in REF.items() for r in names}
-assert len(ref) == sum(len(v) for v in REF.values()) == 109, 'the table of 84f8122 names a program twice, or not 109 programs: %d' % len(ref)
+assert len(ref) == sum(len(v) for v in REF.values()) == 109, 'the table of v0.1.0 names a program twice, or not 109 programs: %d' % len(ref)
 gone = sorted(r for r in ref if r not in now)
-assert not gone, 'programs of 84f8122 that the tree has not: %s' % gone
-worse = sorted('%s (%s on 84f8122, %s now)' % (r, k, now[r]) for r, k in ref.items() if k == 'L' and now[r] != 'L')
-assert not worse, 'a program that 84f8122 loads with no site file in reach does not load without one now: %s' % worse
-readers = sorted('%s (%s on 84f8122)' % (r, k) for r, k in ref.items() if k != 'S' and now[r] == 'S')
-assert not readers, 'a program of 84f8122 has begun to read the site file when it is loaded: %s' % readers
+assert not gone, 'programs of v0.1.0 that the tree has not: %s' % gone
+worse = sorted('%s (%s on v0.1.0, %s now)' % (r, k, now[r]) for r, k in ref.items() if k == 'L' and now[r] != 'L')
+assert not worse, 'a program that v0.1.0 loads with no site file in reach does not load without one now: %s' % worse
+readers = sorted('%s (%s on v0.1.0)' % (r, k) for r, k in ref.items() if k != 'S' and now[r] == 'S')
+assert not readers, 'a program of v0.1.0 has begun to read the site file when it is loaded: %s' % readers
 new = ['%s %s' % (now[r], r) for r in progs if r not in ref]
 shutil.rmtree(made, ignore_errors=True)
-print('port_pm3_nosite ok: of the 109 programs of 84f8122, the %d that load with no site file in reach still load without one, and none of the %d that '
-      'did not stop with the site message stops with it now (%d read the site when loaded, as on 84f8122); programs 84f8122 has not: %s' % (
+print('port_pm3_nosite ok: of the 109 programs of v0.1.0, the %d that load with no site file in reach still load without one, and none of the %d that '
+      'did not stop with the site message stops with it now (%d read the site when loaded, as on v0.1.0); programs v0.1.0 has not: %s' % (
           len(REF['L']), 109 - len(REF['S']), sum(1 for r in ref if now[r] == 'S'), ', '.join(new) or 'none'))

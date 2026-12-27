@@ -291,4 +291,23 @@ rec, r = ran('plain', 'Traceback\nKeyError: the camera\n')
 assert ag['local_alone']((str(run), 'plain'), r) is False
 rec, r = ran('sess', OOM, kind='codex')
 assert ag['local_alone']((str(run), 'sess'), r) is False
+
+# the log has a line for EVERY card of the machine, and the site may name few of them: what a card held when a task
+# began, and its early peak, are found however many cards write to the log and however long the task ran.
+# Card c holds 3000 + 100 c MiB and a little more every 10 s; 10 s into the task it holds 20000 + c, once.
+many = []
+for cards_in_log, named, seconds in ((2, [0, 1], 100), (1, [0], 3600), (8, [0, 1], 100), (8, [0], 100), (4, [3], 1000), (8, [7], 3600), (16, [3, 12], 3600),
+                                     (64, [63], 600)):
+    began = float(int(time.time())) - seconds
+    (root / 'usage' / 'nodeA-101.csv').write_text(''.join(
+        '%s, %d, 37 %%, %d MiB\n' % (stamp(began + s), c, 20000 + c if s == 10 else 3000 + 100 * c + s // 10 % 50)
+        for s in range(-40, seconds + 1, 10) for c in range(cards_in_log)))
+    ag['GPUS'] = list(named)                             # the cards the site names
+    got = ag['local_usage'](named, began, began + seconds)
+    ag['GPUS'] = [0, 1]
+    assert got == (3000 + 100 * max(named), 20000 + max(named)), (
+        'the log has %d cards, the site names %s, the task ran %d s: (in use when it began, the most in use) is read as %s; the log says %s'
+        % (cards_in_log, named, seconds, got, (3000 + 100 * max(named), 20000 + max(named))))
+    many.append('%d/%d' % (cards_in_log, len(named)))
+print('6 ok: the memory of a card is read from a log of %s cards (in the log / named by the site)' % ', '.join(many), flush=True)
 print('port_PR2_slots ok')

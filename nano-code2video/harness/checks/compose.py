@@ -300,7 +300,7 @@ class Scene:
         job = (path, data, n, block, prior)
         if not assembled or not blend.is_file():
             if assembled:
-                self.lost(data, 'the measurement of version %s' % tag, 'the build %s left no file %s' % (data['build'], blend.name), because='input')
+                self.lost(data, 'the measurement of version %s' % tag, 'the build %s left no file %s' % (data['build'], blend.name), because='input', needs='the build %s to leave the file %s' % (data['build'], blend.name))
             else:
                 self.lost(data, 'the measurement of version %s' % tag, task=data['build'])
             if needs_before and not baseline and before_task and before_task != data['build']:

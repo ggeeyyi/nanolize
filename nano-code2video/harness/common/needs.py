@@ -320,8 +320,11 @@ def login(tool, site=None, now=None, need=None):
     if tool == 'codex':
         tok = got.get('tokens') if isinstance(got.get('tokens'), dict) else {}
         claims = _claims(tok.get('access_token'))
-        if claims.get('exp'):
-            end = float(claims['exp'])
+        try:
+            end = float(claims['exp']) if claims.get('exp') else None
+        except (TypeError, ValueError, OverflowError):  # an end that is no number, or too large for one, is no end, as for a Claude login below
+            end = None
+        if end is not None:
             auth = claims.get('https://api.openai.com/auth')
             plan = auth.get('chatgpt_plan_type') if isinstance(auth, dict) else None
             out['plan'] = plan if isinstance(plan, str) else None
@@ -334,7 +337,7 @@ def login(tool, site=None, now=None, need=None):
         o = got.get('claudeAiOauth') if isinstance(got.get('claudeAiOauth'), dict) else {}
         try:
             end = float(o['expiresAt']) / 1000 if o.get('accessToken') else None
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             end = None
         out['plan'] = o.get('subscriptionType') if isinstance(o.get('subscriptionType'), str) else None
     if end is None:

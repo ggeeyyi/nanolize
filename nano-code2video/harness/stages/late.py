@@ -146,6 +146,11 @@ PAIR = ('late_fix cannot be on in a run with closure_standard %r: after a late r
 # that was kept, or one that is not closed yet (a start finishes it, and it can end kept), is not started with the closing standard on.
 HELD = ('closure_standard %r cannot be on in a run that holds late round %d of kind (b) (shot %s, %s): the record of stage 5-fix still '
         'names the earlier version, and the closing standard would count what was asked of that version for the one the film shows')
+# `late_fix` in a run whose sound is made after the picture (`sound` "follow"): refused at the start (validate). That sound is made from
+# inputs that are frozen once, when the farm opens (the sound lane: each shot's version, its events, its stills), and nothing makes it
+# again after a round of kind (b) keeps another version of a shot: the film would show one version and sound as the other.
+FOLLOW = ('late_fix cannot be on in a run with sound "follow": the sound is made from each shot\'s version as it stands when the farm '
+          'opens, and after a late round keeps a new version of a shot nothing makes the sound again for the one the film shows')
 # A finding a judge seat of stage 6b-qc explained, after a kept round made again a frame that explanation rests on
 SEAT, SEAT_AGAIN = 'qcj_f_', 'qcj_l'            # the names of that stage's seats start so (qcact.Scene._farm: tag f); those of the seats asked again here (tag l<k>)
 # A finding that got no round, in a film where a kept round made again a frame of its span: what the check after that round read
@@ -168,7 +173,8 @@ def on(cfg):
 def validate(cfg):
     """What the scheduler's start refuses (ValueError) in the keys of the late round: a value that is no finite
     number of 0 or more, a count that is no whole number. A key that is absent keeps its default. `late_fix` beside
-    the closing standard (`closure_standard` "report" or "act") is refused as a pair: see PAIR."""
+    the closing standard (`closure_standard` "report" or "act") is refused as a pair: see PAIR. `late_fix` beside the
+    sound that is made after the picture (`sound` "follow") is refused as a pair: see FOLLOW."""
     cfg = cfg or {}
     for key in ('late_rounds', 'late_min', 'late_gpu_h', 'late_frames', 'late_wait_min', 'late_render_min'):
         v = cfg.get(key)
@@ -183,6 +189,8 @@ def validate(cfg):
         raise ValueError('late_fix must be true or false, not %r' % (cfg['late_fix'],))
     if cfg.get('late_fix') is True and cfg.get('closure_standard', 'off') != 'off':
         raise ValueError(PAIR % (cfg['closure_standard'],))
+    if cfg.get('late_fix') is True and cfg.get('sound', 'ambience') == 'follow':
+        raise ValueError(FOLLOW)
 
 
 def settings(cfg):

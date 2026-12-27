@@ -5,7 +5,7 @@ Three keys, each off when absent. With none of them a scene is what it was: no f
 | key | what it does | code |
 |---|---|---|
 | `intake: true` | every problem a party of the scene states becomes an item of `RUN/findings.json`, or is recorded as dismissed with who dismissed it and why | `checks/intake.py` |
-| `proof_at: ["data", "lock", "farm"]` (with `proof`) | the tests of the proof earlier, as CPU tasks that do not wait for the film; what they find is in the ledger and in `film/delivery.json` before the scene ends | `drivers/proofrun.py` |
+| `proof_at: ["data", "lock", "farm"]` (with `proof`) | the tests of the proof earlier, as CPU tasks that do not wait for the film; what they find is in the ledger; `film/delivery.json` gets the verdict of the `farm` phase before the scene ends, and names what `data` and `lock` found only with `intake` or `closure` on | `drivers/proofrun.py` |
 | `advice: true` | what becomes known after a lane's sessions have started is put where they can read it | `checks/advice.py` |
 
 Beside them: `proof_summary: "three"` (the summary of a proof report in three states, [PROOF.md](PROOF.md)),
@@ -154,11 +154,11 @@ always was, key for key.
 
 | source | where the statement is written | item id | state at entry |
 |---|---|---|---|
-| readers of the plan | `plan/answers/<reader>.json`: untold, causes not clear, unprepared, unpaid, static, changes | `plan::<model>_<kind><i>` | `note` when a stage handed the reading to its sessions (`plan/state.json`), else `left: unexamined` |
+| readers of the plan | `plan/answers/<reader>.json`: untold, causes not clear, unprepared, unpaid, static, changes | `plan:-:<model>_<kind><i>` | `note` when a stage handed the reading to its sessions (`plan/state.json`), else `left: unexamined` |
 | set critic | answer of `crit_<shot>`, problems per package | `critic:<shot>:<i>_<j>` | `note` (the authors of round two) |
 | rules of a lock | `check/check.json` `rules_failed` | `rule:<shot>:<rule>` | `note` (the review) or `left: bounds` (no fix session) |
 | rules a lock could not measure | `check/check.json` `unmeasured` | `rule:<shot>:<rule>` kind `not checked` | `left: unverified` |
-| the walk of a lock through every frame | `check/check.json` `take.walk.found` | `walk:<shot>:<part>_<kind>`: one per part of the contract and kind of place (the objects of one part that pop at one frame are one place), with `places`, `objects`, `examples` | `left: unexamined` (no stage reads it) |
+| the walk of a lock through every frame | `check/check.json` `take.walk.found` | `walk:<shot>:<part>_<kind>`: one per part of the contract and kind of place (the objects of one part that pop at one frame are one place; an object whose name begins with no part of the contract is a row of its own, with its own name in the place of the part), with `places`, `objects`, `examples` | `left: unexamined` (no stage reads it) |
 | reviewers' listed problems | checklists of the elected version, in their order | `election:<shot>:ck_<i>`, `ckf_<i>` | `note` or `left: bounds` |
 | questions answered no, "a render" | the same checklists | `election:<shot>:ck_<question>` | the same |
 | a judge who preferred the other version | the election record | `election:<shot>:<judge>` | the same |
@@ -168,7 +168,8 @@ always was, key for key.
 | a test of the proof that could not be made | the same | kind `not checked`, with `needs` | `left: unverified` |
 | a verdict of the proof that is not there | the phase's state | kind `pending` | `left: unverified` |
 | a led motion too small in this framing | the phase's size table | `proof:<shot>:size_<part>...@<phase>` kind `size` | `left: bounds`, `addressed` to who can still act |
-| a note no session names | `advice/log.json` | `advice::<n>_<source>` | `left: unexamined` |
+| a note no session names | `advice/log.json` | `advice:-:<n>_<source>` | `left: unexamined` |
+| a record of the notes that could not be read | `advice/log.json.unreadable-<n>`, the file as it was found | `advice:-:record_<n>` | `left: unexamined` |
 | a check that was not made (its task failed, an input was not there, the machine lacked what it needs) | the caller's record of the task (`q/done/<task>.json`, the log's "rejecting evidence") | `<the check's source>:<shot>:not_made_<check>` kind `not checked`, with `because`, `needs`, `task`, `covers`, `cause` | `left: unverified` |
 | what follows from a check that was not made (the same source, the same `cause`) | the caller's own record | no item: counted on the item above (`count`, `examples`, `symptoms`) | - |
 
@@ -303,7 +304,7 @@ follow.
   MADE UP (the state is laid by hand); whether a flow of this tree gets there was not looked at. At the FIRST
   asking of a phase, a shot with no version is not asked at all: its item stands as it was.
 
-Not settled here, on the owner's list: an item is of a shot when its test's title ends in ": <one word>"
+Not settled here: an item is of a shot when its test's title ends in ": <one word>"
 (`shot_of()` inside `proofrun._items`), so a test titled "x: y" makes an item of a shot `y` that no record lists.
 Such an item takes the forms of a shot's item (the data form at the data phase; not asked at a later phase, since
 it has no version).
@@ -710,10 +711,28 @@ every production session at `~/work/advice`, and the session's text ends with a 
 in the middle of its work and before it hands in, and to list what it read in `out/ADVICE.md`. Two kinds of
 statement are posted today: the plan review with a reading that came after the running stage got its version, and
 an early phase of the proof (what failed, what could not be checked, the motions that are too small in the
-framing). `RUN/advice/log.json` keeps, for each note, the sessions that were at work when it arrived, those that
-started after it, and which of them named it. Nothing waits for advice, no session is stopped or started for it,
-and a session that names no note has not failed; a note that reached sessions and that none of them names is an item
-(`left: unexamined`).
+framing). `RUN/advice/log.json` keeps, for each note, the sessions that were at work when it arrived and which of
+them named it; for a note of the proof, which no stage hands to anybody, also the sessions that started after it.
+A reading of the plan that came late is for the sessions at work at that moment: a session that starts later is
+not held to it, and what it writes of the note is not read. Nothing waits for advice, no session is stopped or
+started for it, and a session that names no note has not failed; a note that reached sessions and that none of
+them names is an item (`left: unexamined`). The item is in `RUN/findings.json`. With `advice` alone nothing at the
+end of the scene reads the ledger: the delivery record and the last line of the scene name the item only with
+`intake` or `closure` on.
+
+A `log.json` that is there and cannot be read as that record (a file cut in half, an empty one, bytes that are no
+text, JSON that is no object, `notes` that are no list, `sessions` that are no object) is never written over.
+Whoever reads it first (where a session is handed out, where a statement arrives, at the end of the scene; at a
+later start of the scene too) keeps it beside as `RUN/advice/log.json.unreadable-<n>`, under a number no kept file
+has, and begins a new record that names it (`unreadable`: the kept file, why it could not be read, the notes that
+lay in the folder at that moment); the scheduler says so in one line of its log. The end of the scene makes each
+kept file one item (`advice:-:record_<n>`, `left: unexamined`, with the kept file and those notes as its evidence):
+which notes the record held, which sessions were at work and which of them named a note is not known, and no item
+is made of a single note the new record does not hold. A note written after that takes the number after the highest
+in the folder, so that no file of a note is replaced. Since the new record knows no session that was handed out
+before it began, a statement for the sessions at work alone (a reading of the plan that came late) that arrives
+while only such sessions are at work is posted to nobody: no note is written, and no line of the log says so.
+Only a missing `log.json` means that nothing was recorded yet.
 
 ## 6. What it costs
 

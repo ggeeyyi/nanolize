@@ -39,6 +39,7 @@ import io
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -495,7 +496,11 @@ def benchmark(gpus, blender, cache=None, threads=None, timeout=3600):
     machine, or after a new driver or Blender, the kernels are built here once, before any task has a clock: the
     first render of the benchmark is that build (`first_s`, minutes on a new machine) and is not timed.
     Each result also gets `others`, dict(before, after): what load() said of its card before the renders began
-    and PAUSE seconds after the last of them ended, and `free`: free() of the two."""
+    and PAUSE seconds after the last of them ended, and `free`: free() of the two.
+    The Blenders write into a folder of the benchmark's own under the folder for temporary files. It is taken away
+    when the cards are measured, and also when the benchmark stops with what it found (Blender could not be
+    started, a card did not render): a machine that cannot be measured is measured again later, and each time
+    would leave one folder more."""
     import c2vtree
     before = load()
     tmp = Path(tempfile.mkdtemp(prefix='c2v-bench-'))
@@ -512,6 +517,7 @@ def benchmark(gpus, blender, cache=None, threads=None, timeout=3600):
             p = subprocess.Popen([str(blender), '-b', '--factory-startup', '-t', str(threads), '--python-exit-code', '1',
                                   '--python-expr', code % str(out)], stdout=log, stderr=subprocess.STDOUT, env=env)
         except OSError as exc:
+            shutil.rmtree(tmp, ignore_errors=True)  # the benchmark's folder goes at this end too
             _stop('the benchmark could not start Blender (%s): %s' % (blender, exc))
         jobs.append((g, out, log, p))
     got, end = {}, time.time() + timeout
@@ -531,6 +537,7 @@ def benchmark(gpus, blender, cache=None, threads=None, timeout=3600):
             for _, _, _, q in jobs:
                 if q.poll() is None:
                     q.kill()
+            shutil.rmtree(tmp, ignore_errors=True)  # ... and at this one: what the Blender wrote is in `said`
             _stop('the benchmark did not render on GPU %d (%s): exit code %s%s; the end of its output: %s'
                   % (g['index'], g['name'], rc, ', and its output says the card ran out of memory' if memory_short(said) else '',
                      ' | '.join(said.strip().split('\n')[-4:])[-600:]))
@@ -859,8 +866,13 @@ def verdicts(facts):
                         'A render that does not fit ends with `%s` and the numbers; it is never made smaller'
                         % (g['index'], _mb(g['total_mb']), _mb(PROCESS_MB), WORD)))
         if g['minor'] is None:
-            out.append(('warn', 'GPU %d: the driver does not say which device file is its own (%s), so a task is kept to its GPU by '
-                        'CUDA_VISIBLE_DEVICES alone' % (g['index'], driver_files() or PROC)))     # asked first: where the folder is there the question fills PROC and answers None
+            said = driver_files()                   # asked first: where the folder is there the question fills PROC and answers None
+            # What the line says a task gets is what fence() gives it: no new /dev on a machine without the driver's folder;
+            # where the folder is there, the device files of the cards it names when the task starts, and no other.
+            out.append(('warn', 'GPU %d: the driver does not say which device file is its own (%s), so %s' % (g['index'], said or PROC, (
+                'a task is kept to its GPU by CUDA_VISIBLE_DEVICES alone' if not fence(g['uuid']) else
+                'a task that is given this GPU gets its device file only if the driver names it when the task starts; otherwise the '
+                'task has no GPU and fails. It is never given every GPU'))))
     small = min(g['total_mb'] for g in facts['gpus'])
     fit = max(1, (small - HEADROOM_MB) // PROCESS_MB)
     out.append(('ok', 'limits: %d model sessions at once (%s), %d sessions share one GPU (%s), %d render workers at once (%s)'

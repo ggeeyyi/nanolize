@@ -7,7 +7,7 @@ machine nobody ran.
 **An H100 is not a consumer card.** Every test of this round ran on NVIDIA H100 cards with 80 GB of memory, in
 compute nodes of a cluster. A result on such a card says that the programs work without a scheduler and with
 one model tool. It says nothing about a card with 8, 12, 16 or 24 GB, about its speed, or about a desktop's
-RAM and CPU. Those rows say "not verified" until somebody runs them.
+RAM and CPU. Those rows say "not verified" until somebody runs them. Not ready in this release: a run of one model tool (`models`: `codex` or `claude`; the site's `models.mode`). Leave both keys absent; see "Known issues" in CHANGELOG.md.
 
 ## What was tested
 
@@ -47,12 +47,12 @@ So a logged-in CLI starts and answers inside the sandbox in each of the two one-
 the sandbox's part for one tool. On a tree without it a site with Claude Code alone starts no session, and
 `check` says `the sandbox does not start`. It does not show: a machine without the Codex package (the
 bubblewrap that started the Claude session came from the folder of that package), a session of a run, any cell
-of the table above, any consumer card.
+of the table above, any consumer card. Not ready in this release: a run of one model tool (`models`: `codex` or `claude`; the site's `models.mode`). Leave both keys absent; see "Known issues" in CHANGELOG.md.
 
 ## Recorded runs of the minimal example
 
 These are the runs that `tools/launch.sh POOL check` quotes when it says what a run is expected to use. The
-table is made from `examples/minimal/recorded.json`; a test holds the two together.
+table is made from `examples/minimal/recorded.json`; a test holds the two together. The commit in the row Tree says where the run was made: it is the internal id of the tree the public v0.1.0 was made from, and it does not resolve in this repository.
 
 <!-- recorded:begin -->
 | | Run 1 |
@@ -86,7 +86,7 @@ line that it is of another backend and mode.
 | Disk | the programs of [PERSONAL.md](PERSONAL.md), section 2 (measured in this round, December 2026): Blender 1.1 GB, Node.js with the Codex CLI 600 MB, ffmpeg 77 MB; `~/c2v` held 2.5 GB after that section, 431 MB of it the three downloaded archives, which nothing uses afterwards. The recorded run wrote 2.5 GB into its pool; the frozen copy of the install is 31 MiB; a run with stand-in sessions (`examples/minimal/dry.sh`) leaves 1.2 GB. Every session folder that renders keeps its own copy of the render kernels, 51 MB: 39 folders and 1,993 MB for the small test scene of "The first run on a new machine" below | what a run on one machine writes |
 | Linux | Ubuntu 22.04.4, kernel 5.15 | every other distribution. In particular one that restricts user namespaces for a normal user: Ubuntu has such a restriction since 23.10, and 24.04 applies it to every program without an AppArmor profile. A bubblewrap in a home folder is such a program: `check` would say "the sandbox does not start" |
 | Blender | 4.5.17 | other 4.5 releases; other versions are refused by `check` |
-| Bubblewrap | the one inside the Codex package (0.177.4) | a bubblewrap of the system (`/usr/bin/bwrap`), which a machine with Claude Code alone needs: no test here ran with one |
+| Bubblewrap | the one inside the Codex package (0.177.4) | a bubblewrap of the system (`/usr/bin/bwrap`), which a machine with Claude Code alone needs: no test here ran with one. Not ready in this release: a run of one model tool (`models`: `codex` or `claude`; the site's `models.mode`). Leave both keys absent; see "Known issues" in CHANGELOG.md. |
 | Codex CLI | 0.177.4 with the model `gpt-6.3-astra` | newer releases of the CLI; other models |
 | Claude Code | 2.1.358 with the model `claude-fable-5-2` | newer releases; other models |
 
@@ -187,6 +187,8 @@ is of a consumer card.**
 
 ## One model tool
 
+Not ready in this release: a run of one model tool (`models`: `codex` or `claude`; the site's `models.mode`). Leave both keys absent; see "Known issues" in CHANGELOG.md.
+
 A site with `models.mode`: `"codex"` or `"claude"` runs every seat with that one tool. No seat is removed.
 That has a price in what a vote means, and the records of such a run say it (`judged_by`). This section needs
 the part of the tree that puts one tool on every seat (`common/lib.py`, `pool/mkrun.py`); on a tree without it
@@ -242,7 +244,5 @@ harness sees or stops that; look at the settings of the account.
   hold with a stand-in command, and `tools/job.sh --print`. The others: not verified.
 - **`node/bench.sh`** is not built for the local backend. It is a development tool; it can be started directly
   (`bash node/bench.sh BENCH MINUTES`). Untested.
-- **Tests.** Two tests, `pool_hold` and `pool_records`, expect a machine on which no GPU is visible
-  ([QUICKSTART.md](QUICKSTART.md), section 3). On a machine with a card they fail.
 - **A film is never rendered on the CPU.** The smoke test (`examples/smoke`) renders its boxes on the CPU in a
   copy of the kit that exists for tests only. No run does.

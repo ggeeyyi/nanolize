@@ -1146,7 +1146,7 @@ class Look:
         rows0, runs0 = list(rows), dict(runs)
         try:
             return self.data(sim, win, review, rows, runs)
-        except (lib.QuestionChanged, self.ns['Refused']):
+        except (lib.QuestionChanged, lib.MemoryShort, self.ns['Refused']):     # MemoryShort: on a `local` run a render of the look did not fit its GPU (lib.wait). Like a refusal, the scene stops and waits: the look is not "left out"
             raise
         except Exception as e:                                  # unverified = revert: what stood before the look is what goes on, and every record says so
             lib.log('motion look at station data left out:', repr(e)[:300])
@@ -1257,7 +1257,7 @@ class Look:
         note0 = copy.deepcopy(note)
         try:
             return self.plan(name, rec, d, pd, note, check)
-        except (lib.QuestionChanged, self.ns['Refused']):
+        except (lib.QuestionChanged, lib.MemoryShort, self.ns['Refused']):     # MemoryShort: on a `local` run a render of the look did not fit its GPU (lib.wait). Like a refusal, the scene stops and waits: the look is not "left out"
             raise
         except Exception as e:                                  # unverified = revert: a revision nobody checked is never the plan a scene is built on
             lib.log('motion look at station plan left out:', repr(e)[:300])

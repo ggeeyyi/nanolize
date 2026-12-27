@@ -58,7 +58,7 @@ so it says forget() where a new process would begin; part 6 shows first that wit
    home before the task is back in the queue, also when the task is held again at once, where the node's last
    look leaves the home alone; the last look blanks what a killed node left while this one ran, which the blank
    at the stop does not reach.
-"""
+A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import base64
 import json
 import os

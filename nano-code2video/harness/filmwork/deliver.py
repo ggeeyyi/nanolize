@@ -50,7 +50,9 @@ its own folder). It records failures, repairs and measured stages, including the
               the frames that are measured to have less than the reference card gives)
     returned  (a run of the backend `local`, only when it happened) {tasks, names, returns, seconds, left, past, most}:
               the tasks that were started again with their whole clock after their worker went, and in `past` those
-              that came back with only the time they had left, with the seconds not given back (node/hold.py gone)
+              that came back with only the time they had left, with the seconds not given back (node/hold.py gone);
+              and, only when there is one, `lost`: the tasks that went back and were NOT started again, too little
+              of their time being left (node/hold.py lost). Those are not among `tasks`, `names` and `returns`
 
 report.py copies it into report.json and names it in its first lines; poolreport.py names it per run.
 
@@ -161,8 +163,8 @@ def told(key, what=None, why=None, where=None, **more):
 def fact(key, value, where=None):
     """Something the record says of the making of the scene that is no loss: kept under a key of its own, replaced
     when it is said again, taken out with the value None. (The backend `local`: `returned`, the tasks that were
-    started again with their whole clock after their worker went; `samples_reached`, the frames that their time
-    limit ended.)"""
+    started again with their whole clock after their worker went, and apart from them those that went back and
+    were not started again; `samples_reached`, the frames that their time limit ended.)"""
     r = read(where)
     if value is None:
         if key in r:

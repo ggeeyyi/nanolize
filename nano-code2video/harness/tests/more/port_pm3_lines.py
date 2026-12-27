@@ -50,7 +50,7 @@ apart from the one thing.
    the file system for anything (an instrument counts every open, stat, listing and start of a process; it is
    shown first that it sees the one look at RUN/stamp.json of a new folder). hold.session_login without the
    keyword makes the three calls of v0.1.0's function and no other, and writes its bytes.
-"""
+A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import base64
 import inspect
 import json

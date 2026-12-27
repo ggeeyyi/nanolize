@@ -53,7 +53,7 @@ author. What is acted on stays with the bounds that exist (the review's ranked l
 closure_rounds, qc_again, a reopen round); what is recorded is everything. Rules of the lock are followed on the
 version that is delivered without a judge: true there, with the check's file as evidence, or still failing.
 
-Everything goes through closure.add and closure.settle. With the key off no function here writes anything.
+Everything goes through closure.add and closure.settle. With the key off only what another module calls here writes.
 """
 import hashlib
 import json

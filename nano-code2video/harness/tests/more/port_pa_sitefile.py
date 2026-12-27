@@ -30,7 +30,7 @@ every key that begins with `local.` pass without asking the reader.
    merge meets a conflict there, and no part's test reads these rows: a merge that takes one side loses the
    other's words in silence. Each sentence stands once in its document, at the end of its cell, and the page it
    points to is there.
-6. The second line of the join's seam commit, a document sentence that only the WHOLE can say. docs/SITE.md has a
+6. A document sentence that only the WHOLE can say. docs/SITE.md has a
    paragraph on what `python3 siteconf.py` says of the group `local` (one part's), and it says who judges the
    VALUES of that group: node/machine.py, when a run is made (`pool/mkrun.py`) and when the machine is measured. On a
    tree that also has the check of the pool (another part's: pool/precheck.py, `tools/launch.sh POOL check`), that

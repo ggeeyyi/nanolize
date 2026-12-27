@@ -93,7 +93,7 @@ tasks go back to the queue; tasks held by a node whose heartbeat has stopped are
 writes a heartbeat. A node that finds the heartbeat stale starts the next term; a restarted scheduler walks
 through the same stage code and does not hand out a journalled task twice. In a run of Codex sessions only
 (`models`: `codex`) a task that its caller wrote for a Claude session says in `dropped` which of its options the
-Codex session does not take (`tools`, `effort`, `model`, `max_px`, each with its value).
+Codex session does not take (`tools`, `effort`, `model`, `max_px`, each with its value). Not ready in this release: a run of one model tool (`models`: `codex` or `claude`; the site's `models.mode`). Leave both keys absent; see "Known issues" in CHANGELOG.md.
 
 The models mode of a run is a fact of the run: `pool/mkrun.py` writes it into `RUN/stamp.json` (no file for a run
 of both tools on Slurm), and a program reads that file once when it takes the run as its own: a scheduler at its
@@ -108,7 +108,13 @@ of the install has just read. A stamp belongs to one name for good:
 a run that gets a stamp takes no name `POOL/runs.txt` already holds, removed since or not: `pool/mkrun.py` refuses
 the run, `drivers/second.py` the second version, and a film that has a stamp does not start when the list holds
 the name of one of its scene runs (choose another name, or another film name). A run of both tools on Slurm has
-no stamp and reads nothing for this.
+no stamp and reads no `POOL/runs.txt` for this. The file `stamp.json` itself is still looked for in every run
+folder, also with every key absent, in two places. `pool/mkrun.py` refuses to make a run in a folder that holds
+a `stamp.json` and no `sched.json`. And the start of every run looks for `RUN/stamp.json`: with no file the run
+starts as it always did; a file that is no stamp, or a stamp that says `local` or one model tool beside a config
+that does not name it, stops the start with the one line and the exit codes named above. With every key absent
+no program of this tree writes that file: it is in such a folder only when a person or another tool laid it
+there, or when the folder is left from a run that was made with one of the two choices.
 
 A process keeps the stamp it started its run with, for as long as it lives: the mode and the backend. A
 scheduler of a run that has a stamp asks for the stamp again before every session it makes and before a film
@@ -179,7 +185,10 @@ no stamp at all. `redo.py` and `drivers/second.py` check the install first, so s
 
 The connector switch. A Claude session reaches, through its login, the claude.ai connectors of the account. With
 the switch on, every Claude task of the run starts with `ENABLE_CLAUDEAI_MCP_SERVERS=false`; the command line and
-the session's home do not change. The box (`node/box.sh`, `node/box2.sh`) hands that name in, as the fixed value
+the session's home do not change.
+That a session started with that name gets no connector was checked once by hand, with Claude Code 2.1.358; the
+tests do not cover a real session.
+The box (`node/box.sh`, `node/box2.sh`) hands that name in, as the fixed value
 `false`, only by a mark of the harness's own: `C2V_NO_CONNECTORS`, set by the node agent to the session home it
 gives the box. The box resolves the mark as it resolves that argument and hands the name in only when the two are
 the same folder. It never reads a variable named `ENABLE_CLAUDEAI_MCP_SERVERS` from the environment of whoever
@@ -200,7 +209,11 @@ the config the check of the install has just read (`lib.connectors`). A Claude t
 gets one field, `no_connectors`: true, in its record; the node agent takes the mark out of what it inherited and
 sets it only for a task that carries the field, so the node reads no config, stamp or site key for it and the
 environment of whoever started the agent decides nothing. A film writes its state into the config of each scene
-it makes. A variant gets the state of its scene in the same way: where a key or the stamp chose the scene's
+it makes.
+Where a key or the stamp chose the film's switch, that state is written over a `no_connectors` that the film's
+`scene_cfg` or `graphic_cfg` names, without a word: the key there decides only in a film whose switch nothing
+chose.
+A variant gets the state of its scene in the same way: where a key or the stamp chose the scene's
 switch, `drivers/variant.py` writes that state into the variant's config, so the variant's `connectors.json` says
 what its scene's says (a variant starts no session). A second version (`drivers/second.py`) and a continued scene
 are new runs that `pool/mkrun.py` makes, and each decides its own switch as a run made now does: a second version
@@ -212,7 +225,12 @@ drivers) says the state and the reason in one line of its log and writes them in
 Limits of the switch. A caller that writes another string into the mark than the session home it hands the box
 gets the connectors back without a word; the mark has two writers, the node agent and the probe of a hold. The
 reports do not carry it: the fact stands in `RUN/connectors.json` and in the line of
-the start. In a run of Codex sessions only the switch is on and has nothing to act on. A program that binds a run by hand and never starts through `lib.init` decides
+the start.
+The field is put on a task where the task is handed out, and the node looks at the field only: a Claude task
+that was handed out before the key was written into the config of a run that exists keeps the state it was
+handed out with, on or off, also when it starts after a later start of the run has said the other state. So the
+key is set before the run starts.
+In a run of Codex sessions only the switch is on and has nothing to act on. A program that binds a run by hand and never starts through `lib.init` decides
 at its first question after `lib` holds the config of the run: the program gave it to `lib` where it bound the
 run, or `lib.cfg()` has read it for a reason of the program's own, or a film driver hands its own config in where
 it makes a scene. For a run without a stamp the switch itself never opens the config, so such a program makes no

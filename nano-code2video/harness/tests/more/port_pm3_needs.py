@@ -63,7 +63,7 @@ session is started.
    say; what each scene really has is put together here as film.py does it and agrees with the table.
    The sentence about a seat names the two tools the right way round: no session of the OTHER tool is started,
    the seat is sat by the tool of the RUN; two sentences are written out whole.
-   A `models`: null in a config handed on names no mode and is not refused."""
+   A `models`: null in a config handed on names no mode and is not refused. A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import ast
 import base64
 import hashlib

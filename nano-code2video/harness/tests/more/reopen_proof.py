@@ -22,7 +22,15 @@ different bytes; the round changes the data; then the program's test is made aga
           fix stage) and started again: the task that raised it is not handed out again (the same record in the
           journal, `born` as it was, before the finding's own time), so the report that stands under its name is
           the making that raised the finding, and the round closes it as in `cured`. (A finding whose raising task
-          WAS handed out again after it was raised is not credited: Reopen.ruled, the rows of reopen_credit.py)"""
+          WAS handed out again after it was raised is not credited: Reopen.ruled, the rows of reopen_credit.py)
+And the join of the two keys after the stage (docs/INTAKE.md, "A phase is made again when the data it read was
+replaced" and "When the lane keeps the version, the phase is made again"): a KEPT round replaced the chosen data
+the `data` phase had read, so between the stage and the farm that phase is set aside with its record
+(RUN/proof_at/data-replaced-1/REPLACED.json: the task before and the new one, the pins before and now) and has a
+CPU task of a new name (`proof_data_r2`) of the data chosen now; the item the round closed is the round's and is
+not marked. A round that was NOT kept replaced nothing: the phase stands as it was made, under its first task.
+What the phase made again reports, and when that is read, is not held here (the stand-ins of this test write no
+report for a task of that name)."""
 import json
 import sys
 
@@ -78,6 +86,31 @@ def read(n):
     return run, re_, tr, c, fid, it, led, t
 
 
+def again(n, kept):
+    """After the stage: the `data` phase of the proof where the round replaced the data it had read (kept), and where
+    it did not. The expectation is the document's (docs/INTAKE.md), not a record of what this tree does."""
+    run, re_, tr, c, fid, it, led, t = read(n)
+    aside = sorted(p.name for p in (run / 'proof_at').iterdir() if p.name.startswith('data-replaced'))
+    r2 = sorted(x for x in t if x.startswith('proof_data_r'))
+    marked = sorted(x['id'] for x in led.values() if x['source'] == 'proof' and x.get('replaced'))
+    if not kept:
+        assert not aside and not r2 and not marked and 'proof_data' in t, (n, 'no round was kept and the phase was made again, or its items were marked', aside, r2, marked)
+        return 'the phase stands as it was made (task proof_data; nothing set aside, no item marked)'
+    assert aside == ['data-replaced-1'] and (run / 'proof_at' / aside[0] / 'REPLACED.json').is_file(), \
+        (n, 'the round was kept (the chosen data was replaced) and the `data` phase of the proof was not set aside to be made again', aside, sorted(p.name for p in (run / 'proof_at').iterdir()))
+    rep = rj(run / 'proof_at' / aside[0] / 'REPLACED.json')
+    assert rep['task'] == 'proof_data' and rep['again'] == 'proof_data_r2' and rep['what'] and rep['before'] and rep['now'] and rep['before'] != rep['now'], (n, rep)
+    assert r2 == ['proof_data_r2'] and t['proof_data_r2']['kind'] == 'cmd' and t['proof_data_r2']['ngpu'] == 0, (n, 'the phase has no CPU task of the new name, or more than one', r2)
+    born = t['proof_data_r2']['born']
+    assert t['proof_data']['born'] < t[c['by'][0]]['born'] <= born and re_['_end'] <= born <= st(run, '6-farm')['_start'], \
+        (n, 'the phase was not made again between the stage and the farm', t['proof_data']['born'], t[c['by'][0]]['born'], re_['_end'], born, st(run, '6-farm')['_start'])
+    assert it['state'] == 'repair' and 'replaced' not in it and fid not in marked, (n, 'the item the round closed was marked as about the bytes before', it.get('replaced'))
+    new = [x for x in led.values() if x['source'] == 'proof' and x['id'].endswith('@data.r2')]
+    assert all(x.get('phase') == 'data' and x.get('generation') == 2 and x.get('raised_by') == ['proof_data_r2'] for x in new), (n, new)
+    return 'the phase was set aside (%s: %s replaced, task %s -> %s) and made again %.0f s after the stage\'s end, before the farm; the closed item is not marked; items of the new making: %d' % (
+        aside[0], rep['what'], rep['task'], rep['again'], born - re_['_end'], len(new))
+
+
 run, re_, tr, c, fid, it, led, t = read('cured')
 went = going(run)
 later = []
@@ -112,6 +145,7 @@ else:
 
 # the run that was stopped after the raising and started again: the same task, never handed out again, and the same end as `cured`
 END = (tr['kept'], c['outcome'], c.get('refused'), it['state'], it['by'], it['reopen'].get('credit'))
+KEPT = tr['kept'] is True                             # (the round of `cured` was kept: this tree credits the rule made again; `resumed` ends the same)
 run, re_, tr, c, fid, it, led, t = read('resumed')
 assert fid in STOPPED and it['raised_by'] == STOPPED[fid]['raised_by'] and {n: t[n]['born'] for n in BORN} == BORN, \
     ('the task that raised the finding was handed out again by the second start', BORN, {n: t[n]['born'] for n in BORN})
@@ -140,4 +174,9 @@ assert all(x in tr['why'] for x in c['newly_failed']) and re_['shots'] == {} and
 assert it['state'] == 'left' and it['by'] == 'reopen' and it['open_reason']['class'] == 'worse' and it['reopen']['decision'] == 'reverted', it
 print('other      the item\'s own test is as expected on the trial version and another test of the same list is not (%s): worse than the lock before; '
       'not kept, the earlier version stays' % ', '.join(c['newly_failed']), flush=True)
+
+# the join after the stage: the `data` phase of the proof is made again where a round was kept, and only there
+for n in ('cured', 'resumed', 'still', 'other'):
+    k = KEPT and n in ('cured', 'resumed')
+    print('again      %-7s (%s): %s' % (n, 'a round was kept' if k else 'no round was kept', again(n, k)), flush=True)
 print('reopen_proof ok')

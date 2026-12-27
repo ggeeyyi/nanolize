@@ -1,6 +1,10 @@
 # One model on every seat
 
-> **Experimental in v0.2.0.** Keep both model tools enabled for normal runs. Single-tool mode is still under review. See the [known limitations](LIMITATIONS.md#features-under-review).
+> **Experimental in v0.2.0.** Keep both model tools enabled. Leave `models` out of the run configuration
+> and `models.mode` out of the site file. Single-tool mode is still under review.
+> See the [known limitations](LIMITATIONS.md#features-under-review) and [changelog](../CHANGELOG.md).
+
+This page describes how the experimental mode assigns work and records the model that performed it.
 
 A run may use one model tool only: the config key `models` is `"codex"` or `"claude"` ([CONFIG.md](CONFIG.md)),
 or the site has only one (`models.mode`, [SITE.md](SITE.md)). The choice is made once, when the run is made, and
@@ -136,9 +140,15 @@ Only in the modes `codex` and `claude`. A run of both models has none of these f
   It is on: every stage record (`RUN/stage/*.json`), `RUN/pilots.json`, the ledger `RUN/findings.json` and the
   summary it keeps when the scene ends (`scene`), `RUN/revise.json`, the record of the photo controls
   (`RUN/photofloor/report.json`), `RUN/report.json`, `RUN/film/delivery.json`.
-- `tool` on a row that names a seat: a row keeps `model` (or `family`), which is the NAME of its seat, and gets
-  `tool`, the kind of session that sat on it. No reader has to take a seat's name for the tool, and no record
-  names a tool that did not sit. On: the rows of the camera, lighting, layer, hero and pair votes, the judges and
+- In most judge records, `model` or `family` identifies the seat and `tool` identifies the CLI that ran the
+  session. For the following optional checks, read the run's `judged_by` to identify the tool. Their rows
+  contain panel names in `model` or `family` and omit `tool`.
+  - `checks/closing.py` records second panels for `closure_repeat` and `closure_refuse_repeat` and the label
+    reviewer for `closure_label`.
+  - `lanework/motionlook.py` records the reviewers for `motion_look`.
+  - `lanework/reopen.py` records seats and votes for `reopen_rounds`.
+
+  The rows that include `tool` cover the camera, lighting, layer, hero and pair votes, the judges and
   the votes of a close look, the optical pairs, the versions vote, the plan readers, the triage seat, the owner's
   checks and the seats of an owner's point, the seats of a finding in the ledger, the tiles of the full-size
   reading, the questions of the photograph check (index, sort, line-up, tells, controls), the director's question

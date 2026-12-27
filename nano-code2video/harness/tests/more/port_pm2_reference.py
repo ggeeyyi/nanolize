@@ -42,7 +42,7 @@ of a launch and a delivery record: its exit code, every line it prints and repor
 file shows that this report says something: it ends with 0, and in the run of both families it prints the two
 sentences about model families that such a run has (what was left, the waiver).
 
-No session, no Blender.   python3 port_pm2_reference.py TREE"""
+No session, no Blender.   python3 port_pm2_reference.py TREE A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import json
 import sys
 from pathlib import Path

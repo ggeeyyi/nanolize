@@ -29,7 +29,7 @@ model session is started.
    OPENAI_API_KEY, CODEX_API_KEY and the others), a stand-in session inside box.sh, box2.sh and tests/box3.sh sees
    none of them and no value of them, in any mode; what it does see is the list of v0.1.0, less the other tool's
    in a mode with one tool. The names box.sh passes on from the caller are read from the program: none is a key.
-"""
+A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import json
 import os
 import shutil

@@ -36,4 +36,4 @@ email       tests/data/gfx/mocap/bvh/READMEFIRST.txt   match=@(?:cs\.cmu\.edu|io
 
 # --- the features above the public baseline
 home-path   tests/more/port_pm3_needs.py   match=^/homes/[x]$   # a made-up path among the cases of a test (a folder beside the home folders, which is not hidden); no real machine
-binary-file tests/data/pin_texts.json.gz sha256=d27b5d96df8fd619204952ced2c17e578861349b41cb06cca2e44cb3458db89e   # the texts that the tree the features were cut from hands to its tasks on three stand-in scenes, the record that tests/more/pin_texts.py compares with
+binary-file tests/data/pin_texts.json.gz sha256=f986f3cc1ba04f1177d6cec135a53521261dc843f739180fcaec71f62b44f638   # the texts that the tree the features were cut from hands to its tasks on three stand-in scenes, the record that tests/more/pin_texts.py compares with

@@ -1,6 +1,12 @@
 # One machine, one model subscription: from an empty machine to a first film
 
-> **Experimental in v0.2.0.** Keep both model tools enabled for normal runs. Single-tool mode is still under review. See the [known limitations](LIMITATIONS.md#features-under-review).
+> **Experimental in v0.2.0.** Keep both model tools enabled. Leave `models` out of the run configuration
+> and `models.mode` out of the site file. Single-tool mode is still under review.
+> See the [known limitations](LIMITATIONS.md#features-under-review) and [changelog](../CHANGELOG.md).
+
+Treat the commands below as a reference for the experimental workflow. For a first run, see the
+[cluster quick start](QUICKSTART.md). The [local backend](BACKENDS.md) can also use both tools without Slurm.
+An end-to-end run with real sessions on that setup is [unverified](HARDWARE.md).
 
 This is the path for one person with
 
@@ -8,11 +14,10 @@ This is the path for one person with
 - a ChatGPT subscription that includes the Codex CLI, **no Claude account** and no API key.
 
 It ends with the film of the minimal example: one 4-second shot at 960 x 540, made by the same harness that a
-cluster runs. Every command can be copied line by line. Section 9 is the same path for a person who has Claude
-Code and no Codex.
+cluster runs. Section 9 describes the corresponding setup with Claude Code alone.
 
 **Which tree this page is true of.** A tree that holds every part of this path; "The parts of this path" below
-lists them. In the round of work that wrote this page that is the join named `join7`, and the trees after it.
+lists them. The test records call the first build with all these parts `join7`.
 A tree that lacks the parts of one machine does not know the site key `local.gpus` or the site key
 `local.state`: there `python3 siteconf.py` refuses the site file of section 4. That is the sign of such a
 tree, not a fault in your file, and this page is not for it.
@@ -23,7 +28,8 @@ is no Slurm: `check` passes and names no scheduler, `supply` starts, no worker c
 `status` and the alarm log say nothing about it. The one sign is in the file `supply.out` of the pool: lines
 like `supply sbatch failed for cpu (2 in a row; not again for 120 s): FileNotFoundError(2, 'No such file or
 directory')`. That is what the commands of the cluster path did on a machine with no Slurm command (measured on
-the reference tree, commit 84f8122). A tree that has every part of this path does the same with a site file
+the reference tree, commit 84f8122). This ID identifies the build used to prepare v0.1.0. It does not resolve
+in the public repository. A tree that has every part of this path does the same with a site file
 that lacks the key. That was measured too, on a machine with an H100, with no render and no model session, real
 or stand-in: only what the commands say was read. It was measured on a trial build of such a tree, made to be
 looked at; it was not measured again on the tree this page is delivered with. There `check` exited 0 and named
@@ -116,8 +122,8 @@ PATH=$ROOT/tools/node/bin:$PATH codex login
 Log in with your ChatGPT account. The CLI writes `~/.codex/auth.json`; that file is your login, and the site
 file of the next step names it.
 
-- **Do not use an API key.** The harness takes the login of a subscription and nothing else. A login file that
-  holds an API key is refused by `check`.
+- **Do not use an API key.** Use a subscription login. `check` rejects a login file containing only an API key.
+  If the file also contains a subscription login, `check` neither rejects the file nor warns about the key.
 - If your shell has `OPENAI_API_KEY` or a similar variable set, it is **not used**: `check` names the variable in
   one line and goes on. No model session ever sees a variable of your shell. You need not unset it, and you
   should never set one for this.
@@ -126,11 +132,11 @@ Section 8 says what the harness does with the login, and what it cannot see of y
 
 ## 4. Get the tree and write the site file
 
-```bash
-cd $ROOT/exp
-git clone REPOSITORY_URL c2v                     # TODO(owner): the public address
-cd c2v
-```
+Follow the [checkout instructions in the quick start](QUICKSTART.md) to extract a standalone harness
+repository at `$ROOT/exp/c2v`. Run the commands in this section from that directory.
+
+> **Single-tool example only.** The template sets `models.mode` to `"codex"`. For a normal run, use the
+> two-tool configuration in the quick start and omit both `models.mode` and the run's `models` key.
 
 Everything that belongs to this machine is in one file, the site file. A template for exactly this path is in
 the tree; one value is yours to fill in, your home folder:
@@ -155,7 +161,7 @@ it no worker comes on this machine, and no command says why (the head of this pa
 | `logins.codex` | `~/.codex/auth.json` | your Codex CLI keeps its login elsewhere (`CODEX_HOME`) |
 | `home` | your home, written out by the `sed` line above | never |
 | `box.hide` | `[]` | **you keep files outside your home that a model session must not read** (a second disk, a mounted share): list those folders. The sandbox hides `/home` and your home by itself; everything else on the machine a session can read as you can |
-| `models.mode` | `"codex"`: this machine has the Codex CLI and nothing else | never, on this path |
+| `models.mode` | `"codex"` for the experimental Codex-only example | Omit for normal runs. |
 | `models.codex` | `gpt-6.3-astra`, the model of the measured runs | your subscription does not offer it |
 
 **Keep `models.mode`, and run `check` before a start.** A site file without `models.mode` asks for both model
@@ -267,6 +273,8 @@ of the same name refuses: remove that folder, or choose another name. And `scene
 `$P/runs.txt` already holds: choose another name. (True of the follow-up of the part with the one-tool mode,
 and of `join7`.)
 
+> Leave single-tool mode disabled for normal runs. The command below starts real sessions.
+
 **The next command spends the allowance of your subscription.** Model sessions start within minutes.
 
 ```bash
@@ -356,16 +364,17 @@ to end. What `status` says:
   `$P/holds/break-START-END.json`.
 - Then the last line of `status` is `N tasks were started again after a break`, with `(M times in all)` when
   one was started again more than once. It counts the lines with `again` in `RUN/queued.jsonl`, so it needs
-  the part that returns a task (the paragraph above).
+  the part that returns a task (the paragraph above). If a task returns to the queue with too little time
+  to restart, its record says `lost`. The preceding line reports those tasks separately. See [SITE.md](SITE.md).
 
 The machine is measured before every first worker, also after a restart, and `status` says so while it lasts.
 With `$P/machine.json` there, the same driver, the same Blender, the same cards and a GPU cache that is not
 empty, nothing is rendered: 0.2 s. With a new driver or a new Blender, or when the cache folder was lost, it
 is measured again: 347 s on an H100 with an empty cache, and no task starts before it ends.
 
-This part is true of a tree whose backend `local` writes the break (in the round of work that wrote this
-page: `join7`). Shown with stand-in sessions: a worker and its supervisor killed at once, and a power cut made
-by killing a box with the real agent in it. **Not verified:** these six lines on a machine that was really
+These observations apply to builds that record interruptions on the `local` backend, including `join7`.
+Tests with stand-in sessions stopped a worker and its supervisor together. A separate test simulated
+power loss by stopping the sandbox that held the running agent. **Not verified:** these six lines on a machine that was really
 restarted, and any of it with real model sessions. The two times are an H100's, not a consumer card's.
 
 **The film:**
@@ -386,7 +395,7 @@ estimate, not a limit and not a promise:
 - On one card the sessions and the renders share that card, so expect it to take longer. How much longer on
   your card is not verified.
 - With one model tool no seat is removed ([CONFIG.md](CONFIG.md), `models`): the sessions the recorded run gave
-  to Claude Code are Codex sessions here, and what they use comes out of your Codex allowance.
+  to Claude Code are Codex sessions here, and what they use comes out of your Codex allowance. This estimate is for the experimental setup.
 
 When a run of this path has been recorded, `check` uses it and says so. Until then it says in a second line
 that the numbers are of another backend or mode.
@@ -451,8 +460,8 @@ on a new machine", has the table.
 
 ## 9. The same with Claude Code alone
 
-For a person with a Claude subscription and no Codex. Sections 1, 5, 6 and 7 are the same; `pause` and `go` take
-the word `claude`. What differs:
+This experimental example assumes a Claude subscription and no Codex installation. Keep both tools
+enabled for normal runs. Sections 1, 5, 6 and 7 still apply. Use `claude` with `pause` and `go`.
 
 **Install** (in place of the Codex CLI of section 2; Blender and `ffmpeg` as there). Install Claude Code as
 its own documentation says; the program is then usually at `~/.local/bin/claude`. The sandbox needs a bubblewrap
@@ -487,16 +496,16 @@ backend `local` or with one model tool has the switch on unless something says o
 `"no_connectors": false` in the config of a run turns it off for that run, and the same key in the group
 `models` of `site.json` turns it off for the runs made on that site whose config does not name it
 ([CONFIG.md](CONFIG.md), [SITE.md](SITE.md)). `check` says in one line what a run made now gets, and why: the
-line begins `note   a run made here now`. **Not verified:** that Claude Code heeds that name. The only ground
-is a reading of the text of the installed program (version 2.1.358); no session was started to show it. (True
-of a tree that holds the connector switch of the part with the one-tool mode, `connectors` in `siteconf.py`. A
-tree without it has no such setting, and `check` says no line about it.)
+line begins `note   a run made here now`. That Claude Code heeds that name was checked once by hand, with version
+2.1.358; the tests do not cover a real session. (True of a tree that holds the connector switch of the part with
+the one-tool mode, `connectors` in `siteconf.py`. A tree without it has no such setting, and `check` says no line
+about it.)
 
 **The site file.** Start from the same template and change the keys of the tool:
 
 | Key | Value |
 |---|---|
-| `models.mode` | `"claude"` |
+| `models.mode` | `"claude"` for this experimental example only. Omit for normal runs. |
 | `tools.claude` | `~/.local/bin/claude` |
 | `logins.claude` | `~/.claude/.credentials.json` |
 | `models.claude` | the model of the Claude sessions; the measured runs used `claude-fable-5-2` |

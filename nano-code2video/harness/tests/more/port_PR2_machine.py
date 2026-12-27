@@ -24,6 +24,8 @@ claimed here.
    of the old facts is kept; a run made under another name keeps the seconds it was made with; a Blender that ends
    with the words of
    a card out of memory, or that rendered on no card or on two, stops with the reason.
+   The folder the benchmark makes for what its Blenders write (under the folder for temporary files) is gone at
+   each of these ends: after a measure, and after every stop, also when Blender could not be started.
 5b. A card that was not free while it was measured (`load`, `free`, `busy`): the benchmark reads before and
    after what else used each card (how much it worked, the compute programs on it), keeps both readings with the
    result and says free, not free or not known; the facts and the check's lines say a card that was not free,
@@ -55,6 +57,7 @@ import inspect
 import io
 import json
 import re
+import shutil
 import stat
 import sys
 import tempfile
@@ -223,6 +226,21 @@ json.dump(dict(per_sample_s=speed, fixed_s=0.5, first_s=3.0, rounds=[[1.0, 2.0]]
 PLAN = tmp / 'plan.json'
 blender = program('blender/blender', FAKE % (str(CALLS), str(PLAN)))
 ref = machine.REFERENCE['per_sample_s']
+MADE, LEFT = [], []             # every folder made for temporary files from here on (Python's audit event), and what stayed of them
+sys.addaudithook(lambda event, args: MADE.append(str(args[0])) if event == 'tempfile.mkdtemp' else None)
+
+
+def left(end, benchmarks=1):
+    """After an end of the benchmark. Each benchmark made one folder for what its Blenders write: one that is still
+    there is noted with what it holds, and taken away. benchmarks: how many this row ran (None: one at least)."""
+    made = [Path(p) for p in MADE]
+    del MADE[:]
+    assert len(made) == benchmarks if benchmarks else made, \
+        'the row "%s" was to run %s benchmark(s), and %d folders were made for temporary files: %s' % (end, benchmarks or 'one or more', len(made), made)
+    for p in made:
+        if p.exists():
+            LEFT.append('%s: %s stays, with %s' % (end, p, ', '.join(sorted(q.name for q in p.iterdir())) or 'nothing in it'))
+            shutil.rmtree(p)
 
 
 def plan(**kw):
@@ -295,14 +313,20 @@ for speed, factor in ((1.0, 1.0), (1 + machine.SAME - 0.005, 1.0), (1 + machine.
 assert machine.stretch(fast) == 1.0 and machine.stretch(m1) == 3.5 and machine.stretch(facts) is None
 assert machine.stretch(dict(m1, frame_seconds='reference')) == 1.0 and machine.stretch(dict(facts, frame_seconds='reference')) == 1.0
 calls()
+left('the measures that ended well', None)
 plan(fail='Error: Out of memory in CUDA queue enqueue (integrator_shade_surface)')
 refused(lambda: machine.measure(flat, bench=True, found=found), 'did not render on GPU', 'ran out of memory', 'exit code 1')
+left('a Blender that ended with the words of a card out of memory')
 plan(fail='Error: something else')
 assert 'out of memory' not in refused(lambda: machine.measure(flat, bench=True, found=found), 'did not render on GPU', 'something else')
+left('a Blender that ended with another error')
 for devices in ([], ['Card', 'Card']):
     plan(speed={UU[1]: ref, UU[0]: ref}, at=500.0, devices=devices)
     refused(lambda: machine.measure(flat, bench=True, found=found), 'did not render on GPU')
+    left('a Blender that rendered on %s' % ('two cards' if devices else 'no card'))
 refused(lambda: machine.measure(dict(flat, **{'blender.dir': str(tmp / 'none')}), bench=True, found=found), 'could not start Blender')
+left('a Blender that could not be started')
+assert not LEFT, 'THE BENCHMARK LEFT THE FOLDER OF ITS BLENDERS BEHIND (at %d of 6 ends):\n  %s' % (len(LEFT), '\n  '.join(LEFT))
 calls()
 plan(speed={UU[1]: ref * 2, UU[0]: ref * 2}, at=600.0)
 machine.REFERENCE = dict(machine.REFERENCE, bench='another one')

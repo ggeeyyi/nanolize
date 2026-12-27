@@ -19,7 +19,11 @@ written into the ledger and left ("the data is fixed since stage 2"); the film i
 | `reopen_rounds` | 0 | how many rounds the stage `5-reopen` may try; it keeps at most one (step 8). Needs `"data": true`, the team mode and a ledger (`closure` `report` or `act`); refused beside `motion_review`, `owner_rounds` and `compose` in this version. In a tree that has the check of a fix author's label (`checks/closing.py`) it is refused unless `closure_label` is `"act"`: a round changes the data and is not ordered on an unchecked word |
 | `reopen_min` | 2 x `judge_min` (the seats of the first question once; the seats that are not a round's once, after the round that is kept) + rounds x (`sim_min` + `sim_run_min` + `fix_min` for the authors asked again + the longest lock clock of the shots + 2 x `judge_min` (the seats of the order, then the seats of a finding that was not in the version that goes on), + `closure_wait_min` with closure `act`) | the clock of the whole stage, in minutes. What is not done by then is not kept |
 | `reopen_ask` | true | inside a round: the authors whose work goes on are asked again on the new version before the locks are made again (step 4). `false`: nobody is asked; every kept round then leaves one finding per author |
-| `reopen_report` | false | its own key. Every finding that stays open with an upstream reach gets the record of the refusal (below), also with `reopen_rounds` 0 |
+| `reopen_report` | false | Report open upstream findings in the ledger, even when `reopen_rounds` is zero. This setting creates no findings. An empty ledger produces no report or warning. |
+
+Issues that a fix author leaves for the data stage enter the ledger only when `closure` is `"report"`
+or `"act"`. Enabling `intake` alone does not add them. With `closure` off, a data-driven scene
+(`"data": true`) still reports these issues under `motion`, without an upstream record.
 
 ## One round
 
@@ -142,6 +146,7 @@ The stage `5-reopen` runs after `5-fix` and before the finishes (`5b-look`) and 
    the kind of session that answered: in a run that starts no Codex session (`no_codex`) a seat called `codex`
    is a Claude session (`common/lib.py seat`), an added seat is a Claude seat, and two such seats are said as
    one model (claude), whatever the rows call them.
+   **Keep both tools enabled in v0.2.0.** Omit `models` and `models.mode`. The following describes the [experimental single-tool mode](ONEMODEL.md).
    **A run made of one tool by the models mode** (the config's own `models`: `"codex"` or `"claude"`, in a tree
    that has that mode; absent, null or `"both"`: a run of both, and every line here is as without the key) is
    read the same way (`one_tool`): every seat is a session of that tool, the words are "N seats of one model
@@ -750,21 +755,54 @@ here, because it asks the values of the first two rows to be equal too.
 - `reopen_report`: the item gets `upstream`: `reach`, `class`, `reason`, `needs` (what a repair would take),
   `names`, `stale` (the locks that go on, how many locks, finishes, tasks and sessions took the data; after the
   farm also frames, sound, proof and film), `cost` (minutes measured in this run where they were, else the clocks
-  of the config; sessions) and `tried` (the round and what it gave). `film/delivery.json` gets `lacks.upstream`
-  with all of them. An item that the owner stage (`owner_rounds`) routed for good to the simulation, a shared
+  of the config; sessions) and `tried` (the round and what it gave).
+
+  In `film/delivery.json`, the top-level `upstream` object sits beside `lacks`. It stores `told_by`,
+  `what`, the full records in `items` and the mapping from each finding ID to its count in `counted`.
+  Read `lacks.closure` for findings already counted when the ledger closed. The optional
+  `lacks.upstream` entry contains only `what`, `why` and `ids` for findings missed there, including
+  scenes that never finalized the ledger. Each finding counts once.
+
+  The report uses the final ledger. Closed findings receive no record. If a writer had already left
+  a finding open, `reason` comes from that writer's `why`. For findings still open at finalization,
+  the stage uses `open_reason.detail` or, for unchanged views in a kept round, `reopen.says`. Without
+  either, it uses the reason left by finalization.
+
+  **Restart caveat.** Restarting a completed scene preserves these records. A stop between ledger
+  finalization and `Reopen.counted` can change `reason` in the item and in the delivery record. On
+  restart, the finalization reason replaces any stage-specific explanation and persists across later
+  restarts. A test scene with stand-in sessions reproduced this with unchanged states, missing items
+  and counts. The automated suite does not cover this interruption. Code review indicates the same
+  risk during finalization after it has processed a finding. These records do not write film data.
+
+  For each finding that needs a change to the data, `cost.sessions` uses the number of listed seats.
+  A missing, empty or malformed `seats` list counts as two seats and does not block other records. An item
+  that the owner stage (`owner_rounds`) routed for good to the simulation, a shared
   module, the plan or a package and that stays open is taken with that route as its reach (`reopen.reach_of`;
   this part has a unit test and was not run in a whole scene).
 
 ## Stopping, starting again, going back
 
 Every step is taken once (`once` files with a receipt, tasks by name): a scene that is stopped inside a round and
-started again makes no session, run, lock or seat twice. `redo.py --from 6-farm` and `--from 7-film` work as
-before, on the version in use. `redo.py --from` an earlier stage is refused for a scene whose data was reopened:
+started again makes no session, run, lock or seat twice. `redo.py --from 7-film` keeps the current version.
+Read the caveat below before using `--from 6-farm` after a kept round. A scene whose data was reopened
+rejects `redo.py --from` for earlier stages because
 the fix stage's locks would be made again on the new version, which this version does not do. So the stage is
 made once in a scene and keeps one round: no second kept round follows a credit with the tree's own tools. A
 stop inside the step after the stage (between the other package's checks and the credit, or inside either) is
 finished at the next start: the checks are per version and are not asked twice, and the credit reads what the
 ledger holds.
+
+**After a kept round, `redo.py --from 6-farm` can move the review tasks out of the run.**
+With the default `look_pass: false`, `stage/5-reopen.json` is usually the last stage record before
+the farm. The new-lock checks and `reopenclose<round>_*` review tasks start after that record.
+A farm redo moves them into `redo-<stamp>/` along with the farm tasks. The command exits successfully
+without a warning. The receipt in `reopen/restated.json` prevents the review from running again.
+
+The ledger still credits the original reviewers. Readers looking for their tasks can report
+“the run has no task of those names” (`reopen.seats_lack`), leaving the closing unsupported.
+With `look_pass: true` an intervening stage record keeps the tasks in place. If you only need
+to rebuild the film, `--from 7-film` preserves them too.
 
 **The key taken out of a scene whose data was reopened: two holds, one behind the other.** The stage's own hold
 comes first (a scene that has a reopen stage and `reopen_rounds` off is refused at its start: "the scene has a
@@ -855,6 +893,11 @@ away once the data was reopened).
   credit is about one version, and an item this stage closed on a credit is left again when a later round
   locks the shot again (`lapsed`). Whether a closing of another check about the version before a round is to
   be left by this stage, by the check that wrote it, or kept and told as now, is the owner's question.
+- **Previously closed items stay tied to the earlier version.** `restate` carries forward open
+  findings and notes (`left` and `note`). If the round locks a shot again, earlier dismissals,
+  explanations and repairs by other writers retain the original `version` and closing. They get
+  no `restated` field or delivery entry. If a check finds the issue on the new lock, `closure.add`
+  reopens it and moves the earlier settlement into `history`.
 - **The base's trial rule, carried along in two places** (the worst answer of `checks/owner_views.py`, where
   `unverified` ranks above `still there`): (i) a round's own check that comes out `unverified` ends the rounds,
   also where another seat of it says `still there`; (ii) the reason class of a credit that is refused is the

@@ -12,6 +12,8 @@ The supply's four requests go through supply.slurm as on a cluster and are answe
    pending); a second worker is refused while one lives; a probe (--wrap) runs beside the worker.
 3. scancel: the job gets SIGTERM, and what it had started in sessions of its own is ended with it, also a process
    that does not listen to SIGTERM. The record says how it ended.
+   3b. A job whose OWN process does not listen to SIGTERM lives on after its cancel and is ended with SIGKILL
+   local.KILL_WAIT seconds after it; its record says `cancelled` and that signal.
 4. A job that is killed, and a job whose supervisor is killed, leave nothing behind either.
 5. -t is kept.
 6. Rule B: the end of a worker opens POOL/hold.break, at the last sign of life the worker gave (its heartbeat
@@ -261,6 +263,29 @@ assert r['how'] == 'time limit' and r['rc'] == -15 and 2.5 < r['end'] - r['start
 assert text(out).strip() == 'other job=%s arg=A' % jo, text(out)
 assert json.loads((pool / hold.BREAK).read_text())['by'] == 'local job %s' % j3, 'a job that is no worker touched the break'
 
+# ---------------------------------------------------------------- 3b. a job that does not listen to SIGTERM: SIGKILL, KILL_WAIT seconds after its cancel
+deaf = tmp / 'deaf.sh'
+deaf.write_text('#!/bin/bash\n#SBATCH -t 5\n#SBATCH -J c2v-deaf\ntrap "" TERM\necho "deaf job=$C2V_LOCAL_JOB"\nexec sleep 600\n')
+p = supply.slurm(['sbatch', '--parsable', str(deaf)])
+assert p.returncode == 0, p.stderr
+jd = p.stdout.strip()
+rd = state / 'jobs' / ('job-%s.json' % jd)
+until('the job that does not listen to SIGTERM',
+      lambda: text(state / 'job-logs' / ('c2v-deaf-%s.out' % jd)).strip() == 'deaf job=%s' % jd and local._argv(int(jd))[:1] == ['sleep'], 20)
+assert supply.slurm(['scancel', jd]).returncode == 0
+t_deaf = time.time()
+time.sleep(5)
+assert local._argv(int(jd))[:1] == ['sleep'] and not json.loads(text(rd) or '{}').get('end'), \
+    'a job that does not listen to SIGTERM was over 5 s after its cancel: this row then shows nothing of the second signal'
+until('the end of a job that does not listen to SIGTERM (it is ended local.KILL_WAIT = %g s after its cancel)' % local.KILL_WAIT,
+      lambda: json.loads(text(rd) or '{}').get('end'), local.KILL_WAIT + 20)
+r = json.loads(rd.read_text())
+assert r['how'] == 'cancelled' and r['rc'] == -signal.SIGKILL and abs(r['stopped'] - t_deaf) < 5 and local.KILL_WAIT <= r['end'] - r['stopped'] < local.KILL_WAIT + 15, \
+    ('a job that does not listen to SIGTERM is ended with SIGKILL, local.KILL_WAIT seconds after its cancel, and its record says so', r)
+assert not marked(jd) and not local._argv(int(jd)), 'left behind by a job that was ended with SIGKILL: %s' % marked(jd)
+print('3b ok: a job that did not listen to SIGTERM lived on after its cancel and was ended with SIGKILL %.1f s after it (local.KILL_WAIT is %g s)'
+      % (r['end'] - r['stopped'], local.KILL_WAIT))
+
 # ---------------------------------------------------------------- the words of `supply.py FOLDER job ...`
 env = dict(os.environ)
 say = subprocess.run([sys.executable, '-B', str(tree / 'pool' / 'supply.py'), str(pool), 'job', 'list'], capture_output=True, text=True, env=env, timeout=60)
@@ -272,6 +297,92 @@ sub = subprocess.run([sys.executable, '-B', str(tree / 'pool' / 'supply.py'), st
 assert sub.returncode == 0 and sub.stdout.strip().isdigit(), sub.stdout + sub.stderr
 until('a job submitted by hand', lambda: text(state / 'job-logs' / ('wrap-%s.out' % sub.stdout.strip())).strip() == 'hello')
 
+
+def words(folder, *more):
+    """`supply.py FOLDER job ...`, as a person or tools/job.sh runs it."""
+    return subprocess.run([sys.executable, '-B', str(tree / 'pool' / 'supply.py'), str(folder), 'job'] + [str(w) for w in more],
+                          capture_output=True, text=True, env=env, timeout=60)
+
+
+# ---------------------------------------------------------------- 5b. where the record of a job lies (docs/BACKENDS.md, "The record of a job")
+side = tmp / 'side'
+for d in ('log', 'out'):
+    (side / d).mkdir(parents=True)
+by_log = words(state, 'submit', '--parsable', '-J', 'by-log', '-o', side / 'log' / 'made-%j.out', '--wrap', 'echo by log; sleep 300')
+not_log = words(state, 'submit', '--parsable', '-J', 'not-by-log', '-o', side / 'out' / 'made-%j.out', '--wrap', 'echo not by log; sleep 300')
+assert by_log.returncode == 0 and by_log.stdout.strip().isdigit() and not_log.returncode == 0 and not_log.stdout.strip().isdigit(), (by_log, not_log)
+ja, jb = by_log.stdout.strip(), not_log.stdout.strip()
+where = {j: [d for d in ('side/local', 'state/jobs') if (tmp / d / ('job-%s.json' % j)).is_file()] for j in (ja, jb)}
+assert where == {ja: ['side/local'], jb: ['state/jobs']}, (
+    'a helper job whose log is in a folder named `log` has its record in the folder `local` beside that folder, every other in <local.state>/jobs: %s' % where)
+listed = {f: words(f, 'list').stdout for f in (side, state / 'jobs', state / 'job-logs')}
+assert 'local job %s by-log' % ja in listed[side] and 'local job %s ' % jb not in listed[side], listed[side]
+assert 'local job %s not-by-log' % jb in listed[state / 'jobs'] and 'local job %s ' % ja not in listed[state / 'jobs'], listed[state / 'jobs']
+assert 'local job %s ' % ja not in listed[state / 'job-logs'] and 'local job %s ' % jb not in listed[state / 'job-logs'], listed[state / 'job-logs']
+assert words(state, 'cancel', ja, jb).returncode == 0
+until('the two helper jobs to end after `job cancel`', lambda: all(json.loads(text(tmp / where[j][0] / ('job-%s.json' % j)) or '{}').get('end') for j in (ja, jb)), 60)
+page = ' '.join((tree / 'docs' / 'BACKENDS.md').read_text().split())
+for said in ('The record of a job lies by its log file.',
+             'any job whose log is in a folder named `log` has its record in the folder `local` beside that folder',
+             'a helper job started with `-o SOMEWHERE/log/FILE` has its record in `SOMEWHERE/local/job-ID.json`',
+             'The record of every other job is `<local.state>/jobs/job-ID.json`.'):
+    assert said in page, 'docs/BACKENDS.md says where the record of a job lies, as the rows above show it: %r' % said
+assert 'for a job of a pool and `<local.state>/jobs/job-ID.json` for any other' not in page, (
+    'docs/BACKENDS.md still says that the record of every job that is not a pool\'s is in <local.state>/jobs: the rows above show one that is not')
+
+# ---------------------------------------------------------------- 5c. `job submit` refuses what it would not carry out, and drops nothing
+ran = tmp / 'ran.txt'                      # a script of this part writes its name and its arguments here when it runs
+
+
+def script(name, head=''):
+    f = tmp / name
+    f.write_text('#!/bin/bash\n%secho "%s $*" >> %s\n' % (head, name, ran))
+    return f
+
+
+def records():
+    return sorted(str(f.relative_to(tmp)) for f in tmp.rglob('job-*.json'))
+
+
+d_sh, arg_sh, had = script('d.sh'), script('ARG.sh'), records()
+for asked, odd in ((['-H', d_sh], '-H'), (['--hold', d_sh], '--hold'), (['--test-only', d_sh], '--test-only'), (['--dependency=afterok:1', d_sh], '--dependency'),
+                   (['-d', 'afterok:1', d_sh], '-d'), (['--begin=now+1hour', d_sh], '--begin'), (['-b', 'now+1hour', d_sh], '-b'), (['--array=0-3', d_sh], '--array'),
+                   (['-a', '0-3', d_sh], '-a'), (['--wait', d_sh], '--wait'), (['-W', d_sh], '-W'), (['--nice', d_sh, arg_sh], '--nice'),
+                   (['-e', tmp / 'err.txt', d_sh], '-e'), (['--requeue', d_sh], '--requeue'), (['--no-such-option', d_sh], '--no-such-option'),
+                   (['--parsable', '-J', 'x', '-c', '2', '-H', '--wrap', 'echo wrapped >> %s' % ran], '-H'),
+                   ([script('held.sh', '#SBATCH -J c2v-held\n#SBATCH --array=0-3\n')], '--array (a #SBATCH line of %s)' % (tmp / 'held.sh'))):
+    p = words(state, 'submit', *asked)
+    assert p.returncode == 2 and not p.stdout and p.stderr.count('\n') == 1 and p.stderr.startswith('not started: '), (
+        '`job submit %s` is refused with one sentence and the code 2: code %s, said %r %r' % (' '.join(str(w) for w in asked), p.returncode, p.stdout, p.stderr))
+    assert 'takes no option it does not carry out: %s (it carries out: ' % odd in p.stderr, 'the sentence names the option %s: %r' % (odd, p.stderr)
+    assert records() == had, '`job submit %s` started a job: %s' % (' '.join(str(w) for w in asked), sorted(set(records()) - set(had)))
+assert not ran.exists(), 'a script ran that `job submit` had refused: %s' % text(ran)
+# the same words, read for the supply (which refuses nothing): an option without a value does not take the script for its value
+for asked, script_args in ((['--nice', 'd.sh', 'ARG.sh'], ('d.sh', ['ARG.sh'])), (['--nice=5', 'd.sh', 'ARG.sh'], ('d.sh', ['ARG.sh'])),
+                           (['-H', '--get-user-env', '--propagate', 'd.sh'], ('d.sh', [])), (['-c', '4', 'd.sh', '--nice'], ('d.sh', ['--nice'])),
+                           (['--mem', '5G', '-J', 'n', 'd.sh', 'ARG.sh'], ('d.sh', ['ARG.sh']))):
+    o = local._order(['sbatch'] + asked)
+    assert (o.get('script'), o['args']) == script_args, 'sbatch %s: the script and its arguments are read as %s' % (' '.join(asked), (o.get('script'), o['args']))
+# each of the options that take no value, or one only after `=`, placed directly before the script: the next word is the script, not the option's value
+for word in ('--nice', '--get-user-env', '--propagate', '--help', '-h', '--usage', '--version', '-V'):
+    o = local._order(['sbatch', word, 'd.sh', 'ARG.sh'])
+    assert (o.get('script'), o['args']) == ('d.sh', ['ARG.sh']), (
+        'sbatch %s d.sh ARG.sh: %s takes no value, and the script and its arguments are read as %s' % (word, word, (o.get('script'), o['args'])))
+# what is carried out, and what is read and not enforced, starts as before; the first word that is no option is the script
+sized = script('sized.sh', '#SBATCH -c 8\n#SBATCH --mem=4G\n#SBATCH -N 1\n#SBATCH -J c2v-sized\n')
+p = words(state, 'submit', '--parsable', '-A', '', '-p', 'no-such-queue', '--gres=gpu:1', '-c', '2', '--mem=1G', '-t', '1', sized, 'ARG.sh', 'two')
+assert p.returncode == 0 and p.stdout.strip().isdigit(), (p.returncode, p.stdout, p.stderr)
+until('the job of sized.sh', lambda: text(ran) == 'sized.sh ARG.sh two\n')
+assert json.loads(text(state / 'jobs' / ('job-%s.json' % p.stdout.strip())))['name'] == 'c2v-sized'
+p = supply.slurm(['sbatch', '--parsable', '--requeue', '--nice', '-t', '1', '--wrap', 'echo asked by the supply >> %s' % ran])
+assert p.returncode == 0 and p.stdout.strip().isdigit(), 'a request of the supply is answered as before, whatever its options: %s' % p.stderr
+until('the job the supply asked for', lambda: text(ran) == 'sized.sh ARG.sh two\nasked by the supply\n')
+# the page names the options as the backend has them
+rows = [[c.strip() for c in line.strip().strip('|').split('|')] for line in (tree / 'docs' / 'BACKENDS.md').read_text().splitlines() if line.startswith('| `-')]
+named = {r[1].split(':')[0]: r[0].replace('`', '').split() for r in rows if len(r) == 2}
+assert named.get('carried out') == list(local.WORDS) + ['--parsable'], 'docs/BACKENDS.md names the options `job submit` carries out: %s' % named.get('carried out')
+assert named.get('read and not enforced') == list(local.SIZES), 'docs/BACKENDS.md names the options `job submit` reads and does not enforce: %s' % named.get('read and not enforced')
+
 # ---------------------------------------------------------------- 7. nothing asked a scheduler, nothing is left
 assert not called.exists(), 'a Slurm command was run:\n%s' % text(called)
 # (the jobs of this test are those of its own `local.state`, and their numbers are in its records: another test of
@@ -281,5 +392,5 @@ ids = {p.stem[4:] for p in tmp.rglob('job-*.json')}
 left = [(pid, local._mark(pid), ' '.join(local._argv(pid))[:300]) for pid in local._procs() if local._mark(pid) in ids and local._ns(pid) == local._ns()]
 assert ids and not left, ('processes of this test\'s jobs are left (pid, job, command line; jobs alive: %s)'
                                     % [(j['job'], j['folder']) for j in local.jobs()], left)
-print('port_PR1_jobs: 3 workers, a probe and 2 other jobs ran as processes of this machine; cancel, kill of the job and kill of the supervisor left '
+print('port_PR1_jobs: 3 workers, a probe and 7 other jobs ran as processes of this machine; cancel, kill of the job and kill of the supervisor left '
       'nothing behind; 2 breaks closed and 1 open; no Slurm command was run')

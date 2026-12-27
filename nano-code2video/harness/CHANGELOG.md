@@ -9,53 +9,58 @@ settings, file formats and prompts.
 
 ### v0.2.0
 
-This candidate adds local scheduling, motion checks and additional review rounds. See the known issues below before enabling experimental settings.
+This candidate adds local scheduling, motion checks and additional review rounds. See the [release notes](docs/releases/v0.2.0.md) and [known issues](#known-issues) before enabling experimental settings.
 
 ### Added
 
-- One machine without a scheduler, by the site file: `backend: "local"` with `local.state`, `local.gpus`,
-  `local.sessions`, `local.seats_per_gpu`, `local.renders` and `local.frame_seconds`. See
-  [docs/BACKENDS.md](docs/BACKENDS.md), [docs/PERSONAL.md](docs/PERSONAL.md) and
-  [docs/HARDWARE.md](docs/HARDWARE.md).
-- Experimental single-tool support (keep disabled): `models` in a run's config (`both`, `codex`, `claude`) and `models.mode` in the site file. See
-  [docs/ONEMODEL.md](docs/ONEMODEL.md).
-- Checks of motion: `proof_picture` with `proof_place` and `proof_geometry`, `proof_lens`, `proof_evidence`,
-  `proof_truth`, `master_frames`, `picture_origin`, `variant_derived`, and `motion_look` with `motion_look_frames`
-  and `motion_look_data_events`. See [docs/PROOF.md](docs/PROOF.md) and [docs/VARIANT.md](docs/VARIANT.md).
-- The loop of review, fix and look again: `intake`, `checks_record`, `closure_standard`, `closure_verify`,
-  `closure_label`, `closure_cure`, `closure_refused_cures`, `closure_data_facts`, `reopen_rounds` with `reopen_ask`
-  and `reopen_min`, `reopen_report`, `late_rounds`, `late_fix`, `proof_at`, `advice` and `deps`. See
-  [docs/INTAKE.md](docs/INTAKE.md), [docs/REOPEN.md](docs/REOPEN.md) and [docs/DEPS.md](docs/DEPS.md).
-- See the [configuration reference](docs/CONFIG.md) for the complete list of settings.
+- Set `backend: "local"` on a Linux machine with NVIDIA GPUs. The `local.*` options control storage, GPU selection, session capacity, render workers and frame timing. Local `job submit` and `tools/job.sh` implement eight Slurm options and accept thirteen resource settings without enforcing them. Unsupported options stop submission with exit code 2. See [backends](docs/BACKENDS.md), [setup](docs/PERSONAL.md) and [tested hardware](docs/HARDWARE.md).
+- [Single-tool operation](docs/ONEMODEL.md) is experimental. Keep both model tools enabled and leave the run's `models` and the site's `models.mode` unset.
+- [Motion checks](docs/PROOF.md) cover picture placement, geometry, lens behavior and master frames. `picture_origin` and `motion_look` support additional reviews with `motion_look_frames` and `motion_look_data_events`. At scene startup, invalid values for `proof_picture`, `proof_place`, `proof_geometry`, `proof_lens`, `proof_evidence`, `proof_truth` and `master_frames` are rejected. A null value leaves the corresponding setting unset. See also [variants](docs/VARIANT.md).
+- [Intake](docs/INTAKE.md) and [review rounds](docs/REOPEN.md) add `intake`, `checks_record`, the `closure_*` checks, `reopen_rounds`, `reopen_ask`, `reopen_min`, `reopen_report`, `late_rounds`, `late_fix`, `proof_at`, `advice` and [dependency tracking](docs/DEPS.md). The scheduler rejects `late_fix` with `sound: "follow"` because it cannot regenerate late sound after a shot changes. At scene startup, `deps` must be a boolean.
+- `reopen_report` records findings that remain open after the ledger closes. It records problems left to the data only when `closure` is `report` or `act`. With `advice` enabled, the scheduler preserves unreadable late notes beside their replacement, logs a warning and records a finding at the end of the scene.
+- The [configuration reference](docs/CONFIG.md) lists 424 settings, up from 365 in v0.1.1. The suite is 642 tests. One test checks the documented suite size against the files the test runner selects.
 
 ### Changed
 
-- `no_connectors`, where neither a config nor the site file names it: on in a run of `backend: "local"` or of one
-  model tool; off, as in v0.1.1, in a run of Slurm with both tools.
-- `SCENE.md`, the text every scene session receives, has one more table row (`short`).
-- The test file of the stand-alone connector switch of v0.1.1 is not in this version: the tests that come with the
-  two new modes hold its parts.
+- New workflows require explicit configuration. `closure_cure` defaults to `flag` and `reopen_ask` defaults to true when `reopen_rounds` is active.
+- Unless explicitly configured, `no_connectors` is enabled for the local backend and single-tool runs. Slurm runs with both tools retain the v0.1.1 default. A variant inherits the scene's connector choice when the configuration or stamp specifies it. This affects its startup message and `connectors.json`. A variant starts no sessions.
+- `pool/mkrun.py` refuses to start a run in a directory containing `stamp.json` without `sched.json`. Startup also rejects malformed stamps and stamps that select local or single-tool operation without matching configuration. The scheduler exits with status 78 and other drivers with status 1.
+- The local GPU benchmark identifier now tracks benchmark behavior across comment edits. Existing pools rerun the benchmark once on their next refresh. The reference GPU measurement stayed the same.
+- `SCENE.md` adds a `short` row to the text supplied to scene sessions. The tests for the new modes now cover the standalone connector setting.
 
 ### Known issues
 
-- Not ready, to be left absent: a run of one model tool (`models`: `codex` or `claude`, by a config or by the
-  site's `models.mode`), `proof_truth` and `variant_derived`.
+Keep both tools enabled. Leave `proof_truth`, `proof_evidence` and `variant_derived` unset. The issues below affect specific optional settings. Reviewers used stand-in sessions or inspected the code where indicated.
+
+- **Single-tool mode.** A standalone scene can name a single tool in `models`. A film cannot select one tool in its own configuration. The site setting is the only supported location for that choice in a film.
+- **Proof checks.** `proof_evidence` can turn a failure or missing verdict into a pass on the same frames. With motion blur and a rolling shutter, `proof_picture: "exposed"` can return no verdict on a motion mismatch that the default check catches.
+- **Closing a finding.** `closure_standard` can count fewer rejections as a successful fix when a second panel gives no answers. An empty repeat vote can confirm a fix or reverse a refusal. `closure_second_judges` scales by the configured ratio even when the actual panel size differs. With `closure_verify: "act"`, only the first of two answers from the same judge for one finding counts.
+- **Labels and evidence.** `closure_label` can misread a number near “lens” as a reason to reject a label, or infer work from a line that mentions the finding number. Code review also identified two possible gaps. A general data statement can support one judge's dismissal under `closure_data_facts` and `closure_standard: "act"`, and an unrecognized settlement signature can leave no record.
+- **Check records.** `checks_record` can miss a check that outlasts its caller. Interrupting the two writes can leave a dismissible open item. If two shots share a cause, checking the first can clear the second's record.
+- **Early checks and advice.** `proof_at` can miss a task that ends after its final check. With `advice` and no `intake`, posting an early finding can remove it from the final report even when nobody receives it. After late notes are recovered from an unreadable record, messages for active sessions can miss sessions that started before recovery.
+- **Repeating stages.** After a retained reopen round with `look_pass` false, `redo.py --from 6-farm` moves the credit tasks away without rerunning them or clearing the ledger entries. `redo.py --from 7-film` keeps them. A restart between ledger closure and `reopen_report` can preserve the ledger's earlier reason for a finding. Its status and counts stay the same.
+- **Dependencies.** Interrupting a stage between its own record and the dependency update can leave a gap after restart, including a missing final check on the masters. A synthetic truncated log line also caused the next entry to be lost. These cases were tested in isolation. Film stages and the hero, variant, compare, dnexp, refonly and relook drivers treat any nonempty string, including `"off"`, as enabled. Enabling `deps` also adds `film/delivery.json` to scenes.
+- **Motion review.** With `motion_look: "act"` at the plan stage, the plan review can still describe the first draft after a revision. Restarting mid-revision remains unverified. Code inspection found that with `closure` off and no positive `owner_rounds`, a changed shot may go unjudged. The scene can exit successfully and report `not_judged` only in the motion review record and log.
 
 ### v0.1.1
 
-Two optional compatibility settings are disabled by default.
+Two optional compatibility settings are disabled by default. See the [release notes](docs/releases/v0.1.1.md) for verification details.
 
 ### Added
 
-- `no_connectors` (config) and `models.no_connectors` (site file: the value for the runs made on that site whose
-  config does not name the key): with true, no Claude session of the run gets the claude.ai connectors of the
-  account its login belongs to. False, or named nowhere: nothing is set, as before. See
-  [docs/CONFIG.md](docs/CONFIG.md) and [docs/SITE.md](docs/SITE.md).
-- `compose_save_no_device` (config; reached only with `compose` on): with true, the tasks that save the assembled
-  set for the composition check say that they render nothing, and a call of the kit's device setup in the scene's
-  build code that finds no device there is a note beside the saved file, not the end of the save. False or absent:
-  the command is as it was. Whatever renders still stops without a device. See [docs/CONFIG.md](docs/CONFIG.md).
-- Regression tests cover both switches and the [CPU smoke example](examples/smoke/README.md).
+- Set `no_connectors` in the [run configuration](docs/CONFIG.md) or `models.no_connectors` in the [site file](docs/SITE.md) to keep account connectors out of Claude sessions. The run configuration overrides the site setting. Set it before launch. Tasks already assigned retain their connector state, and a film's setting takes precedence over `scene_cfg` and `graphic_cfg`.
+- Enable `compose_save_no_device` with `compose` to save an assembled scene for inspection on a worker without a CUDA device. In a save task, device setup then returns an empty list and writes a note beside the file. The composition check reads that note only when the option is on. Other tasks still require a device.
+- The suite is 484 tests. New coverage includes the two switches, the [CPU smoke example](examples/smoke/README.md) patch and its application, and the test counts in the documentation.
+
+### Changed
+
+- `tools/launch.sh POOL check` now explains the existing low-space behavior. With less than 1 GB free in the home directory, the check reports `NOT OK` and exits with status 1. A running node logs an alarm and continues accepting sessions.
+- `film_cut`, `fit_login`, `pool_hold` and `pool_records` now tolerate temporary directory names, clock changes and GPU visibility on the test host.
+
+### Known issues
+
+- If build code renders inside a save task without a CUDA device, it uses the CPU. Setting `C2V_NO_RENDER=1` manually when starting Blender can also change how missing devices are handled. The harness sets it only for save tasks with `compose_save_no_device` enabled.
+- One manual check with Claude Code 2.1.358 confirmed that `no_connectors` disabled the account's connectors. Full runs with real model sessions, the save option on a GPU node and resuming a v0.1.0 run remain unverified.
 
 ### v0.1.0 research preview
 

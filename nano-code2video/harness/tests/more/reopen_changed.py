@@ -24,6 +24,10 @@ The holds were found unheld by an independent review that took one line out at a
                      byte, the choice of before the second start (the version the round made, its recorded
                      files), RUN/data/chosen holds those files, and the changed files are in NO version (with the
                      hold after the adoption alone they became version 3 of the choice before the scene stopped)
+    fixlock      I3  the saved file of the lock of the version that GOES ON for S1 (the one the fix stage sent on;
+                     no round was kept) is written over before the stage is made again: "lost the lock of the
+                     version that goes on: S1". The stage begins by reading the lock of every version that goes
+                     on; one that is no valid lock any more stops the scene before a round is read or made
   killed after the stage (before_5b-look): the stage's record is written, the finding was credited
     newlock      C4  the saved file of the NEW lock of S1 is written over: "changed lock or data inputs for S1"
     stagerecord  C5  one field of stage/5-reopen.json is changed, the receipt as it was: "changed reopen record"
@@ -31,6 +35,10 @@ The holds were found unheld by an independent review that took one line out at a
                      versions after the reopen stage"
     fixversion   C7  the version stage/5-fix.json names for S1 is changed: "changed version before the reopen
                      stage: S1"
+    setnote      I2  a file of the set that the new lock took (RUN/set/base.py) gets one line more; the new lock,
+                     its proof and its own record of inputs are as they were: "changed lock or data inputs for S1".
+                     A lock that goes on is held, at every start, to what the set gives NOW (docs/REOPEN.md, "What
+                     a lock means with the key on": only a lock on what is in use may go to the finishes and the farm)
 
 The same holds on the functions alone, and those no single change of a record reaches in a whole scene (C8, C9,
 C10: the farm's two readings; L4, L5, L9: the lane's copies), are tests/more/reopen_holds.py; the lane's hold on
@@ -101,6 +109,21 @@ def fixversion(run):
     return dict(was=was)
 
 
+def fixlock(run):
+    f = st(run, '5-fix')['shots']['S1']
+    blend = Path(f['dir']) / 'scene_s1.blend'
+    assert blend.is_file(), ('the scene did not make its case: no saved file of the lock that goes on for S1', f['version'], f['dir'])
+    blend.write_bytes(blend.read_bytes() + b'more')
+    return dict(version=f['version'], blend=str(blend))
+
+
+def setnote(run):
+    f = run / 'set' / 'base.py'
+    was = f.read_text()
+    f.write_text(was + '# one line more, written into the set after the reopen stage\n')
+    return dict(file='set/base.py', bytes=len(was), lock=st(run, '5-reopen')['final']['S1']['version'])
+
+
 def changed(n, kill, change, case=''):
     """One scene: started with a round allowed and killed at `kill`; one record is changed by hand (change(run):
     what the row needs of it); started again. Returns (exit code and output of the first start, of the second,
@@ -116,11 +139,12 @@ def changed(n, kill, change, case=''):
 
 
 JOBS = dict(roundkept=(BEFORE_STAGE, roundkept, 'still'), roundfiles=(BEFORE_STAGE, roundfiles, ''), newlock=(AFTER_STAGE, newlock, ''),
-            stagerecord=(AFTER_STAGE, stagerecord, ''), fixrow=(AFTER_STAGE, fixrow, ''), fixversion=(AFTER_STAGE, fixversion, ''))
+            stagerecord=(AFTER_STAGE, stagerecord, ''), fixrow=(AFTER_STAGE, fixrow, ''), fixversion=(AFTER_STAGE, fixversion, ''),
+            fixlock=(BEFORE_STAGE, fixlock, 'still'), setnote=(AFTER_STAGE, setnote, ''))
 with ThreadPoolExecutor(6) as pool:
     jobs = {n: pool.submit(changed, n, *a) for n, a in JOBS.items()}
     made = {n: f.result() for n, f in jobs.items()}
-print('%d scenes were killed at a step, one record of each was changed, and each was started again' % len(JOBS), flush=True)
+print('%d scenes were killed at a step, one record or copy of each was changed, and each was started again' % len(JOBS), flush=True)
 
 FAILED = []
 
@@ -219,6 +243,33 @@ def c7_fixversion():
     run, why, between = after_stage('fixversion', 'changed version before the reopen stage: S1')
     assert st(run, '5-fix')['shots']['S1']['version'] == between['made']['was'] + 'x', between['made']
     print('fixversion  C7: the version stage/5-fix.json names for S1 changed after the reopen stage: the scene waits (%s)' % why[:60], flush=True)
+
+
+@check
+def i3_fixlock():
+    run, why, between = waits('fixlock', 'lost the lock of the version that goes on: S1', kept=False)
+    m = between['made']
+    assert m['version'] == st(run, '5-fix')['shots']['S1']['version'] and Path(m['blend']).parent.parent.parent.name == 'lock_' + m['version'], m
+    # nothing was read or made of a round, the stage is not recorded, the data is what stage 2 chose, the finding is not closed
+    assert not (run / 'stage/5-reopen.json').exists() and rj(run / 'reopen/r1/round.json')['result'] == between['round'], \
+        'the stage was recorded, or the round\'s record changed, in a scene that stopped'
+    assert (run / 'data/choice.json').read_bytes() == between['data'] and ledger(run)[ITEM]['state'] != 'repair', 'the data moved, or the finding was closed, in a scene that stopped'
+    untouched(run)
+    print('fixlock     I3: the saved file of %s, the lock that goes on for S1, written over between the round\'s record and the stage\'s: the scene waits (%s) when the stage '
+          'begins again; no stage record, the data is the version stage 2 chose' % (m['version'], why[:60]), flush=True)
+
+
+@check
+def i2_setnote():
+    run, why, between = after_stage('setnote', 'changed lock or data inputs for S')
+    m = between['made']
+    new = st(run, '5-reopen')['final']['S1']
+    # the row's own case: only the set changed. The new lock is the one the stage recorded, with its saved file and its proof as they were
+    text = (run / m['file']).read_text()
+    assert m['lock'] == new['version'] and new['version'].endswith('re1') and text.endswith('after the reopen stage\n') and len(text) > m['bytes'], m
+    assert 'for S1' in why or 'for S2' in why, why
+    print('setnote     I2: one line more in %s, a file the new lock %s took, after the stage: the scene waits (%s): a lock that goes on is held to what the set gives now'
+          % (m['file'], m['lock'], why[:60]), flush=True)
 
 
 for name, text in FAILED:

@@ -200,7 +200,7 @@ def make(r):
     for nm, model, kw in (('w_codex', 'codex', {}), ('w_claude', 'claude', {}), ('w_plain', 'claude', dict(plain=True))):
         d = s.session(nm, 'Build the lamp.', 'shot A ' + nm, model=model, warm=False)
         s.prod(nm, d, 5, model=model, **kw)
-    # the two versions of the hero package (sched.py:2073-2082)
+    # the two versions of the hero package (sched.py, stage_shots)
     text = s.role('HERO.md', ID='BOX', SID='A', CAND='@CAND@', MIDF=37, DURATION=s.duration(73), RES='%d x %d' % (s.RX, s.RY), CROP='%d x %d' % ((min(960, s.RX, s.RY),) * 2))
     for tag, model in (('a', 'codex'), ('b', cfg['hero_second'] if (cfg['fable'] or cfg['hero_second'] == 'codex') else 'codex')):
         nm = 'r2_box_' + tag
@@ -210,7 +210,7 @@ def make(r):
     for model in ('codex', 'claude'):
         lib.judge('j_' + model, 'Which is the better frame?', pics, 'better_schema.json', model=model)
     lib.judge('adv', 'Which is the better frame?', pics, 'better_schema.json', model='claude', advisory=True)
-    # the critic (sched.py:2116-2120)
+    # the critic (sched.py, stage_shots)
     text = s.fill(s.variants((s.ROLES / 'CRITIC.md').read_text()), SID='A', SIZE='wide', INTENT='busy platform',
                   PACKAGES='- BOX: the box; 12.0 % of the frame; crops: BOX_1.png, BOX_2.png', SCENE_LINE=s.SCENE_LINE, FRAME=s.frame_text(73, 'f2'),
                   RES='%d x %d' % (s.RX, s.RY), DURATION=s.duration(73), CROP='%d x %d' % ((min(960, s.RX, s.RY),) * 2))
@@ -224,7 +224,7 @@ def make(r):
         got = lib.research('A brass lamp on a desk at night.', r / 'refpack', 10, fable=cfg['fable'], pool=cfg['pool'], kit=s.KITX)
     finally:
         lib.wait = real_wait
-    # the sessions of a film (film.py:235-240, :874-876; revfilm.py:1338-1342; lanerun.py:1203-1205)
+    # the sessions of a film (film.py: stage_show, stage_edit; revfilm.py: Revision.show; lanerun.py: film_start)
     for nm, role, model, how, kw in (('show', 'showrunner', 'codex', {}, dict(minutes=15)),
                                      ('show_c', 'showrunner', 'claude', {}, dict(minutes=15, nolimit=True, topup=2)),
                                      ('edit', 'editor', 'claude', dict(warm=False), dict(ngpu=0, minutes=14)),
@@ -234,7 +234,7 @@ def make(r):
                                      ('archive_x', 'archive', 'codex', dict(warm=False), dict(ngpu=0, minutes=12, web=True, topup=1))):
         d = lib.new_session(nm, 'The work of the %s.' % role, role, pool=None if model == 'claude' else 'hi', **how)
         lib.submit(nm, d, kind=model, **kw)
-    # the authors of the hero driver (hero.py:61-68)
+    # the authors of the hero driver (hero.py, stage_build)
     for nm, model in (('hero_x', 'codex'), ('hero_c', 'claude')):
         d = lib.new_session(nm, 'Build the one object.', 'hero ' + nm, pool=None if model == 'claude' else 'hi', kit=s.KITX)
         kw = dict(kit=str(s.KITX))
@@ -243,7 +243,7 @@ def make(r):
         if model == 'claude' and cfg.get('claude_topup'):
             kw['topup'] = int(cfg['claude_topup'])
         lib.submit(nm, d, kind='claude' if model == 'claude' else 'codex', minutes=30, **kw)
-    # the director's question about a shot (lanerun.py:461-463), a judge of the sound (soundlane.py:925-942), a simulation author (simlane.py:441-445)
+    # the director's question about a shot (lanerun.py, Lanes._ask), a judge of the sound (soundlane.py, Sound.panel), a simulation author (simlane.py, Sim.start)
     second = 'claude' if cfg.get('fable') else 'codex'
     lib.judge('need_A', 'What does this shot leave untold?', [(A, 'FRAME.png')], 'infoneed_schema.json', minutes=cfg['judge_min'], model=second)
     lib.judge('sndj1_1', 'Which take fits the picture?', [(A, 'TAKE1.png'), (B, 'TAKE2.png'), (A, 'TAKE3.png')], 'soundj_schema.json',

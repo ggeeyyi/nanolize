@@ -34,10 +34,10 @@ site file of that path). Files are read; nothing is started.
    The real sessions are counted as they were tried (three, two answered), and a sentence that needs a part of
    the tree beyond the checks names that part. The limitations list what is not verified for one machine.
 7. The connector switch: the guide says what the setting does (the name a Claude session is started with), who
-   has it on, how it is turned off, which line of `check` says it, and that the effect in Claude Code is not
-   verified, marked by the part of the tree it is true of. Where the tree has the switch
+   has it on, how it is turned off, which line of `check` says it, and how the effect in Claude Code was
+   checked, marked by the part of the tree it is true of. Where the tree has the switch
    (siteconf.connectors_new) these sentences are held beside its programs and its two pages of settings; where
-   it has not, that comparison is NOT MADE and the last lines say so."""
+   it has not, that comparison is NOT MADE and the last lines say so. The commit id this file looks for in a page is the one the record of the run carries: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import json
 import re
 import sys
@@ -415,8 +415,8 @@ for need in ('A run has a setting `no_connectors`, the connector switch',
              'A run made on the backend `local` or with one model tool has the switch on unless something says otherwise',
              '`"no_connectors": false` in the config of a run turns it off for that run',
              'the same key in the group `models` of `site.json` turns it off for the runs made on that site whose config does not name it',
-             'the line begins `note a run made here now`', '**Not verified:** that Claude Code heeds that name',
-             'The only ground is a reading of the text of the installed program (version 2.1.358); no session was started to show it',
+             'the line begins `note a run made here now`', 'That Claude Code heeds that name was checked once by hand, with version 2.1.358',
+             'the tests do not cover a real session',
              'True of a tree that holds the connector switch of the part with the one-tool mode, `connectors` in `siteconf.py`',
              'A tree without it has no such setting, and `check` says no line about it'):
     assert need in sw, 'docs/PERSONAL.md, the connectors of your claude.ai account, no longer says: %s' % need

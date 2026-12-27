@@ -870,11 +870,44 @@ def gone(run, task, sign, now, say=None):
     return task
 
 
+# A task that gone() sent back is not always started again: the worker puts it into the queue only when enough of
+# its time is left for a start, and else records it lost (node/agent.py requeue(), the rule of every backend). A
+# session whose whole clock is the least a start asks for is such a task. The worker says so here, after the fact, in
+# a file of its own: one line of RUN/returned_lost.jsonl with the claim the going was of. Nothing of it is written
+# into RUN/queued.jsonl, which the clocks and the count of a task's returns read: they are as they were. returns()
+# reads both files, so that a task that was not started again is not counted among those that were.
+LOST = 'returned_lost.jsonl'
+
+
+def lost(run, task, now, why=None):
+    """The task of a `local` run that gone() has just sent back was NOT put into the queue again (the caller's
+    requeue() recorded it lost). Written down: the task and the claim of the worker that went, by which returns()
+    tells that going. A run that was not made by the backend `local`: nothing."""
+    if not local_run(run):
+        return
+    b, claim = born(task), None
+    try:
+        for line in (Path(run) / 'queued.jsonl').read_text().splitlines():
+            try:
+                o = json.loads(line)
+                if o.get('task') == task.get('name') and abs(float(o['born']) - b) < 0.001 and not o.get('why'):
+                    claim = float(o['end'])                     # (a line without `why` is a claim: its `end` is when the worker took the task)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                pass
+        with open(Path(run) / LOST, 'a') as f:
+            f.write(json.dumps(dict(task=task.get('name'), kind=task.get('kind'), born=b, claim=claim, end=now, why=why)) + '\n')
+    except OSError:                                             # nothing can be read or written: the count stays as the lines of the queue give it
+        pass
+
+
 def returns(run):
     """Of a `local` run: `tasks` that came back with their whole clock after their worker went (`names`), how many
     such `returns` and the `seconds` they gave back; `left`: how many times a task came back with only the time it
     had left, and `past`: those tasks, each with `times`, `given_s` (the time without a worker, given back) and
-    `spent_s` (what it had worked, not given back); `most`: RETURNS."""
+    `spent_s` (what it had worked, not given back); `most`: RETURNS. And, only when there is one, `lost`: the goings
+    after which the task was NOT started again (lost()), each with its `task`, the `clock` it was sent back with
+    (`whole`, or `left`) and the `seconds` its line gave back, which no clock used. A going in `lost` whose clock
+    was whole is not among `tasks`, `names`, `returns` and `seconds`: that task did not start again."""
     names, n, secs, past = set(), 0, 0.0, {}
     whole = {}                                                  # (task, the claim it came back from: `start`) -> the seconds given back
     took, went = {}, {}                                         # task -> when its worker claimed it; (task, that claim) -> its longer line
@@ -900,6 +933,25 @@ def returns(run):
                 took[str(o.get('task'))] = float(o['end'])
         except (ValueError, KeyError, TypeError):
             pass
+    # A going after which the task was not put into the queue again is no return (lost()): it is named apart.
+    marks = {}
+    try:
+        for line in (Path(run) / LOST).read_text().splitlines():
+            try:
+                o = json.loads(line)
+                marks[str(o.get('task')), o.get('claim')] = o
+            except (ValueError, AttributeError):
+                pass
+    except OSError:
+        pass
+    gone_lost = []
+    for key in sorted(marks, key=lambda k: (k[0], k[1] or 0.0)):
+        if key in whole:
+            gone_lost.append(dict(task=key[0], clock='whole', seconds=round(whole.pop(key), 1)))
+        else:                                                   # (it had only what was left: counted in `left` and `past`, where it stays)
+            gone_lost.append(dict(task=key[0], clock='left', seconds=round(went[key][0] if key in went else 0.0, 1)))
+    if gone_lost:
+        names = {k[0] for k in whole}
     # One going of a worker is one return (see _taken): two lines with `again` for one claim have one `start`, and
     # the later one covers the earlier. Such a going counts once, with the seconds of its longer line.
     n, secs = len(whole), sum(whole.values())
@@ -910,7 +962,10 @@ def returns(run):
         mine = [v for k, v in went.items() if k[0] == p['task']]
         p.update(times=len(mine), given_s=sum((v[0] for v in mine), 0.0), spent_s=sum((-v[1] for v in mine), 0.0))
     past = [dict(p, given_s=round(p['given_s'], 1), spent_s=round(p['spent_s'], 1)) for k, p in sorted(past.items())]
-    return dict(tasks=len(names), names=sorted(names), returns=n, seconds=round(secs, 1), left=sum(p['times'] for p in past), past=past, most=RETURNS)
+    got = dict(tasks=len(names), names=sorted(names), returns=n, seconds=round(secs, 1), left=sum(p['times'] for p in past), past=past, most=RETURNS)
+    if gone_lost:
+        got['lost'] = gone_lost
+    return got
 
 
 def note(pool, text):

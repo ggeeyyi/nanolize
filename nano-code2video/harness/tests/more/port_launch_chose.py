@@ -43,7 +43,10 @@ to it and writes no answer of its own.
 6. runs_stamped: true exactly when a run that POOL/runs.txt lists has the record stamp.json; a stamp in a folder
    the list does not name is not looked at; a last line without a line end is read; no process.
 7. Every line of tools/launch.sh of v0.1.0 is in the file of this tree, in its order: the functions were added,
-   nothing was changed or moved. Made only where the tree has its history; said as NOT MADE elsewhere.
+   nothing was changed or moved. The file of v0.1.0 is tests/data/launch_v0.1.0.sh, held byte for byte to the id git gives it.
+   One line is the declared exception: the home line of `check`, whose sentence about 1 GB reads today's words
+   (the line of v0.1.0 and the line wanted in its place are both written in this file; neither is read from the
+   tree's tools/launch.sh).
 8. A \\u escape that spells a letter of the two words the text is searched for, `backend` and `mode` (a b c d e
    k m n o), puts the file to the reader, one question: a key written with one is a key for the reader, and the
    shell then says what the reader says. Each letter of each of the two keys is written so, with the hex digits
@@ -86,7 +89,7 @@ sys.path.insert(0, str(tree / 'tests' / 'more'))
 import siteconf  # noqa: E402
 import _site_made  # noqa: E402
 
-REFERENCE = '84f8122'
+REFERENCE = 'v0.1.0'
 launch = (tree / 'tools' / 'launch.sh').read_text()
 started = root / 'started'
 home = root / 'home'
@@ -354,21 +357,29 @@ assert stamped(listed) is True and stamped(listed.rstrip('\n')) is True, 'the la
 assert stamped('\n   \n%s\n\n' % runs[2]) is True and stamped('%s\n%s\n' % (runs[0], runs[1])) is False
 print('6 ok: runs_stamped says yes exactly when a run of POOL/runs.txt has %s, and %s' % (siteconf.MADE, of('makes no process', 'starts no python3')))
 
-# ---------------------------------------------------------------- 7. nothing of the reference's launch.sh is changed
-git = dict(os.environ, GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_SYSTEM='/dev/null', GIT_OPTIONAL_LOCKS='0')
-p = subprocess.run(['git', '-C', str(tree), 'show', REFERENCE + ':tools/launch.sh'], capture_output=True, text=True, env=git)
-if p.returncode != 0:
-    print('7 NOT MADE: this tree has no history that holds %s (%s), so its tools/launch.sh could not be laid beside this one'
-          % (REFERENCE, (p.stderr.strip().splitlines() or ['git said nothing'])[-1][:200]))
-else:
-    was, now, i = p.stdout.split('\n'), launch.split('\n'), 0
-    for line in now:
-        if i < len(was) and line == was[i]:
-            i += 1
-    assert i == len(was), ('line %d of tools/launch.sh of %s is not in this tree\'s file at its place: a line was changed, moved or taken out\n%s'
-                           % (i + 1, REFERENCE, was[i]))
-    print('7 ok: the %d lines of tools/launch.sh of %s are all in this tree\'s file, in their order (%d lines were added)'
-          % (len(was), REFERENCE, len(now) - len(was)))
+# ---------------------------------------------------------------- 7. nothing of the reference's launch.sh is changed (one declared exception: the home line of `check`)
+# The file of v0.1.0 is data of the tree, held byte for byte to the id git gives it: `git rev-parse <v0.1.0>:tools/launch.sh` says the same in a clone with its history.
+REF_FILE, REF_BLOB = tree / 'tests' / 'data' / 'launch_v0.1.0.sh', '81881fe30703894e499486951936930ee306b914'
+ref = REF_FILE.read_bytes()                                    # no git is asked: the part is made in a tree with its history and in one without
+assert hashlib.sha1(b'blob %d\0' % len(ref) + ref).hexdigest() == REF_BLOB, (
+    '%s is not tools/launch.sh of %s byte for byte (the id git gives that file is %s): what part 7 lays beside this tree\'s file was changed'
+    % (REF_FILE.relative_to(tree), REFERENCE, REF_BLOB))
+was, now, i = ref.decode().split('\n'), launch.split('\n'), 0
+# The one declared exception. v0.1.0 printed beside the home's free space that the nodes stop taking sessions under 1 GB, which no node does: a node
+# writes an alarm and goes on, and it is `check` that says NOT OK. Both lines are written here; neither is read from this tree's file.
+HOME_WAS = "say(st.f_bavail * st.f_frsize / 1e9 >= 1.0, 'home: %.1f GB free (the nodes stop taking sessions under 1 GB)' % (st.f_bavail * st.f_frsize / 1e9))"
+HOME_NOW = "say(st.f_bavail * st.f_frsize / 1e9 >= 1.0, 'home: %.1f GB free (under 1 GB this check says NOT OK; a node that runs writes an alarm and goes on)' % (st.f_bavail * st.f_frsize / 1e9))"
+assert was.count(HOME_WAS) == 1 and HOME_NOW not in was, ('the home line of %s is not in %s exactly once: the declared exception of part 7 names a line that is not there'
+                                                          % (REFERENCE, REF_FILE.relative_to(tree)))
+was[was.index(HOME_WAS)] = HOME_NOW
+for line in now:
+    if i < len(was) and line == was[i]:
+        i += 1
+assert i == len(was), ('line %d of tools/launch.sh of %s is not in this tree\'s file at its place: a line was changed, moved or taken out\n%s'
+                       % (i + 1, REFERENCE, was[i]))
+print('7 ok: %d of the %d lines of tools/launch.sh of %s (%s, held to the id git gives it) are in this tree\'s file, in their order, and the one other, '
+      'the home line of `check`, stands at its place in today\'s words about 1 GB (the declared exception); %d lines were added'
+      % (ref.count(b'\n') - 1, ref.count(b'\n'), REFERENCE, REF_FILE.relative_to(tree), len(now) - len(was)))
 
 # ---------------------------------------------------------------- 8. a \u escape of a letter of the two words puts the file to the reader
 ESC = '\\u'                                                    # a backslash and the letter u, as a JSON text holds them
@@ -522,7 +533,7 @@ print('11 ok: %d text values of a site file that chose a mode, each ending in a 
 lines = launch.split('\n')
 first = lines.index('need_install() {')
 alone = '\n'.join(lines[first:lines.index('}', first) + 1])
-assert hashlib.sha256(alone.encode()).hexdigest() == 'b1b8ca166a88e1746cbfa0f8e0b116ea36684d37885d53ed27c87e93004a338e', \
+assert hashlib.sha256(alone.encode()).hexdigest() == 'b1b8ca166a88e1746cbfa0f8e0b116ea36684d37885d53ed27c87e93004a338e' and '\n%s\n' % alone in ref.decode(), \
     'need_install is no longer the five lines of %s: what a child of that script gets is not shown by these lines' % REFERENCE
 WAS, NOW = root / 'was.sh', root / 'now.sh'                       # the lines of the reference before a verb, and the ones of this tree with the question
 WAS.write_text('set -eu\nPOOL=$1; I=$POOL/install\n' + alone + '\nneed_install\n/usr/bin/env -0 > "$2"\n')

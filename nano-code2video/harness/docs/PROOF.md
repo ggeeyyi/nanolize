@@ -168,9 +168,9 @@ every picture has the same steps), which body is on that path, and which part of
 (below: "Which body", "A thing that something else carries", "The parts of a thing's motion", "What is not cured
 in these counts"). So a named
 thing whose readings all lie inside their limits reads "cannot be told: goes with the data's path, step by step"
-(`reads_inside`, `follows_path`) and is owed its places in the render itself (`needs`). The pass of a thing, and
-with it of the shot, is the render channel's (`proof_truth`: a key of another branch, not in this tree). Use this
-key together with that channel; alone it is an alarm, and it leaves every right shot without a verdict.
+(`reads_inside`, `follows_path`) and is owed its places in the render itself (`needs`). A pass for the object and thus for the shot requires the separate render check
+(`proof_truth`, “The render against the data”). Leave that experimental check disabled in v0.2.0.
+On its own, this row can flag problems and leaves a correct shot without a verdict.
 
 What a run does with a shot this row leaves without a verdict (what the plain row's NO VERDICT has always done;
 nothing waits for the proof and nothing fails because of it):
@@ -219,8 +219,16 @@ a known move from 0.02 px up and stays within a few per cent with a faint still 
 through the same camera, exactly and without any picture (`_exact()`): the file moves it at another time (`LATE`,
 by `_lag()`), at another size (`GAIN`, where the steps are the same motion: `SAME`), puts it off the data's place
 by `ADDED` of how far the data moves it about its mean place (and by the floor of 0.02 px), or adds steps the
-data does not have (`ADDED` of the data's steps, as before). Any of these is "moved by something else", with what
-the file does in words (the row's `exact`). A picture that happens to read well does not undo it. A file that is
+data does not have (`ADDED` of the data's steps, as before). For motion above the 0.02 px floor
+(`led`), these discrepancies produce “moved by something else”. The `exact` field explains the
+discrepancy even when the picture appears correct.
+
+If the data holds an object still and the file moves it, `exact` still records the comparison. The
+row reports “moved, and not by the data” when the picture follows the file, or “does not follow”
+or “nothing to compare” otherwise. This adds no failure to the shot. Even a named object in
+this case stays out of `owed`. See “What this does not do” below.
+
+A file that is
 late in a part of the shot only is on time over the whole of it: where the whole shot says nothing, every
 stretch of about a second is asked the same, one after the other a step on (both sides are exact, so many trials
 find nothing that is not there). Only the frames in which the file or the data puts the place in the picture
@@ -231,7 +239,11 @@ to be held against the data.
 thing that stands a fixed way beside its path moves as the data says and is not where the data says, and `ADDED`
 of a long travel is many px: the limit above does not tell it, and the row says nothing of where a thing is. With
 this key the middle of a thing the contract names is held to more in the saved file: to the data's PATH, from
-the floor alone. Where its place is inside `ADDED`, the file's place of that middle is measured against the path
+the floor alone. The check requires a named object with its own tracking window. The window radius
+can be at most a quarter of the shorter frame dimension. Larger objects tracked as regions still use
+`ADDED`. Their `beside_path` is `null`, the only indication that this check did not apply. An object
+held still by the data cannot fail this check either. Inside `ADDED`, the check compares the center
+of the object in the file against the path
 the data gives it, frame by frame (`_off_path()`; both sides exact, no picture is read): beside it by 0.02 px or
 more (root mean square over the frames that have the frame before and the frame after, six of them at least) is
 "moved by something else": "the file puts it N px beside the path the data gives it". Two things are apart, so
@@ -499,8 +511,8 @@ owner). None can pass now, because the row passes nothing; what each is today:
   count.
 - *A constant offset.* A thing that stands a fixed way off its place in every picture has the data's steps (17.5
   px off in every frame read "on time"); see the end of this section for the file's side. In the FILE, and only
-  with `"proof_place": true`, the middle of a named thing is held to the data's path from the floor ("Where it
-  is, in the file", above). In the PICTURE alone (the file is right, the frames are another film's) it is not
+  with `"proof_place": true`, the middle of a named thing that is read in a window of its own is held to the
+  data's path from the floor ("Where it is, in the file", above). In the PICTURE alone (the file is right, the frames are another film's) it is not
   read with any key.
 - *A thing on the camera's own chain* (carried by what carries the camera) is left out of both counts with that
   chain; a late part of its motion read inside (the plain row passes that film too).
@@ -698,17 +710,27 @@ one more projection of every point and no evaluation of the scene; they were not
 A lens that bends lines: with `"proof_lens": true` as well, the rays of the regions and of a thing's outline go
 through the lens's own model (`prooftrack.py --lens-rays`) and the places are projected by `proofsee.project()`
 with the camera's `camlike_lens`; the tracker holds that projection against the kit's own once and says so in the
-track's notes where they differ by more than 0.01 px. Without `proof_lens` such a shot reads "not checked" as
-before.
+track's notes where they differ by more than 0.01 px.
+
+With both `"proof_picture": "exposed"` and `"proof_lens": true`, the picture check uses the same
+rules as for a plain lens. A region can fail on size, timing or position. An unnamed region can
+follow the data, but a named object cannot earn a pass here. The shot either fails or has no
+verdict, without `not_checked`. The tracker's note that “the picture part is not checked” is
+misleading in this combination. Without `proof_lens`, a bent-lens shot still reads “not checked”.
+
+The suite does not cover these two settings together. The thresholds do not account for lens
+model error, which can reach 1.8 px in the corners of a portrait frame. Whether that error can
+fail a correct film remains untested.
 
 What this does not see at all (one reason why the row passes nothing): an offset of a thing in the PICTURE that
 is there from the first frame on, and a jump while the thing is not read (the picture is read by its steps, and
 these move no step that is read). The file's own offset against the data is held from `ADDED` of how far the data
 moves the thing about its mean place (`_exact()`, `_exact_own()`), not from the floor: on the verifier's films a
 file that puts a thing 4.5 px aside in every frame is not failed by this row (17.5 px aside on another film is).
-With `"proof_place": true` the middle of a named thing is held to the data's path from the floor instead (a lag
-inside `LATE` and the bend of the path between frames apart); everything else the file has (a region that is no
-named thing, the points on a thing's surface, a thing's own steps) stays held from `ADDED`.
+With `"proof_place": true` the middle of a named thing that is read in a window of its own is held to the data's
+path from the floor instead (a lag inside `LATE` and the bend of the path between frames apart); everything else
+the file has (a region that is no named thing, a named thing that is read as a region, the points on a thing's
+surface, a thing's own steps) stays held from `ADDED`.
 The failing half of
 the picture's side of a thing's own motion is not built: pictures in which a thing's own steps come late under a
 camera that travels (a right file with the frames of another film) do not read inside, and they are not failed by
@@ -730,7 +752,8 @@ moves less than a pixel about its place (a tremble: the limit is a tenth of that
 the data moves by under half a pixel a step: its band held the truth in fewer of the right samples than three
 standard errors promise (no false failure was seen there; it earns nothing, being no named thing); regions the
 data does not move stay reports, and a named thing in one of them is owed nothing by this row (the data's side has
-it standing: there is nothing to hold it to, and it is not among `owed`) unless the data leads what changes its
+it standing: there is nothing to hold it to, and it is not among `owed`; that is so where the file moves it as
+well: what the file does there is listed in the row's `exact` and fails nothing) unless the data leads what changes its
 shape ("A shape the data leads", above: owed, by that name); a thing whose visibility is keyed, modifiers that
 differ between viewport and render, and instances made by particles or geometry nodes are followed as before. In
 all of these but a thing the data does not move at all, the named thing is owed a verdict and the render channel
@@ -753,6 +776,10 @@ passing a thing whose band is wider than the limit because the reading itself is
 make a right film pass).
 
 ## The render against the data
+
+> **Experimental in v0.2.0.** Leave `proof_truth` unset. The harness accepts `"report"` and `"judge"`
+> without warning. The empty string disables the check and `null` acts like an omitted key.
+> Other values stop the scene at startup. See the [changelog](../CHANGELOG.md).
 
 Optional, apart from the proof run, off by default (config `proof_truth`). The picture's row reads the delivered
 picture with a tracker. Where the tracker and the data disagree, neither says which of the two is wrong, and a
@@ -944,7 +971,7 @@ Two links, each with its own verdict per row:
    tenth of the pictures at another moment fail whatever the lag). Else `shown in its place, its motion not
    told`. Things that are the same thing in the file (the passes' `look`: the same shape, the same surface, led
    by channels of the same kind, sharing no object) are read as a class. Bound to each other's data they give
-   the same film: measured on three kinds of the bench of the pictures' row, the film of the file with two such things bound to
+   the same film: measured on three kinds of the bench, the film of the file with two such things bound to
    each other's data differs from the right film by no more than two renders of one file differ (the largest
    difference of a pixel 1 of 255 in two of the kinds; in the third 4 and 21 of 255, where two renders of that
    one file differ by 21, the mean under 0.0001). So no picture tells which of them it shows, and nothing in
@@ -960,7 +987,7 @@ Two links, each with its own verdict per row:
    picture under the outline as what counts as found (0.5) in ANY of those pictures, pictures in which the two
    were bound to each other's data would read the same. The largest likeness counts, not the usual one: each
    picture shows the other body in its own pose, and bound to this body's data it takes this body's pose, which
-   the sample need not show. (Measured on the bench of the pictures' row: balls of one make and two sizes, each rolling its own
+   the sample need not show. (Measured on the bench: balls of one make and two sizes, each rolling its own
    way, read 0.47 as the usual likeness over 24 pictures and 0.88 as the largest; in the film that binds them
    to each other's data the one reads as the other in 96 of 96 pictures, likeness 0.89, and with the usual
    likeness that row had passed.) Their tones can still tell them apart, where their surfaces differ in the
@@ -995,7 +1022,7 @@ place (`SURE`; never less than the 0.05 that counts as more alike; with fewer th
 no usual reading and the 0.05 stands): it can only take an "away" or a "not found" off a picture. The look-alike
 rule can only take a pass away. Its cost is on right films: where another body fits a body's outline in some picture
 and no tone tells the two apart, a right film reads no verdict where the usual likeness had let it pass (on
-the bench of the pictures' row among others films of ballistic, figure, occlude, roll and pendulum bodies, and a carried body
+the bench among others films of ballistic, figure, occlude, roll and pendulum bodies, and a carried body
 against its carrier); that is not repaired by lowering the 0.5 or by naming a scene. Pictures that these rules silence count for nothing: with fewer than nine in ten
 showing the thing in its place the row reads `cannot be told`. How far a region lies from its place is read
 over every picture that names a place for it, the ones away among them.
@@ -1586,11 +1613,12 @@ No limit above is changed.
 
 `proof_lens`: the kit's bent lens (`camera_kind` action, dash, security) is a Cycles polynomial fisheye in the
 render itself; `kit/camlike.py` has its model both ways. With the key on the boxes' rays go through `camlike.ray`
-(`prooftrack.py --lens-rays`) and the track says `lens_rays`. The picture judges nothing through a bent lens,
-key on or off: no region passes, none fails by its size or its moment, and the shot stays "not checked". What the
-key adds is no verdict of the picture: each region's path in the file is held against its path from the data, both
-through the same rays, and a region the file moves beside the data (the first half of "moved by something else":
-the file adds a tenth of the data's own motion or more) fails the shot. Two limits: the two paths are compared only
+(`prooftrack.py --lens-rays`) and the track says `lens_rays`. With `proof_picture` unset, the picture alone
+cannot pass or fail a region through a bent lens. The shot stays “not checked” unless the path
+comparison fails. With `proof_lens` enabled, the check compares each region's path in the file
+with its path from the data through the same rays. A region the file moves beside the data
+fails the shot (the first half of “moved by something else”, where
+the file adds a tenth of the data's own motion or more). Two limits: the two paths are compared only
 over the pairs of frames in which the picture gave a measurement (six at least), and a region fails only where the
 data moves it in the picture, so a thing that the data holds still and the file moves is not failed by the key; a
 file that adds less than a tenth (a thing moved aside without a change of its steps, a path 1.05 times as large
@@ -1598,7 +1626,9 @@ under a standing camera) stays "not checked". A file that is the data's cannot f
 and nothing passes by it: a wrong camera or a wrong lens in the film alone, with a right file, is not seen here
 (that is for a check that reads the render). The model is the render to 0.04 px in a landscape frame; in an
 upright frame its corners are off by up to 1.8 px (security). A panoramic camera that is not the kit's stays
-"not checked" without that comparison.
+"not checked" without that comparison. For the kit's lens, adding `"proof_picture": "exposed"`
+to `"proof_lens": true` also enables picture verdicts, as described under “A lens that bends lines”
+in “As exposed”.
 
 Before a frame exists: `proofsee.picture_motion()` gives a target's motion in the picture (px a step, travel,
 size, share of the frames in view) from the data's places and a camera, with the open shutter's share, and
@@ -1927,7 +1957,7 @@ sections 3b and 8 are the rows of what this head offers).
     "proof_lens": false      true: through the bent lens of a small camera the file's paths are held against the data's; default false
     "master_frames": false   true: each master is held against the frames the film is declared to be (above); default false
     "picture_origin": false  "records" or "render": the delivered pictures are held against a render of their locked files at the frames handed (above; "render" is not offered at this head: it reads as "records" and says so); default false
-    "proof_truth": ""        "report" or "judge": the proof reads the render passes of RUN/truth (see "The render against the data")
+    "proof_truth": ""        NOT READY, leave it absent. "report" or "judge": the proof reads the render passes of RUN/truth (see "The render against the data")
 
 The card `proof.md` is listed where sessions get the list of cards, in a scene with `proof` and in every scene
 led by data (config `data`) whether or not `proof` is set; the same switch holds for `must_cards`. Without either
@@ -1945,6 +1975,12 @@ because of it. `RUN/proof/state.json` says what became of it:
 | `invalid` | there is an answer but not to this question: the contract, the data or the program changed since it was asked, the answer is of another attempt, or its summary and its report disagree. The old report is set aside (`RUN/proof-before-*`) and nothing says `done` |
 
 A redo from the farm or from the shots (`redo.py`) takes `RUN/proof` away with the farm it spoke of.
+
+**Restarting a scene reuses the original proof settings.** While the `proof_scene` task exists,
+the harness reads `RUN/proof/SPEC.json` from the first start. Changes to `proof_picture`, `proof_place`,
+`proof_geometry`, `proof_lens`, `proof_evidence`, `proof_truth` and `proof_summary` have no effect
+on this task, and no warning appears. A redo that removes `RUN/proof` regenerates the specification
+from the current configuration.
 
 ### The summary in three states (`proof_summary: "three"`; off when absent)
 
@@ -1988,7 +2024,9 @@ admission check that the report and its completion summary agree (`_admitted`).
     "proof_resolve": {...}                   a viewer's limit for the sizes; no default
 
 Each phase is a CPU task of its own that does not wait for the film; its report is in `RUN/proof_at/<phase>/`.
-What a phase finds enters the ledger of findings and, before the scene ends, the delivery record; a phase speaks of
+Each phase adds findings to the ledger. The `proof` entry in the delivery record contains the farm
+verdict before the scene ends. Findings from `data` and `lock` appear there only when `intake` or
+`closure` is enabled. A phase speaks of
 the frames it saw, and only the farm phase is carried over to the film, with a statement that the film's pictures
 are those frames byte for byte (`RUN/proof_at/farm/carry.json`). Each phase also states how large the motion the
 data gives each named part is in the picture of the camera it has (a row "The size of the led motion in the

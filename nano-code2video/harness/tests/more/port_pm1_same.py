@@ -223,7 +223,7 @@ def refused(fn, what, word):
 
 twice_row()
 # the row still refuses a name that the tables do not hold: one more name of lib that sched.py defines again (the very form of `wait`), a class of another
-# program bound again, and the join's own entry on a sched.py that does not bind `wait` twice (the entry is no leave for the name: it must be so)
+# program bound again, and the entry of JOIN_TWICE on a sched.py that does not bind `wait` twice (the entry is no leave for the name: it must be so)
 SCHED = (tree / 'sched.py').read_text()
 WAIT_DEF = 'def wait(names, tick=None, every=30, progress=None):\n'
 assert SCHED.count(WAIT_DEF) == 1 and 'sched.py:submit' not in HELD
@@ -271,7 +271,7 @@ for rel, name, cfg in (('sched.py', 'child', dict(shared=[])), ('drivers/film.py
     print('MAIN %-16s taken as tests/more/data_regress.py takes it: its name, module, file and names are the program\'s own; the %d names of the tree before the modes are '
           'all there; the top of the program binds on this tree and not on that one: %s' % (rel, len(NAMES[rel]), ', '.join(added) or 'nothing'))
 
-# the row WAIT (the join's entry of JOIN_TWICE): the scheduler's `wait` in a run whose config does not name `advice`, by a run. The program is loaded as above,
+# the row WAIT (the entry of JOIN_TWICE): the scheduler's `wait` in a run whose config does not name `advice`, by a run. The program is loaded as above,
 # with the made run `child` (its config is the one of the row above; the scheduler reads it at its top, as every scheduler does). Then, in that process:
 #   the config the scheduler holds has no key `advice`, and its ADVICE says off;
 #   `_wait` is lib.wait itself (the same object);

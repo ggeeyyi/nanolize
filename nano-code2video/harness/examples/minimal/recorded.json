@@ -3,7 +3,7 @@
   "_": "The runs of this example with real sessions that were recorded, one entry each. `tools/launch.sh POOL check` prints from here what a run of the example is expected to use, when the pool's site file chose a backend or a models mode (pool/precheck.py), and docs/HARDWARE.md has the same entries as a table (tests/more/port_pe_docs.py holds the two together). An entry is a measurement of one run on one machine, not a promise; a number that was not measured is left out, never guessed.",
   "example": "which example: its config is examples/<example>/<example>.json",
   "backend, models": "the two choices of the pool that made the run (docs/SITE.md)",
-  "commit, date": "the commit the pool's install was frozen from, and the day of the run",
+  "commit, date": "the commit the pool's install was frozen from, and the day of the run; the commit of the first run is the internal id of the tree the public v0.1.0 was made from, and it does not resolve in this repository",
   "machine": "what the run had: GPUs, the card's name and memory in MiB as nvidia-smi gives it, CPUs and GB of RAM the machine or the job had",
   "wall_minutes": "from the start of the scene to `scene finished`",
   "sessions": "model sessions that ran, by tool, and the most that ran at once",

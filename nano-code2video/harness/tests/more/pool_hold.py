@@ -31,6 +31,8 @@ def agent_head(pool):
     ns = {'__file__': str(c2vtree.find('agent.py', tree)), '__name__': 'agent_head'}
     exec(compile((c2vtree.find('agent.py', tree)).read_text().split('signal.signal(signal.SIGTERM')[0], str(c2vtree.find('agent.py', tree)), 'exec'), ns)
     sys.argv = old
+    ns['GPUS'] = []                                 # the node of this test has no GPU until the test gives it two: the agent has asked the node it runs on
+    ns['on_gpu'].clear()
     return ns
 
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-"""The words a task is handed are the words of the tree this branch was cut from (v0.1.0), byte for byte: with no
+"""The words a task is handed are the words of v0.1.0, byte for byte: with no
 key at all, and with the keys that tree has switched on. A key a branch adds is off in all of it.
 
 Three stand-in scenes are made by this tree's scheduler, each in one process on a CPU, to their films:

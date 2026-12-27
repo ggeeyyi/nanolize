@@ -21,8 +21,8 @@ import hold
 cred = root / 'login.json'
 
 
-def login(minutes):
-    write(cred, dict(claudeAiOauth=dict(expiresAt=int((time.time() + minutes * 60) * 1000))))
+def login(minutes, at=None):                      # it ends `minutes` after the instant `at` (after this moment, when none is given)
+    write(cred, dict(claudeAiOauth=dict(expiresAt=int(((time.time() if at is None else at) + minutes * 60) * 1000))))
     hold.CLAUDE_LOGIN, hold._login[0] = cred, 0
 
 
@@ -36,8 +36,8 @@ write(run / 'config.json', dict(res=[256, 144], frames=9, fable=False, view_s=1,
                                 lead_min=17, build_min=28, light_min=34, integ_min=8, r2_min=60, shot_min=160, fix_min=40))
 s = module('sched')
 lib.guard = lambda: None
-login(124)
-t0 = time.time()
+t0 = int(time.time() * 1000) / 1000               # a whole millisecond, as the login file keeps its end
+login(124, t0)                                    # the alarm names the minute of this end: t0 plus 124 minutes, not a later reading's
 assert s.stage('3-look', lambda: dict(ok=True))['ok'], 'the stage itself runs as it did'
 got = alarms()
 assert len(got) == 1, 'the login ends before the shots of the next stage could: said when the stage before it starts: %r' % got
@@ -54,10 +54,10 @@ p = subprocess.run([sys.executable, str(tree / 'node' / 'hold.py'), str(root), '
                    env=dict(os.environ, PILOT_CLAUDE_LOGIN=str(cred)))
 assert p.returncode == 0 and 'claude login: stage 4-shots of run needs 163 min of it when its sessions start' in p.stdout, p.stdout + p.stderr
 # the need is the node's own: what agent.login_covers asks of a session of that length that starts now
-now = time.time()
+now = int(time.time() * 1000) / 1000              # a whole millisecond again
 found = horizon.short(run, '5-fix', s.CFG, 'claude', now)
 assert found is None, 'the stages that are done are not asked about, and 43 minutes for the fix are covered: %r' % found
-login(30)
+login(30, now)                                    # 30 minutes from the instant that is asked about, not from a later reading of the clock
 found = horizon.short(run, '5-fix', s.CFG, 'claude', now)
 assert found['stage'] == '5-fix' and found['need'] == hold.claude_need(dict(hard=now + 40 * 60 + 75), now) and 29 < found['left'] <= 30, found
 assert horizon.short(run, '6-farm', s.CFG, 'claude') is None and horizon.short(run, 'cut', s.CFG, 'claude') is None, 'no session that writes is to come'

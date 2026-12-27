@@ -36,7 +36,7 @@ With the word --list after the tree nothing is asserted: the tree's own modules 
 printed, one line a row (LOADED), and every module the process had loaded, the system's too (EVERY), so that two
 trees can be laid side by side (the controls and Lt are left out, and a
 function the tree does not have is not called).
-"""
+A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import ast
 import base64
 import json

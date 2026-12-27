@@ -32,8 +32,17 @@ stage's sixteen tests). The rows here, with the reviewer's names:
              commit made again, stops the scene with nothing of the data moved. The hold after the adoption
              stays for what the folder cannot show: a choice that names another version number than the round
              recorded (a constructed state: another record replaced the choice meanwhile)
+  I1         a lock a round makes again is held to the inputs the round recorded when it handed the lock out
+             (Reopen.relock: the trial copy of the set and the shot's modules, against the lock's own record
+             `attachments.json`): "different inputs to the trial lock of <shot>". A lock whose inputs hold no
+             changed file is not made again (docs/REOPEN.md step 5)
+  I2         a lock a kept round made again is held, at every reading, to the round's record AND to what the set
+             gives now (Reopen.verify): a file of the set that changed after the round was kept, the lock, its
+             proof and its record of inputs being as they were: "changed lock or data inputs for <shot>"
 The same holds in whole scenes, with ONE record changed by hand between two steps of a scene that was stopped and
-started again, are tests/more/reopen_changed.py (C2 to C7); the lane's hold on a history that is not whole or that
+started again, are tests/more/reopen_changed.py (C2 to C7, I2, I3); I1 is reached by no single change in a whole
+scene (a lock handed out again with other inputs is stopped by the journal first: lib.new_session, "session inputs
+changed"); the lane's hold on a history that is not whole or that
 no kept round made (L2, L3) is section 5 of tests/more/reopen_off.py.
 
 What these rows do NOT show: that the scheduler calls the functions where it should (farm_inputs: sched.py; the
@@ -41,6 +50,7 @@ scenes of reopen_scene.py and reopen_changed.py go through them), and the schedu
 run (lib.guard), which this process replaces by nothing (no scheduler runs here)."""
 import json
 import tempfile
+import time
 from pathlib import Path
 
 from _revise import tree  # noqa: F401
@@ -302,4 +312,99 @@ print('C2: a kept round\'s staged version is held to the round\'s record before 
       'the scene with the choice, the chosen folder and the kept versions as they were ("%s"); the hold after the adoption stops a choice that ends as another version '
       'number than the round recorded (MADE UP: that state is constructed here, the choice made version 2 by another record; in all rows of this section the '
       'lane\'s install is replaced by a list)' % MADE, flush=True)
+
+# ---------------------------------------------------------------- 7. I1, I2: the inputs of a lock made again (Reopen.relock, Reopen.verify)
+# docs/REOPEN.md step 5: "every lock whose recorded inputs (`attachments.json`) hold a changed file is made again"; "What a lock means with the
+# key on": "only a lock on the version in use may go to the finishes and the farm". The inputs here are real files in a folder of this test: a
+# set (two files), a trial copy of it with other data, and one module of the shot. The lock task is a stand-in that records what it was given.
+INPUTS, MOVED = 'different inputs to the trial lock of S1', 'changed lock or data inputs for S1'
+d7 = Path(tempfile.mkdtemp(prefix='reopen_holds7-'))
+for name, data in (('set', 'the data in use'), ('trial', 'the data of the trial')):
+    (d7 / name).mkdir()
+    (d7 / name / 'base.py').write_text('# the set\n')
+    (d7 / name / 'channels.txt').write_text(data + '\n')
+(d7 / 'mods').mkdir()
+MODS = [d7 / 'mods' / 'shot_s1.py']
+MODS[0].write_text('# the module of the shot\n')
+files7 = lambda sid, mods, folder=None: [(p, 'out/' + p.name) for p in sorted(Path(folder or d7 / 'set').iterdir())] + [(p, 'out/' + p.name) for p in mods]
+taken = lambda folder=None: lib.question('', 'code', files7('S1', MODS, folder))[1]      # what a lock handed out now would record as its inputs
+LOCKS7, HANDED = {}, []
+
+
+def lock7(name, attachments):
+    out = d7 / 's' / ('lock_' + name) / 'work' / 'out'
+    out.mkdir(parents=True, exist_ok=True)
+    (out.parents[1] / 'attachments.json').write_text(json.dumps(attachments))
+    LOCKS7[name] = dict(name=name, valid=True, proof='proof of ' + name, dir=str(out), check={}, frames=24)
+    return LOCKS7[name]
+
+
+class Seats:
+    """The stage's waiting (owner_stage.Owner), as far as relock asks it: the lock task has ended."""
+
+    def done(self, task):
+        return True
+
+
+def stage7(given):
+    """A stage with ONE shot whose lock that goes on (S1fix) was built on the set as it is. given(folder): the inputs the stand-in lock task
+    records for the lock it is handed (the round hands it the trial copy `folder`)."""
+    LOCKS7.clear()
+    del HANDED[:]
+
+    def hand_out(name, sid, mods, size, folder=None, **kw):
+        HANDED.append((name, sid, size, str(folder)))
+        lock7(name, given(folder))
+    ns = dict(RUN=d7, CFG=dict(reopen_rounds=1), SET=d7 / 'set', Refused=Refused, locked=lambda name, sid: LOCKS7[name], shot_modules=lambda name, sid: MODS,
+              lock_files=files7, lock=hand_out, fix_refusal=lambda before, after: None)
+    s = reopen.Reopen(ns, Seats())
+    s.current = dict(S1=lock7('S1fix', taken()))
+    s.first, s.shots, s.until = dict(s.current), dict(S1=dict(id='S1', size='wide')), time.time() + 600
+    return s
+
+
+# the rule first: the trial copy holds other data than the lock that goes on took, so the lock is made again, under the name <version>re<round>,
+# and where its task recorded the inputs the round recorded, it is the round's lock
+s7, t7 = stage7(taken), dict(locks={})
+got = way_out(s7.relock, 1, t7, d7 / 'trial')
+assert got[0] == 'returns' and sorted(got[1]) == ['S1'] and got[1]['S1'] is LOCKS7['S1fixre1'] and HANDED == [('S1fixre1', 'S1', 'wide', str(d7 / 'trial'))], \
+    ('a lock whose inputs changed was not made again', got, HANDED)
+ROW7 = t7['locks']['S1']
+assert ROW7['name'] == 'S1fixre1' and ROW7['replaces'] == ROW7['of'] == 'S1fix' and ROW7['proof'] == 'proof of S1fixre1' and ROW7['dependency'] == reopen.dependency(LOCKS7['S1fixre1']) \
+    == lib.fingerprint(taken(d7 / 'trial')) != reopen.dependency(LOCKS7['S1fix']), ROW7
+# a lock that took nothing that changed is not made again (the "trial copy" is the set itself)
+s, t = stage7(taken), dict(locks={})
+assert way_out(s.relock, 1, t, d7 / 'set') == ('returns', {}) and HANDED == [] and t['locks'] == {}, ('a lock whose inputs hold no changed file was made again', HANDED, t)
+# I1: the lock's own record of its inputs is not what the round recorded when it handed the lock out (one file of it has another digest)
+s, t = stage7(lambda folder: dict(taken(folder), **{'out/channels.txt': 'f' * 64})), dict(locks={})
+got = way_out(s.relock, 1, t, d7 / 'trial')
+assert got == ('Refused', INPUTS), ('I1: the trial lock recorded other inputs than the round recorded for it, and it was taken as the round\'s lock', got)
+assert HANDED and 'proof' not in t['locks']['S1'], ('the row did not make its case, or the lock\'s proof was recorded all the same', HANDED, t['locks'])
+# ... and one file MORE in the lock's record (a file the round did not hand it) is other inputs too
+s, t = stage7(lambda folder: dict(taken(folder), **{'out/more.py': 'e' * 64})), dict(locks={})
+assert way_out(s.relock, 1, t, d7 / 'trial') == ('Refused', INPUTS), 'I1: the trial lock recorded one file more than the round handed it, and it was taken as the round\'s lock'
+print('I1: a lock a round makes again is the round\'s lock only where its own record of inputs is what the round recorded when it handed the lock out; a lock whose '
+      'inputs hold no changed file is not made again; else "%s"' % INPUTS, flush=True)
+
+# I2: the round is kept, and the lane puts the trial's files into the set (stood in for here by a copy): the new lock is held to the round's record
+# and to what the set gives now. It goes on while the three agree ...
+s7, t7 = stage7(taken), dict(locks={})
+assert way_out(s7.relock, 1, t7, d7 / 'trial')[0] == 'returns'
+ROW7 = t7['locks']['S1']
+for p in sorted((d7 / 'trial').iterdir()):
+    (d7 / 'set' / p.name).write_bytes(p.read_bytes())
+got = way_out(s7.verify, 'S1', ROW7)
+assert got[0] == 'returns' and got[1] is LOCKS7['S1fixre1'] and s7.current['S1'] is LOCKS7['S1fixre1'], ('the new lock of a kept round, on the set that holds the round\'s version, did not go on', got)
+# ... and not when a file of the set changed since (the lock, its proof and its record of inputs as they were)
+(d7 / 'set' / 'base.py').write_text('# the set\n# one line more, written after the round was kept\n')
+got = way_out(s7.verify, 'S1', ROW7)
+assert got == ('Refused', MOVED), ('I2: the set gives other inputs now than the new lock took, and the lock went on', got)
+assert reopen.dependency(LOCKS7['S1fixre1']) == ROW7['dependency'] and LOCKS7['S1fixre1']['proof'] == ROW7['proof'], 'the row did not make its case: only the set changed'
+(d7 / 'set' / 'base.py').write_text('# the set\n')
+assert way_out(s7.verify, 'S1', ROW7)[0] == 'returns', 'the set as it was, and the lock did not go on'
+# ... nor when the lock's own record of inputs is not the one the round recorded (the set as the lock took it)
+lock7('S1fixre1', dict(taken(), **{'out/channels.txt': 'd' * 64}))
+got = way_out(s7.verify, 'S1', ROW7)
+assert got == ('Refused', MOVED), ('I2: the record of inputs of the new lock is not the one the round recorded, and the lock went on', got)
+print('I2: the lock a kept round made again goes on only while its record of inputs, the round\'s record and what the set gives now agree; else "%s"' % MOVED, flush=True)
 print('reopen_holds ok')

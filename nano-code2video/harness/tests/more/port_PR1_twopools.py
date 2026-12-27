@@ -17,6 +17,9 @@ Stand-in workers: real processes, no model, no card, no Slurm command.
    asks, whose environment holds C2V_LOCAL_JOB=N while no supervisor of a job N is alive, whichever pool, state
    folder or site N was a job of. It gets SIGTERM and, five seconds later, SIGKILL. So:
    - a process started by hand with C2V_LOCAL_JOB=N (N: a job that has ended) is ended by the next request of pool A;
+   - whoever asks is not swept, nor what started it: a request of pool A that is made from inside what a job that is
+     over left (a shell with that job's mark starts the request, which so carries the mark too) ends neither itself
+     nor that shell, and does end a process with the same mark that did not start it;
    - when B's supervisor is killed, B's worker gets SIGTERM from the kernel and ends by itself; the two sessions it
      leaves are NOT ended by anything of pool B (nothing of B asks) and ARE ended by the next request of pool A;
    - a process without the variable, and a job of pool A that has its supervisor, live on;
@@ -286,6 +289,26 @@ assert p.returncode == 0, (p.returncode, p.stdout, p.stderr)
 assert hand.wait(timeout=20) == -signal.SIGTERM, 'a process with C2V_LOCAL_JOB of a job without a supervisor was not ended by SIGTERM: %s' % hand.returncode
 assert plain.poll() is None and set(fama3) <= set(marked(ja3)) and job_of(ja3)['running'], 'the sweep ended more than its own'
 b_lives('a sweep of pool A that ended a process started by hand')
+
+# whoever asks is never swept, nor what started it. A shell that carries the mark of a job that is over starts a request
+# of pool A (so the request carries that mark too); a third process with the same mark stands beside them.
+beside = subprocess.Popen(['sleep', '600'], env=dict(os.environ, C2V_LOCAL_JOB=ja), start_new_session=True)
+until('the process beside to show its mark', lambda: local._mark(beside.pid) == ja, 10)
+said = tmp / 'asked-from-inside.txt'
+inside = subprocess.Popen(['bash', '-c', '"$@"; echo "rc $?" > "$0"; exec sleep 600', str(said), sys.executable, '-B', str(tree / 'pool' / 'supply.py'),
+                           str(A), 'job', 'cancel', '0'], env=dict(os.environ, C2V_LOCAL_JOB=ja), start_new_session=True,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+STARTED += [beside, inside]
+until('the answer to a request made from inside what a job that is over left', lambda: text(said).strip() or inside.poll() is not None, 60)
+assert text(said).strip() == 'rc 0' and inside.poll() is None and local._mark(inside.pid) == ja, \
+    ('a request of pool A made by a process that carries the mark of a job that is over was ended by its own sweep, or the shell that started it was '
+     '(the request ended with: %r; the shell: %s)' % (text(said).strip(), inside.poll()))
+assert beside.wait(timeout=20) == -signal.SIGTERM, 'the same request did not end the process with that mark which did not start it: %s' % beside.returncode
+assert plain.poll() is None and set(fama3) <= set(marked(ja3)) and job_of(ja3)['running'], 'the sweep ended more than its own'
+os.killpg(inside.pid, signal.SIGKILL)                   # (the next request of anybody else would end it: it carries the mark of a job that is over)
+inside.wait(timeout=20)
+print('3 ok (who asks): a request made from inside what a job that was over had left ended neither itself nor the shell that started it, '
+      'and ended the process with the same mark beside them')
 
 os.kill(supb, signal.SIGKILL)                           # pool B's supervisor is killed: nothing of pool B asks anything from here on
 until('pool B\'s worker to end by itself', lambda: 'got TERM' in text(logb) and not alive(jb), 30)

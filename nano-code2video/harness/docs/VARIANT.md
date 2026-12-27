@@ -205,7 +205,11 @@ so the whole check above is not made for it.
 - a setting that says `"data": true`: the task is given no data files; the program runs first and writes them
   anew in the task's own folder. The film's data is never written over. The record has both sets of digests.
 
-**Other data and the film's numbers (config `variant_derived`, off unless the scene's config sets it `true`).**
+**Other data and the film's numbers (`variant_derived`)**
+
+> **Experimental in v0.2.0.** Leave `variant_derived` unset. Only the JSON boolean `true` enables the
+> behavior below. The harness accepts it without a warning and silently ignores other values, including
+> `"true"`, `1`, `"yes"` and `null`. See the [changelog](../CHANGELOG.md) and “The limit of one order” below.
 In a scene led by data the build derives two kinds of value from the data (`kit/channels.py`, `bind_shot`): the
 motion steps of every rendered thing that hangs on a bound channel are raised to what that channel's data needs
 inside an exposure, and whatever hangs on a bound thing (a camera on a mount, the object the focus follows) is

@@ -2448,7 +2448,7 @@ for k in ('still', 'vote_still'):
     r = row_of(sx[k])
     assert r['kind'] == 'note_not_followed' and r['record']['open_reason'] == {'class': 'still', 'detail': 'two answers about one version: the seats of closure_verify that were asked of S1fix '
                                                                                 'found it still there (vs_b: still there); the finding stands by a seat\'s word'} and r['record']['was'] == STAGE, r
-# the record beside the stage's closing is no record of seats: one name twice, no vote, a vote with no name (with `one` above: the four shapes of the join's
+# the record beside the stage's closing is no record of seats: one name twice, no vote, a vote with no name (with `one` above: the four shapes of an earlier
 # bench), votes that are words, seats the run has no task of, a program's task, a seat that never ended. The stage's two own seats are tasks of the run
 # and saw it cured on what goes on: a record that cannot be followed never takes such an item away. The closing that stands is the stage's, as it wrote it;
 # the record is beside it with its lack, and it counts for nothing. (Each of these read note_not_followed before: the record was read in front.)
@@ -3603,7 +3603,7 @@ for plan_ in ([dict(sid='S1', version='S1other')], dict(groups=dict(S1='S1other'
 for stamp in ('yesterday', True, None, float('nan')):
     closure.write(run / 'farm' / 'plan.json', dict(groups=[dict(sid='S1', version='S1fix3')], **({} if stamp is None else {'created': stamp})))
     assert WG(run)[0] == {} and 'farm/plan.json, which says no time it was written at' in WG(run)[2]['S1'], (stamp, WG(run))
-# LIMITS, on the owner's list: these rows hold what the reader does today, and are no claim that it is right. (a) Before there is a plan, a later
+# LIMITS, not settled here: these rows hold what the reader does today, and are no claim that it is right. (a) Before there is a plan, a later
 # record that names the later version in a form that is neither the form of what a stage hands on nor a whole row under the shot's id (a bare name, a
 # list) is not seen, and the earlier version is read. (c) A plan that was written again and kept its old `created` is still read as the plan.
 run = wg_run(FIX, ('9-late', dict(kept=['S1late'], S1='S1late', now=dict(S1=dict(version='S1late')))))

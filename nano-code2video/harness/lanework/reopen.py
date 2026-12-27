@@ -71,8 +71,8 @@ motion comes from data gets one more stage between the fix stage and the farm, `
 The stage ends at its clock (`reopen_min`, else the seats of the first question and the clocks of a round, with its
 seats twice, times the rounds): what is not done by then is not kept. With `reopen_report` (default off, its own key) a finding that
 stays open with an upstream reach gets the explicit record of the refusal: reach, reason, what a change would make
-stale, an estimate of what a repair costs and what it would need, in its ledger item (`upstream`) and in
-film/delivery.json (`lacks.upstream`).
+stale, an estimate of what a repair costs and what it would need, in its ledger item (`upstream`) and in the entry
+`upstream` of film/delivery.json, BESIDE `lacks` (`lacks.upstream` names only what the ledger's end does not).
 
 Records: RUN/reopen/input.json, RUN/reopen/seen/ (the pictures of the first question), RUN/reopen/r<k>/round.json
 (+ ORDERS.md, version/, check<k>/), RUN/reopen/asked/ (what each author asked again answered),
@@ -2996,14 +2996,14 @@ class Reopen:
 
     def end(self, fx):
         """The scene's end, before the ledger is closed (sched.py): what a kept round left to the checks of the
-        farm (late), then the record of what stays open with an upstream reach (report, config reopen_report).
-        The stage's sentences are said here as the ledger stands BEFORE its end, and read once more after it
-        (counted): the ledger's end may still change an item they name."""
+        farm (late). The stage's sentences are said here as the ledger stands BEFORE its end, and read once more
+        after it (counted): the ledger's end may still change an item they name. The record of what stays open
+        upstream (config reopen_report) is made after that end (upstream); here only what is open is noted."""
         self.at_end = dict(fx=fx, said={})
         self.late()
         self.named()
         self.at_end['said'] = {k: v and v['what'] for k, v in (self.sentences(fx) or {}).items()}
-        return self.report(fx)
+        self.at_end['open'] = {it['id'] for it in closure.items(self.run, state='open')} if reports(self.cfg) else set()     # (reopen_report) what is open before the ledger's end
 
     def sentences(self, fx, after=False):
         """The scene's end: three things the stage says in ONE SENTENCE OF ITS OWN each, in an entry of the film's
@@ -3526,9 +3526,9 @@ class Reopen:
 
     # ------------------------------------------------------------ what stays open says what it would need (reopen_report)
     def report(self, fx):
-        """The scene's end, before the ledger is closed: every finding that stays open with an upstream reach gets
-        the record of the refusal (the item's `upstream`). The rows go into the film's delivery record when the
-        ledger's end has said what stays open (counted)."""
+        """The scene's end, AFTER the ledger's (upstream calls it): every finding that stays open with an upstream
+        reach gets the record of the refusal (the item's `upstream`). Its reason: the stage's own sentence where the
+        finding was open until that end, else the reason it was left with. A later start makes the same records."""
         self.rows = None
         if not reports(self.cfg):
             return None
@@ -3536,17 +3536,17 @@ class Reopen:
         gone = kinds(self.run, stale(self.run, pin)) if pin else dict(locks=[], finishes=[], other_tasks=[], sessions=[])
         going = sorted(Path(f['dir']).parents[1].name for f in ((fx or {}).get('shots') or {}).values() if f.get('dir'))
         ran = (self.run / 'stage' / '6-farm.json').is_file()
-        rows = []
+        rows, was = [], (getattr(self, 'at_end', None) or {}).get('open') or ()
         with closure.ledger(self.run) as d:
             mine = [it for it in d['items'] if it.get('state') in ('left', 'open') and reach_of(it)]
-            cost = estimate(self.run, self.cfg, going, sum(len(it.get('seats') or ()) or 2 for it in mine if reach_of(it) == 'data'))
+            cost = estimate(self.run, self.cfg, going, sum((len(it['seats']) if isinstance(it.get('seats'), (list, tuple)) else 0) or 2 for it in mine if reach_of(it) == 'data'))
             for it in mine:
                 reach, said = reach_of(it), it.get('open_reason') if isinstance(it.get('open_reason'), dict) else {}
                 names = said.get('needs') or (['set:' + it['owner'].split(':', 1)[1]] if str(it.get('owner')).startswith('package:') else [])
                 tried = it.get('reopen') if isinstance(it.get('reopen'), dict) else {}
                 same = tried.get('outcome') == UNCHANGED      # a kept round did not change what it shows: still there by the same bytes (a finding its seats had not found: nobody has said)
-                rec = dict(reach=reach, reason=(it.get('why') if it['state'] == 'left' else said.get('detail')) or (tried.get('says') if same else None) or 'not settled',
-                           needs=NEEDS[reach], names=names)
+                own, old = said.get('detail') or (tried.get('says') if same else None), (it.get('upstream') or {}).get('reason')      # the stage's own sentence; the reason an earlier start recorded
+                rec = dict(reach=reach, reason=(own if own and (it['id'] in was or own == old) else it.get('why') if it['state'] == 'left' else own) or 'not settled', needs=NEEDS[reach], names=names)
                 rec['class'] = said.get('class') or (('unverified' if tried.get('watch') else 'still') if same else 'upstream_refused' if it.get('reopen') else 'upstream_not_offered')
                 if reach == 'data':
                     rec.update(stale=dict(locks_that_go_on=going, locks=len(gone['locks']), finishes=len(gone['finishes']), other_tasks=len(gone['other_tasks']),
@@ -3561,10 +3561,10 @@ class Reopen:
 
     def counted(self, closed):
         """The scene's end, after the ledger's (sched.py; closed: what checks/closure.py `end` returned, None with
-        closure off): what stays open upstream is counted (upstream), and the stage's sentences, said before the
-        ledger's end (end), are read once more on the ledger as that end left it (sentences, after: the delivery
-        says what stands). The second reading is made in a scheduler that made the first, and whatever becomes
-        of the count."""
+        closure off): what stays open upstream is recorded and counted (upstream), and the stage's sentences, said
+        before the ledger's end (end), are read once more on the ledger as that end left it (sentences, after: the
+        delivery says what stands). The second reading is made in a scheduler that made the first, and whatever
+        becomes of the count."""
         try:
             return self.upstream(closed)
         finally:
@@ -3584,7 +3584,7 @@ class Reopen:
         import deliver
         if not reports(self.cfg):
             return None
-        rows = self.rows or []
+        rows = (self.report(self.at_end['fx']) if getattr(self, 'at_end', None) is not None else self.rows) or []     # the scene's end (end) was here: the records are made now
         named = {x.get('id') for x in ((closed or {}).get('left') or []) if isinstance(x, dict)}
         own = [r for r in rows if r['id'] not in named]
         what = '%d finding(s) need a change of a locked upstream result and stay open'

@@ -124,7 +124,7 @@ for n in list(range(1, 70)) + [96, 240, 1000]:
     for f in range(1, n + 1):
         a, z = motionsee.window_of(f, n)
         assert motiondraft.windows(n, [f], rows=1) == list(range(a, z + 1)), 'the look places another window around frame %d of %d than the strip: %r' % (f, n, (a, z))
-BASE_STRIP = 'fd9a36f751db48e0b76a4cc80c459e48990135a4ff979ebb2b713cb18d1260ad'      # kit/motiondraft.py of the base (layout/v0.1.0, 84f8122)
+BASE_STRIP = 'fd9a36f751db48e0b76a4cc80c459e48990135a4ff979ebb2b713cb18d1260ad'      # kit/motiondraft.py of v0.1.0, byte for byte
 assert hashlib.sha256((L.tree / 'kit/motiondraft.py').read_bytes()).hexdigest() == BASE_STRIP, \
     'kit/motiondraft.py is not the base\'s file: the strip that lanework/motionrank.py shows too is the owner\'s to change, and the look draws its own'
 print('1 ok: the keys are true or false; the look\'s window, pictures across, traces and columns are the strip\'s own; the strip\'s program is the base\'s file', flush=True)

@@ -4,7 +4,7 @@ The harness coordinates coding agents and Blender workers on a Slurm cluster or 
 
 **Research preview** · [Architecture](docs/ARCHITECTURE.md) · [Quick start](docs/QUICKSTART.md) · [Configuration](docs/CONFIG.md) · [Limitations](docs/LIMITATIONS.md)
 
-The [Slurm quick start](docs/QUICKSTART.md) uses both Codex and Claude Code. For a single machine, see [local scheduling](docs/BACKENDS.md) and [tested hardware](docs/HARDWARE.md). The [single-tool guide](docs/PERSONAL.md) describes an experimental workflow. Keep both tools enabled in this candidate.
+The [Slurm quick start](docs/QUICKSTART.md) uses both Codex and Claude Code. For a single machine, see [local scheduling](docs/BACKENDS.md) and [tested hardware](docs/HARDWARE.md). The [single-tool guide](docs/PERSONAL.md) describes an experimental workflow. Keep both tools enabled in this candidate. Leave `models` in the run configuration and `models.mode` in the site file unset. See the [known issues](CHANGELOG.md#known-issues).
 
 ## How a scene moves through the harness
 
@@ -56,6 +56,10 @@ Each run keeps its task journal, queues, stage records and outputs together on s
 | How can I check that motion follows the data? | [Motion checks](docs/PROOF.md) |
 | How do I review and reopen a shot? | [Intake](docs/INTAKE.md) and [review rounds](docs/REOPEN.md) |
 | Where is each part implemented? | [Program map](docs/MAP.md) |
+
+## Verification
+
+The full suite includes 642 tests. [Split the tests across CPU jobs](docs/QUICKSTART.md#3-run-the-cpu-checks) and check each log for `RESULT PASS`. See the [v0.2.0 release notes](docs/releases/v0.2.0.md) for coverage and known issues.
 
 ## License
 

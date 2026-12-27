@@ -172,7 +172,7 @@ name of the key, so that this help cannot hide a fault of a join. A key the site
    (pool/local.py): a tree that has it and whose reader lacks a key of the template fails here. The reason
    is shown there: the tree's own reader, asked with the template filled in, refuses it and says of each
    key it does not know that it is no site key. The reading of the page by its places, and the lines that
-   set ROOT, I and P again, are held on every tree."""
+   set ROOT, I and P again, are held on every tree. A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository. The line of the recorded run that this file compares carries the same id, as the record does."""
 import ast
 import base64
 import json
@@ -609,9 +609,11 @@ def no_record(made):
     return as_made
 
 
-# ---------------------------------------------------------------- 1. no choice: the lines of v0.1.0, and nothing else
+# ---------------------------------------------------------------- 1. no choice: the lines of v0.1.0 (the home's sentence in today's words), and nothing else
 def reference(inst, sitefile, runs, codex='ok', claude='ok'):
-    """The output of `check` at v0.1.0 for this stand-in machine, as one regular expression a line."""
+    """The output of `check` at v0.1.0 for this stand-in machine, as one regular expression a line. One sentence
+    is not the one of v0.1.0: what the home line says of 1 GB (the old words said a node stops taking sessions;
+    a node only writes an alarm, and it is this check that says NOT OK)."""
     digest = siteconf.Site(sitefile).digest
     q = re.escape
     want = [
@@ -619,7 +621,7 @@ def reference(inst, sitefile, runs, codex='ok', claude='ok'):
         q('ok     site file %s is the one recorded at init (digest %s)' % (sitefile, digest[:12])),
         r'ok     Codex login: access token valid for \d+\.\d more hours \(mkrun\.py wants 8\)' if codex == 'ok' else q('NOT OK Codex login cannot be read: ' + codex),
         r'ok     Claude login: valid for \d+ more minutes \(sessions that need longer wait behind a hold\)' if claude == 'ok' else q('NOT OK Claude login: cannot be read'),
-        r'ok     home: \d+\.\d GB free \(the nodes stop taking sessions under 1 GB\)',
+        r'ok     home: \d+\.\d GB free \(under 1 GB this check says NOT OK; a node that runs writes an alarm and goes on\)',
         q('ok     library of external material as the sandbox will see it: %s' % (root / 'c2v' / 'assets')),
         q('ok     Blender: %s' % (site_dir / 'made-blender' / 'blender')),
         q('ok     Codex CLI: %s' % (site_dir / 'made-codex')),
@@ -686,7 +688,7 @@ READS = 4 if hasattr(machine, 'SMI_LOAD') else 0
 assert seen.count('nvidia-smi') == 1 + READS and seen.count('bwrap') == 1 and seen.count('blender-bench') == 1, \
     'the driver is asked once for the cards%s, the benchmark is rendered once and the sandbox is started once\n%s' % (
         ' and %d times for what else is on them' % READS if READS else '', '\n'.join(seen))
-for theirs in ('access token valid', 'mkrun.py wants 8', 'Claude login', 'cannot be read', 'the nodes stop taking sessions'):
+for theirs in ('access token valid', 'mkrun.py wants 8', 'Claude login', 'cannot be read', 'this check says NOT OK'):
     assert theirs not in p.stdout, 'a sentence of the cluster path about a login or the home: %s\n%s' % (theirs, p.stdout)
 assert len(lines_of(p, 'ok     Codex CLI: ')) == 1, 'the program of the Codex CLI is said once\n' + p.stdout
 assert out[2] == 'note   backend local, models codex (the site file of this pool: %s; docs/PERSONAL.md)' % sitefile, out[:4]

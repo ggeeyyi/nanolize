@@ -520,7 +520,7 @@ LOADS = '''
 import sys
 sys.path.insert(0, sys.argv[1])
 if sys.argv[2] == 'reference':
-    import hashlib, json, os, shlex, sys          # the imports of siteconf.py at 84f8122
+    import hashlib, json, os, shlex, sys          # the imports of siteconf.py at v0.1.0
     from pathlib import Path
 else:
     import siteconf

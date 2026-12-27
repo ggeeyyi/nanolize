@@ -15,6 +15,8 @@ plan review that says "no reading yet"; an early phase of the proof ends while t
   RUN/advice/log.json              every note (source, stage, minute of the scene, the sessions that were running when
                                    it was written) and, when those sessions have ended, which of them named the note
                                    in their out/ADVICE.md
+  RUN/advice/log.json.unreadable-N a log.json that was there and could not be read as that record: kept as it was
+                                   found, under a number no kept file has, and never written over (log_of)
 
 Advice is advice: nothing waits for it, no session is stopped or started for it, and a session that does not
 mention a note has not failed. A note that reached a running session and that the session's hand-in does not
@@ -23,6 +25,7 @@ is never lost without a record. With the key off nothing here writes, mounts or 
 """
 import hashlib
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -60,11 +63,47 @@ def _write(path, obj):
     tmp.replace(path)
 
 
-def log_of(run):
-    d = _read(Path(run) / LOG, {})
-    d = d if isinstance(d, dict) else {}
-    d.setdefault('notes', [])
-    d.setdefault('sessions', {})
+def _aside(path):
+    """A file that could not be read is kept beside itself under a name no kept file has; returns that name."""
+    n = 1
+    while True:
+        kept = path.with_name('%s.unreadable-%d' % (path.name, n))
+        try:
+            os.link(path, kept)                          # refused where the name is taken: a kept file is never replaced
+            break
+        except FileExistsError:
+            n += 1
+    path.unlink()
+    return kept.name
+
+
+def log_of(run, say=None):
+    """The record of the notes, as every reader and every writer of it gets it. Only a missing file means that
+    nothing was recorded yet. A file that is there and is no such record (it cannot be read, it is no JSON object,
+    its `notes` are no list or its `sessions` no object) is never written over: it is kept beside (_aside), a new
+    record begins that names every file kept so (`unreadable`: the file, why it could not be read, the notes that
+    lay in the folder at that moment) and `say` gets one line. collect() makes each kept file an item."""
+    path = Path(run) / LOG
+    try:
+        d = json.loads(path.read_text())
+        why = None if isinstance(d, dict) and isinstance(d.setdefault('notes', []), list) and isinstance(d.setdefault('sessions', {}), dict) \
+            else 'it holds no record of notes and sessions'
+    except FileNotFoundError:
+        return dict(notes=[], sessions={})
+    except (OSError, ValueError) as e:
+        why = repr(e)[:200]
+    if why is None:
+        return d
+    pub = Path(run) / PUB
+    there = sorted(f.name for f in pub.glob('[0-9][0-9][0-9]_*.md')) if pub.is_dir() else []
+    kept = _aside(path)
+    older = sorted(f.name for f in path.parent.glob(path.name + '.unreadable-*') if f.name != kept)
+    d = dict(notes=[], sessions={}, unreadable=[dict(kept=k, why='the record that said why could not be read later itself', notes=None) for k in older]
+             + [dict(kept=kept, why=why, at=time.time(), notes=there)])
+    _write(path, d)
+    if say:
+        say('the record of the notes could not be read (%s): it is kept as advice/%s and a new record begins; which of the %d note(s) in the folder '
+            'it held, which sessions were at work and which of them named a note is not known' % (why, kept, len(there)))
     return d
 
 
@@ -76,7 +115,8 @@ def post(run, source, key, title, text, stage=None, minute=None, running=()):
     old = next((n for n in d['notes'] if n.get('source') == source and n.get('key') == key), None)
     if old:
         return old
-    n = len(d['notes']) + 1
+    lost = [f for u in d.get('unreadable') or [] if isinstance(u, dict) for f in u.get('notes') or []]
+    n = len(d['notes']) + 1 + max([0] + [int(f[:3]) for f in lost])    # after the notes of a record that could not be read: no file is replaced
     name = '%03d_%s.md' % (n, re.sub(r'[^A-Za-z0-9_]+', '_', str(source))[:40])
     body = '# %s\n\n%s\n' % (title, text.rstrip())
     (run / PUB).mkdir(parents=True, exist_ok=True)
@@ -129,18 +169,22 @@ class Advice:
         try:
             (self.run / PUB).mkdir(parents=True, exist_ok=True)
             kw['ro'] = list(kw.get('ro') or []) + ['%s:advice' % (self.run / PUB)]
+        except Exception as e:
+            self.log('the folder of notes was not shown to', name, repr(e)[:200])
+            return kw
+        try:
             if name:
-                d = log_of(self.run)
+                d = log_of(self.run, self.log)
                 if name not in d['sessions']:
                     d['sessions'][name] = dict(started=time.time(), stage=self.ns['NOW'].get('stage'), min=self.minute())
                     _write(self.run / LOG, d)
-        except Exception as e:
-            self.log('the folder of notes was not shown to', name, repr(e)[:200])
+        except Exception as e:                           # the folder is shown; no note is recorded as one that reached this session
+            self.log('the folder of notes was shown to', name, 'and the session was not written down as one a note can reach:', repr(e)[:200])
         return kw
 
     def running(self):
         """The production sessions that have started and not ended."""
-        d = log_of(self.run)
+        d = log_of(self.run, self.log)
         return [n for n in sorted(d['sessions']) if not (self.run / 'q' / 'done' / (n + '.json')).exists()]
 
     # ------------------------------------------------------------ what arrives
@@ -157,7 +201,7 @@ class Advice:
                 return None
             e = post(self.run, source, key, title, text, stage=self.ns['NOW'].get('stage'), minute=self.minute(), running=who)
             if later and not e.get('later'):
-                d = log_of(self.run)
+                d = log_of(self.run, self.log)
                 for n in d['notes']:
                     if n['n'] == e['n']:
                         n['later'] = True
@@ -247,12 +291,13 @@ class Advice:
     # ------------------------------------------------------------ what became of it
     def collect(self):
         """When the scene ends: which session named which note in its out/ADVICE.md; a note that reached a session
-        at work and is named by none of them becomes an item of the ledger. Returns the log."""
+        at work and is named by none of them becomes an item of the ledger, and so does every record that could not
+        be read and is kept beside (log_of). Returns the log."""
         if not self.on():
             return None
         try:
             run = self.run
-            d = log_of(run)
+            d = log_of(run, self.log)
             for e in d['notes']:
                 reach = list(e.get('running') or [])
                 if e.get('later'):                         # the sessions that started after the note was there
@@ -280,6 +325,16 @@ class Advice:
                                raised_by=[e['source']], station=dict(stage=e.get('stage'), min=e.get('min')),
                                left=('unexamined', 'the note reached the folder of %s at %s min and none of them names it in its hand-in'
                                      % (', '.join(e['reached']), e.get('min'))))
+            for u in d.get('unreadable') or []:
+                if not isinstance(u, dict) or not u.get('kept'):
+                    continue
+                there = u.get('notes')
+                intake.put(run, 'advice', None, 'record_' + str(u['kept']).rsplit('-', 1)[-1],
+                           'The record of the notes could not be read and a new one was begun: which notes it held, which sessions were at work and '
+                           'which of them named a note is not known', kind='advice', question='What did the record of the notes say',
+                           evidence=[str(LOG.with_name(u['kept']))] + [str(PUB / f) for f in there or []], raised_by=['advice'],
+                           left=('unexamined', 'it is kept as advice/%s (%s); the notes in the folder at that moment: %s'
+                                 % (u['kept'], u.get('why'), 'not recorded' if there is None else ', '.join(there) or 'none')))
             return d
         except Exception as e:
             self.log('what became of the notes was not read:', repr(e)[:300])

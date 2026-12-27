@@ -42,7 +42,7 @@ everything of the pool is as on v0.1.0, whatever its runs are.
    three tries and are reported failed before the sixth different task ends; with one session at a time and the
    longer waits between tries the hold never opens. An account that says so in words is held at the first
    session, whatever the number (parts 1 to 6).
-"""
+A message of this file that names a commit by its id names the tree its expectation was measured on: the internal id of the tree the public v0.1.0 was made from, which does not resolve in this repository."""
 import base64
 import json
 import os
