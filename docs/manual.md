@@ -291,7 +291,7 @@ This repository ships a native Antigravity plugin manifest ([.antigravity-plugin
 
    ```bash
    agy plugin install https://github.com/NVlabs/nanolize.git
-   agy plugin list        # nanolize (enabled, 1.1) ... 3 skills, 1 MCP server
+   agy plugin list        # nanolize (enabled, 1.2) ... 3 skills, 1 MCP server
    ```
 
 In an Antigravity CLI conversation started next to the target repository, type `/nanolize tqdm`, followed by the same options (`model=NAME`, `effort=LEVEL`, `agent=agy|codex|claude`, `unattended=on`, `performance=on`, `parallel=on`, `pair=on`, `account=NAME`, `partition=NAME`, `qos=NAME`, `gpu_partition=NAME`, `gpu_qos=NAME`, `public=on`, `scope=all`, `index=off`, `carry=auto`, `untested=keep`, `--cn`); `/nanolize stop` stops leftover runs, and `/nanolize-run` and `/simplify-code` are the other two skills. Started from Antigravity CLI, the job's runners default to `agent=agy`, which launches fresh isolated headless `agy` sessions through `nanolize.runners.agy_author`, `agy_controller`, and `agy_role` (default model `gemini-4-neon`, effort `xhigh`), each with an isolated temporary `HOME`, an access-token-only login copy, and a locked-down non-delegating agent profile (`inheritMcp: false`, `inheritCustomizations: false`). They use `bwrap` when available (or `"sandbox": "none"` when explicitly configured). To remove the global plugin, run `agy plugin uninstall nanolize`.
@@ -1298,8 +1298,8 @@ python scripts/sync_prompt_docs.py --check
 process (about 1.5 minutes instead of 25 on a 32-core machine); it accepts module, class and
 test names like `python -m unittest`. The serial command above stays the reference (and is what
 a manual `workflow_dispatch` run executes). Pull requests and pushes to `main` run the same tests
-as six shards, one job and one process each:
-`python scripts/ci_tests.py --shard K/6` loads the suite as that command does and runs its share
+as six shards across each runner's CPUs:
+`python scripts/ci_tests.py --shard K/6 --jobs auto` loads the suite as that command does and runs its share
 of the test classes; up to five tests that failed are run once more alone, and when they pass
 there the shard passes and names them as flaky in the job's summary. `tests/durations.json` only
 schedules the parallel run and the shards; refresh it with `--record`.
