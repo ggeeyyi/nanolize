@@ -9,6 +9,7 @@ node that takes tasks through the real queue and sandbox, is tools/drystart_job.
 runs inside a sandbox that hides the cluster's file system, the node's own sandbox cannot be started in it)."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -158,6 +159,8 @@ said = run(frozen / 'tools' / 'launch.sh', pool, 'check', ok=None)      # withou
 assert 'Traceback' not in said and verdict(said, 'install %s is the one frozen at init' % frozen) == 'ok', said
 assert verdict(said, 'run tide is pinned to this install') == 'ok' and verdict(said, 'Codex login') in ('ok', 'NOT OK'), said
 assert 'access_token' not in said and 'refresh' not in said, 'check prints no part of a login'
+home = [x for x in said.splitlines() if ' home: ' in x]         # the home line says what happens under 1 GB: this check says NOT OK, a node only writes an alarm
+assert len(home) == 1 and re.fullmatch(r'(ok    |NOT OK) home: \d+\.\d GB free \(under 1 GB this check says NOT OK; a node that runs writes an alarm and goes on\)', home[0]), said
 # a live pool runs from the install itself: a change of the install under it is found before any node is ordered
 said = run(launch, live, 'check', ok=None)
 assert verdict(said, 'is the one frozen at init') == 'NOT OK', 'the install changed since the init of the live pool\n' + said

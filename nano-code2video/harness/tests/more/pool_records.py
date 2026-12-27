@@ -117,6 +117,8 @@ sys.argv = ['agent.py', str(root), '10']
 ag = {'__file__': str(c2vtree.find('agent.py', tree)), '__name__': 'agent_head'}
 exec(compile((c2vtree.find('agent.py', tree)).read_text().split('signal.signal(signal.SIGTERM')[0], str(c2vtree.find('agent.py', tree)), 'exec'), ag)
 sys.argv = old
+ag['GPUS'] = []                                     # a node without GPUs, whatever node the test runs on: the GPU use of each process is part 6
+ag['on_gpu'].clear()
 ag['workers'][0] = dict(farm=farm, wid='w1')
 ag['workers'][1] = dict(farm=farm, wid='w2')
 ag['minute']()

@@ -16,7 +16,7 @@ Run the setup commands on the login node. Set `ROOT` to an absolute path on stor
 | Codex CLI, logged in | Author, judge and reviewer sessions. The site file sets the default model. Use the run options `--effort` and `--med-effort` to set reasoning effort. |
 | Claude Code, logged in | judges and reviewers of the second family, optional authors |
 | The asset library (its content is optional) | CC0 material, about 25 GB, used only by runs whose config says `assets`; `tools/library_fetch.py` fills it from Poly Haven and ambientCG. Its folder `ROOT/assets` must exist all the same; it may be empty (section 2) |
-| 1 GB free in the home folder | below that the nodes take no session |
+| 1 GB free in the home folder | Below 1 GB, `tools/launch.sh POOL check` reports `NOT OK` and exits with status 1. A running node logs an alarm and continues accepting sessions. |
 
 For the smoke test, the model logins and GPUs can wait. You still need a valid site configuration and
 the directory named by `tools.codex_package`, which the sandbox mounts. The CPU job requests 24 cores and
@@ -156,13 +156,10 @@ test and ends with the verdict, `RESULT PASS: ran N, passed N, failed 0, timed o
 for `RESULT PASS`. The results are kept in `ROOT/exp/v4ck/NAME-JOBID/`.
 
 Without a list the job takes every test of `tests/core/` and `tests/more/`, and **one job cannot finish them**.
-The script stops its loop after 3300 s (the job asks for 60 minutes), a single test may take up to 900 s, and
-the full suite can take more than seven hours in total. If the job reaches its limit before a verdict, the last
-line starts with `RESULT FAIL: the run ended with rc 124` and lists how many tests finished. To run the whole
-suite, split the test names across several jobs. The harness does not automate this step.
-
-Two tests, `pool_hold` and `pool_records`, expect a node on which no GPU is visible: they pass on a CPU node
-and fail on a node of a GPU partition.
+For v0.1.1, the suite is 484 tests. Split the test names across several jobs. The harness does not automate this step.
+Each job requests 60 minutes and stops its loop after 3,300 seconds. A single test can take up to 900 seconds.
+If a job reaches its limit before a verdict, the last line starts with `RESULT FAIL: the run ended with rc 124`
+and lists how many tests finished.
 
 **Dry start.** `tools/drystart_job.sh TREE [MINUTES] [CONFIG]` runs the real start path with stand-in sessions
 on one CPU node; its log ends with `DRY START PASS` or with what failed.

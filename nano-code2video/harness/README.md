@@ -53,6 +53,10 @@ Each run keeps its task journal, queues, stage records and outputs together on s
 | How can a camera or lighting change reuse a scene? | [Variants](docs/VARIANT.md) |
 | Where is each part implemented? | [Program map](docs/MAP.md) |
 
+## Verification
+
+The full suite includes 484 tests. [Split the tests across CPU jobs](docs/QUICKSTART.md#3-run-the-cpu-checks) and check each log for `RESULT PASS`. See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for coverage and known issues.
+
 ## License
 
 Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.

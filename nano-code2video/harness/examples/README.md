@@ -83,9 +83,9 @@ at `init`.
 ## What bounds the cost
 
 There is no budget in tokens or dollars inside the harness, and no limit on the whole wall time of a pool.
-Cost is bounded by counts and clocks, each of them hard:
+Use these settings to control resource use and monitor available space.
 
-| What is bounded | By | Where |
+| Resource | Limit or alert | Where |
 |---|---|---|
 | how many Codex sessions a run can ever start | the session homes of the run: `--hi N` (authors) and `--med N` (judges and reviewers) of `launch.sh POOL scene ... --hi N --med N`. A run that has none left waits for a person; it does not fail and takes no more | the launch line; `pool/morehomes.py` adds homes on purpose |
 | how many sessions a config asks for | `max_packages`, `max_shots`, `shot_cands`, `dp`, `surface`, `motion`, `hard_versions`, `sound_cands`, `sim_cands`, the judge counts (`look_judges`, `pair_judges`, `pilot_close_judges`, ...), `research`, `pilots`, `plan_review`, `closure_sessions` | the config ([docs/CONFIG.md](../docs/CONFIG.md)) |
@@ -93,7 +93,7 @@ Cost is bounded by counts and clocks, each of them hard:
 | how many nodes and GPUs the pool may hold | `--max-sess` (session jobs), `--max-farm` (farm jobs), `--farm-gpus` (GPUs for frames), `--max-cpu` (CPU nodes), `--max-gpus` (every GPU of the pool). These count every job the cluster may still hold | the options of `launch.sh POOL supply` |
 | GPU hours | the sum over the pool's jobs of GPUs x minutes; a job never lasts longer than the minutes of its kind (site file, `slurm.kinds`), and a node that has nothing left to do leaves by itself | supply options x site file |
 | GPU seconds per frame | `budget` (what a lock aims at by shot size), `res`, `frames_total`, `handle` | the config |
-| home space | a node takes no session when the home has less than 1 GB free (`PILOT_HOME_MIN_GB`) | environment of the node |
+| Home space | Below 1 GB free, `tools/launch.sh POOL check` reports `NOT OK`. Running nodes log a warning in `POOL/alarm.log` and keep accepting sessions. | `PILOT_HOME_MIN_GB` sets the node warning threshold. |
 | an account that refuses work (rate limit, spend cap, login ended) | a hold opens by itself, nothing more is ordered for the sessions that wait, and a small probe job asks again; a cap of the provider is never worked around | automatic; `launch.sh POOL pause` opens one by hand |
 
 Estimate token use from the number of sessions and the time allowed for each. For a single 10-second shot

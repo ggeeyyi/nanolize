@@ -104,7 +104,7 @@ except Exception as e:
 left = hold.claude_left()
 say(left is not None and left >= 60, 'Claude login: %s' % ('cannot be read' if left is None else 'valid for %.0f more minutes (sessions that need longer wait behind a hold)' % left))
 st = os.statvfs(site.home)
-say(st.f_bavail * st.f_frsize / 1e9 >= 1.0, 'home: %.1f GB free (the nodes stop taking sessions under 1 GB)' % (st.f_bavail * st.f_frsize / 1e9))
+say(st.f_bavail * st.f_frsize / 1e9 >= 1.0, 'home: %.1f GB free (under 1 GB this check says NOT OK; a node that runs writes an alarm and goes on)' % (st.f_bavail * st.f_frsize / 1e9))
 lib_dir = (inst / '..' / '..' / 'assets').resolve()
 say(lib_dir.is_dir(), 'library of external material as the sandbox will see it: %s' % lib_dir)
 for name, path in (('Blender', site.blender + '/blender'),

@@ -97,7 +97,8 @@ except RuntimeError as e:
     assert 'encoding failed' in str(e) and 'not the master that was meant' in str(e), e
 else:
     raise AssertionError('masters that failed their check passed')
-master.check = lambda ff_, path, *a, **k: dict(real(ff_, path, *a, **k), ok=False, problems=['x']) if '4k' in str(path) else real(ff_, path, *a, **k)
+# (the one master is picked by the file's name: the folders above it are named by chance and may hold "4k" too)
+master.check = lambda ff_, path, *a, **k: dict(real(ff_, path, *a, **k), ok=False, problems=['x']) if '4k' in Path(path).name else real(ff_, path, *a, **k)
 res, _ = f.make_cut(show, sc, ed)
 assert res['encode_failed'] == ['film_4k.mp4'] and 'sha256' not in res['files']['film_4k.mp4']      # film.main fails the stage on this list
 master.check = real

@@ -9,19 +9,23 @@ settings, file formats and prompts.
 
 ### v0.1.1
 
-Two optional compatibility settings are disabled by default.
+Two optional compatibility settings are disabled by default. See the [release notes](docs/releases/v0.1.1.md) for verification details.
 
 ### Added
 
-- `no_connectors` (config) and `models.no_connectors` (site file: the value for the runs made on that site whose
-  config does not name the key): with true, no Claude session of the run gets the claude.ai connectors of the
-  account its login belongs to. False, or named nowhere: nothing is set, as before. See
-  [docs/CONFIG.md](docs/CONFIG.md) and [docs/SITE.md](docs/SITE.md).
-- `compose_save_no_device` (config; reached only with `compose` on): with true, the tasks that save the assembled
-  set for the composition check say that they render nothing, and a call of the kit's device setup in the scene's
-  build code that finds no device there is a note beside the saved file, not the end of the save. False or absent:
-  the command is as it was. Whatever renders still stops without a device. See [docs/CONFIG.md](docs/CONFIG.md).
-- Regression tests cover both switches and the [CPU smoke example](examples/smoke/README.md).
+- Set `no_connectors` in the [run configuration](docs/CONFIG.md) or `models.no_connectors` in the [site file](docs/SITE.md) to keep account connectors out of Claude sessions. The run configuration overrides the site setting. Set it before launch. Tasks already assigned retain their connector state, and a film's setting takes precedence over `scene_cfg` and `graphic_cfg`.
+- Enable `compose_save_no_device` with `compose` to save an assembled scene for inspection on a worker without a CUDA device. In a save task, device setup then returns an empty list and writes a note beside the file. The composition check reads that note only when the option is on. Other tasks still require a device.
+- The suite is 484 tests. New coverage includes the two switches, the [CPU smoke example](examples/smoke/README.md) patch and its application, and the test counts in the documentation.
+
+### Changed
+
+- `tools/launch.sh POOL check` now explains the existing low-space behavior. With less than 1 GB free in the home directory, the check reports `NOT OK` and exits with status 1. A running node logs an alarm and continues accepting sessions.
+- `film_cut`, `fit_login`, `pool_hold` and `pool_records` now tolerate temporary directory names, clock changes and GPU visibility on the test host.
+
+### Known issues
+
+- If build code renders inside a save task without a CUDA device, it uses the CPU. Setting `C2V_NO_RENDER=1` manually when starting Blender can also change how missing devices are handled. The harness sets it only for save tasks with `compose_save_no_device` enabled.
+- One manual check with Claude Code 2.1.358 confirmed that `no_connectors` disabled the account's connectors. Full runs with real model sessions, the save option on a GPU node and resuming a v0.1.0 run remain unverified.
 
 ### v0.1.0 research preview
 

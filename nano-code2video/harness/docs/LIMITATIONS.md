@@ -2,7 +2,7 @@
 
 ## What "Research Preview" means
 
-Results can vary with identical settings, and photorealism is not guaranteed. Follow the [evaluation guidance](../README.md#evaluation) when comparing runs. Check [release verification](releases/v0.1.0.md#how-this-release-was-verified) for the scope of testing on the public layout.
+Results can vary with identical settings, and photorealism is not guaranteed. Follow the [evaluation guidance](../README.md#evaluation) when comparing runs. See the [v0.1.1 release notes](releases/v0.1.1.md) for the current verification scope.
 
 ## Scope
 
@@ -13,7 +13,7 @@ Results can vary with identical settings, and photorealism is not guaranteed. Fo
 | Storage | The login node and all workers need a consistent shared view of the pool directory. Delayed visibility can disrupt scheduling. |
 | Rendering | The tested setup used Blender 4.5.17 LTS, its bundled Python 3.11 and Cycles CUDA. The CPU fallback is for tests only. Other Blender versions, GPUs and clusters are unverified. |
 | Model access | The default workflow requires paid access to Codex CLI and Claude Code. Author settings can restrict authors to one family. Mixed judging still needs both. Open-weight models are untested. |
-| Installation and tests | Use a [standalone checkout](QUICKSTART.md#2-get-the-tree-and-describe-your-site). The harness has no installer or automatic test sharding. Split the suite across [CPU jobs](QUICKSTART.md#3-run-the-cpu-checks). |
+| Installation and tests | Use a [standalone checkout](QUICKSTART.md#2-get-the-tree-and-describe-your-site). The harness has no installer or automatic test sharding. Split the whole suite (484 tests) across [CPU jobs](QUICKSTART.md#3-run-the-cpu-checks). |
 
 ## Time and cost
 
@@ -71,5 +71,5 @@ The harness rejects `drivers/second.py` with `owner_rounds`, `redo.py --from 5-f
 ## Not proven for this release
 
 - End-to-end verification with real sessions is pending for the exact public preview. Multi-scene tests on this layout use stand-in sessions. Treat example timings and costs as estimates.
-- Run `pool_hold` and `pool_records` on nodes without visible GPUs. The earlier `launch_start` check failed on changed output. The default 900-second timeout can interrupt `real_restart`, which passed with a 2,400-second limit.
-- The [release checklist](releases/v0.1.0.md#how-this-release-was-verified) distinguishes local checks from the full cluster suite and smoke test.
+- The default 900-second timeout can interrupt `real_restart`, which passed with a 2,400-second limit.
+- The [v0.1.1 checklist](releases/v0.1.1.md#how-this-release-was-verified) distinguishes local checks from the full cluster suite and smoke test.
