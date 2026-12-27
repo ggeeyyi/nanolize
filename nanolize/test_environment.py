@@ -231,7 +231,9 @@ def _top_level_modules(root, project_name):
 # Python files a proposal reads, and looked for at the root and up to MANIFEST_DEPTH directories below it.
 _MANIFESTS = {"package.json": "node", "Cargo.toml": "rust", "go.mod": "go", "pom.xml": "java",
               "Package.swift": "swift", "project.pbxproj": "xcode",
+              ".terraform.lock.hcl": "terraform", "terragrunt.hcl": "terragrunt",
               "build.gradle": "java", "build.gradle.kts": "java", "CMakeLists.txt": "cmake"}
+_TERRAFORM_MODULE_ENTRY_FILES = ("versions.tf", "terraform.tf", "providers.tf", "main.tf")
 _NODE_LOCKS = (("pnpm", "pnpm-lock.yaml"), ("yarn", "yarn.lock"), ("npm", "package-lock.json"),
                ("npm", "npm-shrinkwrap.json"), ("bun", "bun.lockb"), ("bun", "bun.lock"))
 _NODE_VERSION_FILES = (".nvmrc", ".node-version")
@@ -357,13 +359,36 @@ def _other_ecosystems(root, names):
     that says so (``manifest``). A Node project also says how it is installed and tested (_node_project)."""
     from .repository import in_test_directory
 
-    manifests = sorted((name for name in names
-                        if Path(name).name in _MANIFESTS and len(Path(name).parts) <= MANIFEST_DEPTH + 1
-                        and not in_test_directory(name)),
-                       key=lambda name: (len(Path(name).parts), name))
+    candidates = [name for name in names
+                  if Path(name).name in _MANIFESTS and len(Path(name).parts) <= MANIFEST_DEPTH + 1
+                  and not in_test_directory(name)]
+    tf_locked_dirs = {Path(name).parent for name in candidates if _MANIFESTS[Path(name).name] == "terraform"}
+    tf_by_dir = {}
+    for name in names:
+        p = Path(name)
+        low_n = p.name.lower()
+        is_tf_entry = p.suffix.lower() in (".tf", ".tofu") or (
+            low_n.endswith((".tf.json", ".tofu.json"))
+            and not low_n.endswith((".tftest.json", ".tofutest.json", ".tfvars.json"))
+        )
+        if (is_tf_entry and len(p.parts) <= MANIFEST_DEPTH + 1
+                and p.parent not in tf_locked_dirs and not in_test_directory(name)):
+            tf_by_dir.setdefault(p.parent, []).append(name)
+    tf_entries = {}
+    for directory, tf_files in tf_by_dir.items():
+        ranked = sorted(
+            tf_files,
+            key=lambda n: (_TERRAFORM_MODULE_ENTRY_FILES.index(Path(n).name)
+                           if Path(n).name in _TERRAFORM_MODULE_ENTRY_FILES
+                           else len(_TERRAFORM_MODULE_ENTRY_FILES), n),
+        )
+        tf_entries[ranked[0]] = "terraform"
+
+    manifests = sorted([*candidates, *tf_entries], key=lambda name: (len(Path(name).parts), name))
     found = []
     for manifest in manifests[:MAX_ECOSYSTEMS]:
-        entry = {"name": _MANIFESTS[Path(manifest).name], "manifest": manifest}
+        kind = _MANIFESTS.get(Path(manifest).name) or tf_entries[manifest]
+        entry = {"name": kind, "manifest": manifest}
         if entry["name"] == "node":
             above = next((other for other in found if other["name"] == "node" and other.get("workspaces")
                           and Path(manifest).parent.is_relative_to(Path(other["manifest"]).parent)), None)
@@ -386,8 +411,9 @@ PREPARE_NODE = ("Call prepare_test_environment with ecosystem=\"node\", an outpu
                 "(node.environment says from what). Nothing is reviewed or added for it: what it holds is what "
                 "the lock file names. Its receipt holds the checks for the manifest (capability_manifest), and "
                 "node.installation the steps that install the package.")
-GIT_DEPENDENCIES = (" The project fetches a dependency from Git (node.environment.git_dependencies): the call "
-                    "also needs git_dependencies=true, which lets such a package run its own prepare script.")
+GIT_DEPENDENCIES = (" The Node project has Git dependencies (node.environment.git_dependencies or "
+                    "node.environment.git_lock_entries). Only set git_dependencies=true with approval to run "
+                    "their prepare scripts.")
 NODE_REFUSED = ("No environment can be prepared: the project holds no Python source, and no Node environment can "
                 "be made from the Node project at its root (node.refused says why). Until that is resolved its "
                 "checks are the ones the host declares in the manifest, with a preparation recipe that installs "
@@ -408,14 +434,16 @@ def _next_step(no_python, node, names):
     told why none can be made (NODE_REFUSED), or, without a Node project at its root, that nothing
     is prepared (NOTHING_TO_PREPARE). Before, every project read Python's step."""
     from . import ecosystems
-    possible = node is not None and node.get("environment") is not None
-    if not no_python:
-        return PREPARE_PYTHON + (ALSO_NODE if possible and ecosystems.has_source(names, "node") else "")
+    environment = node.get("environment") if node is not None else None
+    if not no_python and (environment is None or not ecosystems.has_source(names, "node")):
+        return PREPARE_PYTHON
     if node is None:
         return NOTHING_TO_PREPARE
-    if not possible:
+    if environment is None:
         return NODE_REFUSED
-    return PREPARE_NODE + (GIT_DEPENDENCIES if node["environment"].get("git_dependencies") else "")
+    step = PREPARE_NODE if no_python else PREPARE_PYTHON + ALSO_NODE
+    needs_git = environment.get("git_dependencies") or environment.get("git_lock_entries")
+    return step + (GIT_DEPENDENCIES if needs_git else "")
 
 
 def propose_test_environment(path):
