@@ -20,6 +20,7 @@ sys.path.insert(0, str(HERE))
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 import evidence
 import lib  # noqa: E402
+import onemodel  # noqa: E402
 from lib import C, KIT, JUDGE, log, read_json, compiles, fill, cut, new_session, submit, wait, code_task, judge, judged, stage, daily, votes_for  # noqa: E402
 
 RUN = Path(sys.argv[1]).resolve()
@@ -154,6 +155,7 @@ def stage_judge(lk):
     for nm, _, _, _, model, flip, info in ask:
         ans = got.get(nm) or {}
         res['items'].append(dict(judge=nm, model=model, flip=flip, info=info, answer=ans))
+        onemodel.tools(res['items'][-1])            # a one-model run: the row says which tool sat on its seat (nothing otherwise)
     for a, b in CFG['compare']:
         e = {}
         for who in ('all', 'codex', 'claude'):

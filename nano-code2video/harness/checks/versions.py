@@ -11,6 +11,7 @@ import string
 
 import evidence
 import lib
+import onemodel
 
 # With the usual two families this is at most three primary authors per package. At the default
 # 14 packages that adds at most 28 to the measured 43 production homes of one pass (mkrun.py).
@@ -46,6 +47,8 @@ def authors(cfg):
 
 def judges(cfg):
     """Both orders in each family that can judge. With no Codex there is just one family."""
+    if onemodel.mode():                             # a one-model run keeps the two seat groups by their names, as two panels of the one
+        return ['codex', 'claude'] if cfg['fable'] else ['codex']      # model: as many seats and controls as a run of both models (send() seats them)
     return list(dict.fromkeys(lib.seat(m) for m in (['codex', 'claude'] if cfg['fable'] else ['codex'])))
 
 
@@ -126,6 +129,7 @@ def start(ns, marked, r2, records, rows):
             continue
         rec, pkg = records[nm], marked[pid]
         row = rows.setdefault(pid, {})[tag] = dict(session=nm, model=model, rc=rec.get('rc'), usable=False)
+        lib.sat_by(row, model, author=True)             # a run of one tool: `model` names the seat, `tool` says which tool wrote
         if rec.get('deadline'):
             row.update(deadline=rec['deadline'], end=rec['end'])
             if 'handed' in rec:
@@ -239,6 +243,10 @@ def ask(ns, pid, pkg, rows, pics, seats):
     def send(key, index, model, a, b, flip=False):
         name = 'hj_%s_%s_%d' % (pid.lower(), key, index)
         pictures = bundle(b if flip else a, 'LEFT') + bundle(a if flip else b, 'RIGHT')
+        if onemodel.mode():                         # a one-model run: `model` is the name of a panel, and lib.seat says who sits on it.
+            lib._ask(name, prompt, pictures, SCHEMA, ns['CFG']['judge_min'], lib.seat(model))      # Asked as below, for the reason below
+            seats.append((name, prompt, pictures, SCHEMA, model))
+            return onemodel.tools(dict(judge=name, model=model, flip=flip))
         # These controls must reach real judges. judge() would manufacture a tie for the identical pair
         # and add random report-only twins for some of the other seats. Both would spoil the experiment.
         lib._ask(name, prompt, pictures, SCHEMA, ns['CFG']['judge_min'], model)
@@ -298,6 +306,7 @@ def decide(vote, got):
         vote.update(outcome='missing_control', why='a control was not answered')
     elif any(p['outcome'] == 'no_ballot' for p in vote['pairs']):
         vote.update(outcome='no_ballot', why='a pair had no family with answers in both orders')
+        vote['why'] = onemodel.words(vote['why'])   # (a one-model run: no panel of its judges)
     else:
         win = max(score, key=score.get)              # tags in order, the first stays on equal scores
         vote.update(outcome='vote', winner=win, why='most wins less losses, in version order on a tie')

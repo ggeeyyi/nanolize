@@ -16,6 +16,14 @@ OUT=$(readlink -m "${1:-$(dirname "$TREE")/smoke}")
 . "$TREE/examples/site.sh" "$TREE"
 [ -z "$(git -C "$TREE" status --porcelain)" ] || { echo "the checkout has uncommitted changes: commit them or move them aside first (a pool is made from a commit)"; git -C "$TREE" status --porcelain | head; exit 1; }
 mkdir -p "$OUT"
+if [ "${SITE_BACKEND:-slurm}" != slurm ]; then    # no scheduler: the same job as a job of this machine (pool/backend.py)
+  JOB=$(python3 -B "$TREE/pool/supply.py" "$OUT" job submit --parsable -J c2v-minimal-dry -o "$OUT/minimal-dry-%j.out" \
+        "$TREE/examples/smoke/job.sh" "$TREE" "$OUT" examples/minimal/minimal.json 45 minimal-dry)
+  echo "started job $JOB on this machine"
+  echo "watch:   tail -f $OUT/minimal-dry-$JOB.out      (the last line is SMOKE PASS or SMOKE FAIL)"
+  echo "stop:    python3 $TREE/pool/supply.py $OUT job cancel $JOB"
+  exit 0
+fi
 JOB=$(sbatch --parsable -A "$SITE_ACCOUNT" -p "$SITE_GPU_PARTITIONS" --gres=gpu:1 -J c2v-minimal-dry -o "$OUT/minimal-dry-%j.out" \
       "$TREE/examples/smoke/job.sh" "$TREE" "$OUT" examples/minimal/minimal.json 45 minimal-dry)
 echo "submitted job $JOB to $SITE_GPU_PARTITIONS (1 GPU)"

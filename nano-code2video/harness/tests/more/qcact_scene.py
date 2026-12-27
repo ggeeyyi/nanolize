@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(sys.argv[1]).resolve() / 'tests' / 'core'))
 from fixture import *      # noqa: E402,F401,F403  (a private run: lib.C.RUN, run, write, record, execute, root, tree, ff)
 
 import numpy as np   # noqa: E402
+import closing       # noqa: E402
 import evidence      # noqa: E402
 import qcact         # noqa: E402
 import qcheck        # noqa: E402
@@ -450,6 +451,83 @@ r = lib.read_json(run / 'stage' / '6b-qc.json')
 assert asked == [] and r['judge']['asked'] == 0 and r['judge']['not_asked'] == ['S1 flash'] and len(r['unexplained']) == 2, r['judge']
 assert not (run / 'failed.flag').exists() and not (run / 'blocked.json').exists()
 print('seat: one question for a shot and kind, planned / fault / no answer each written down, none asked beyond the bound')
+
+# ---------------------------------------------------------------- 5b. the seat and the closing standard
+# One question for a shot and kind, and the answer is taken for every finding of that shot and kind. With the closing standard on (config
+# closure_standard) the ledger's item of a finding the seat was NOT shown names the finding the answer was given about (`proxy`), and closing.py
+# calls it that; the item of the finding it was shown carries null. With the key off no such word is written anywhere. (Through Scene.farm(): the
+# kit's check, the seat, the items, the ledger's own writer.) Two ways to the seat: `qc_act` report, where the stage renders nothing again; and `qc_act`
+# act with `film_look` set, where the stage would render a one-frame flash again before it asks and does not, because the farm's pictures may carry the look
+# (again() leaves them): there too both flashes reach the seat as the farm made them, and one question is asked for the two.
+# The stage's record says what its ledger says: `not_shown` of its `judge` counts and names the finding the seat answered for without being shown it, and
+# the same list reaches the note of the scene's check (RUN/qc/scene.json) and the film stage's record (`qc.act` of stage/7-film.json); the log says it
+# in a sentence. With the key off the record, the two notes and the log say nothing of it.
+keep = {p: p.read_bytes() for p in (run / 'findings.json', farm / 'out' / '1027.png', farm / 'out' / '1027.json', run / 'q' / 'done' / 'qcj_f_S1_flash.json')}
+noted = {p: p.read_bytes() if p.exists() else None for p in (run / 'qc' / 'scene.json', run / 'stage' / '7-film.json')}
+seat_records = (run / 'tasks' / 'qcj_f_S1_flash.json', run / 'q' / 'done' / 'qcj_f_S1_flash.json')
+second = s1[26].copy()
+lift(second, (40, 80, 200, 260), 14)                  # S1 frame 27: a second flash that nothing plans
+write_frames([second], farm / 'out' / '%04d.png', 1027)
+write(farm / 'out' / '1027.json', dict(frame=1027, shot='S1', f=27, sha256=evidence.digest(farm / 'out' / '1027.png'), size=[W, H], blend_sha256=groups[0]['sha256']))
+for standard, mode in (('report', 'report'), ('report', 'act'), (None, 'report')):
+    redo('qc_scene', 'qc_scene2', 'qc_again')
+    (run / 'findings.json').unlink(missing_ok=True)
+    del asked[:]
+    answers.clear()
+    answers.update(qcj_f_S1_flash=dict(verdict='planned', reason='the lamp is lit by a match that flares'))
+    config(qc_act=mode, qc_wait_min=3, qc_judge=2, **({'film_look': 'warm'} if mode == 'act' else {}), **({'closure_standard': standard} if standard else {}))
+    qcheck.begin(run, farm, run / 'hand' / 'contracts.json', CFG, task=consumer, log=note)
+    del said[:]
+    read = QC.farm()
+    r = lib.read_json(run / 'stage' / '6b-qc.json')
+    assert [a[0] for a in asked] == ['qcj_f_S1_flash'] and r['judge']['asked'] == 1 and r['judge']['planned'] == 1, (asked, r['judge'])
+    assert r['explained']['by_rule'].get('seat') == 2, r['explained']        # the counts are the stage's as ever: both flashes are the seat's
+    told = [x for x in said if 'quality check of the scene, read:' in x]
+    n = qcheck.collect(run, CFG, log=note, **read)
+    if mode == 'act':                                 # the stage acts, and renders neither flash again before it asks: the look is set
+        assert {1015, 1027} <= set(r['again']['asked']) and r['again']['exchanged'] == [] and any('film_look is set' in x['why'] for x in r['left']), (r.get('again'), r['left'])
+    else:
+        assert 'again' not in r, r['again']
+    assert 'The check lists the same kind of thing at these other frames of the shot' in asked[0][1], asked[0][1]
+    book = {i['id']: i for i in lib.read_json(run / 'findings.json')['items']}
+    two = {k: book[k] for k in ('qc:S1:farm_flash_15-15', 'qc:S1:farm_flash_27-27')}
+    assert all((i['state'], i['by']) == ('explained', 'qcj_f_S1_flash') for i in two.values()), two
+    # The standard reads the run's own records of the seat that settled an item. The stand-in for lib.judge of section 5 starts no session and leaves
+    # no journal; the real one does, through lib.submit (common/lib.py: the task's record RUN/tasks/<name>.json, with the form a judging seat answers
+    # by, `schema` and `answer`, from lib._ask; the node writes the record of its end, RUN/q/done/<name>.json, with the task's question). First
+    # the run as the stand-in left it: nothing on record shows that the seat was ever started. Then with the records the scheduler leaves.
+    bare = {x['id']: x['kind'] for x in closing.classify(run) if x['id'] in two}
+    write(seat_records[0], dict(name='qcj_f_S1_flash', dir=str(run / 's' / 'qcj_f_S1_flash'), kind='codex', question='q:qcj_f_S1_flash', schema='schema.json', answer='answer.json'))
+    write(seat_records[1], dict(name='qcj_f_S1_flash', rc=0, kind='codex', question='q:qcj_f_S1_flash'))
+    kinds = {x['id']: x['kind'] for x in closing.classify(run) if x['id'] in two}
+    seat_records[0].unlink()                          # (the next pass asks the seat as section 5 did: a seat in the journal does not count against the bound)
+    frame = lambda k: k.rsplit('_', 1)[-1].split('-')[0]      # noqa: E731
+    if standard:
+        shown = next(k for k in two if 'FINDING: shot S1, frame %s: flash.' % frame(k) in asked[0][1])        # the finding the question was about
+        other = next(k for k in two if k != shown)
+        assert two[shown].get('proxy') is None and two[other]['proxy'].startswith('shot S1, frame %s: flash.' % frame(shown)), two
+        assert kinds == {shown: 'one_seat_look', other: 'proxy'} and bare == {shown: 'single_seat', other: 'proxy'}, (kinds, bare)
+        rows = r['judge']['not_shown']
+        assert len(rows) == 1 and {k: v for k, v in rows[0].items() if k != 'id'} == dict(
+            shot='S1', frames=two[other]['frames'], kind='flash', seat='qcj_f_S1_flash', verdict='planned', of=two[other]['proxy']) and rows[0]['id'], (
+            'the stage\'s record counts both flashes as explained by the seat and does not say that the seat saw one of them', r['judge'])
+        assert n['act']['judge']['not_shown'] == rows and lib.read_json(run / 'qc' / 'scene.json') == n and lib.read_json(run / 'stage' / '7-film.json')['qc'] == n, n['act']['judge']
+        assert len(told) == 1 and '1 was not shown to it' in told[0] and 'frame %s; qcj_f_S1_flash says planned of another' % frame(other) in told[0], told
+    else:
+        assert 'not_shown' not in r['judge'] and 'not_shown' not in json.dumps(n) and len(told) == 1 and 'not shown' not in told[0], (r['judge'], told)
+        assert all('proxy' not in i for i in book.values()), book
+        assert kinds == dict.fromkeys(two, 'one_seat_look') and bare == dict.fromkeys(two, 'single_seat'), (kinds, bare)      # (nobody reads it with the key off: what a reading of that ledger says)
+for p, b in keep.items():                             # the frames and the ledger as section 5 left them
+    p.write_bytes(b)
+for p, b in noted.items():                            # ... and the two notes of the scene's check
+    p.write_bytes(b) if b is not None else p.unlink(missing_ok=True)
+redo('qc_scene', 'qc_scene2', 'qc_again')
+del asked[:]
+answers.clear()
+config(qc_act='report', qc_wait_min=3, qc_judge=0)
+print('seat and closing standard: the item of a finding the seat was not shown names the finding its answer was given about (the stage reporting, and acting '
+      'with the film look set: nothing is rendered again first), and the stage\'s record, the two notes of the scene\'s check and the log count and name it; '
+      'with the key off, no such word')
 
 # ---------------------------------------------------------------- 6. the ledger after the frames were made again, and with closure.py
 write_frames([clean_15], farm / 'out' / '%04d.png', 1015)             # as after a redo of the farm: frame 1015 is another render, without the flash

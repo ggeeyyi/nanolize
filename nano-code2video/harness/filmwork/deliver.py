@@ -42,6 +42,15 @@ its own folder). It records failures, repairs and measured stages, including the
     master_request    identity of the sound and delivery policy at the start of a measured stage
     scenes    (a film) {scene run: its lacks}
     preflight (when requested) the checks waived at launch, apart from the losses
+    samples_reached  (a run of the backend `local`, only when frames were ended by their time limit)
+              {frame_seconds, factor, measured_free, frames, frames_with_count, ended_by_time_limit, least,
+              with_another_program, rendered_twice, made_good, lost, ground, by_shot, note}: what the frames
+              reached of the samples they asked for (sched.py farm_samples). A fact: the reference card ends frames
+              by their limit too. A loss only when `lacks.samples` says so ({what, why, frames, least, ground}:
+              the frames that are measured to have less than the reference card gives)
+    returned  (a run of the backend `local`, only when it happened) {tasks, names, returns, seconds, left, past, most}:
+              the tasks that were started again with their whole clock after their worker went, and in `past` those
+              that came back with only the time they had left, with the seconds not given back (node/hold.py gone)
 
 report.py copies it into report.json and names it in its first lines; poolreport.py names it per run.
 
@@ -62,6 +71,7 @@ from pathlib import Path
 
 import runnames
 import lib
+import onemodel
 
 TAIL = 300                                           # characters of a task's last words that are kept
 VERSION = 1
@@ -131,12 +141,37 @@ def have(key, where=None):
         _save(r, where)
 
 
+def block(key, obj, where=None):
+    """A block of its own in the record, written whole by the module that owns it (`late`: what the rounds after the
+    farm did, late.py). Writing the same again changes nothing."""
+    r = read(where)
+    if r.get(str(key)) != obj:
+        r[str(key)] = obj
+        _save(r, where)
+
+
 def told(key, what=None, why=None, where=None, **more):
     """lack and have in one call, for a module that looks at its own state at the scene's end: with a sentence the
     loss is written (again: it replaces), without one it is taken back. Returns the row, or None."""
     if what:
         return lack(key, what, why, where, **more)
     return have(key, where)
+
+
+def fact(key, value, where=None):
+    """Something the record says of the making of the scene that is no loss: kept under a key of its own, replaced
+    when it is said again, taken out with the value None. (The backend `local`: `returned`, the tasks that were
+    started again with their whole clock after their worker went; `samples_reached`, the frames that their time
+    limit ended.)"""
+    r = read(where)
+    if value is None:
+        if key in r:
+            del r[key]
+            _save(r, where)
+    elif r.get(key) != value:
+        r[key] = value
+        _save(r, where)
+    return value
 
 
 def retries(cfg):
@@ -1026,6 +1061,18 @@ def last(rc, log=None, where=None, scenes=(), what='scene'):
             if (r.get('scenes') or {}) != theirs:    # (a scene made good since the last cut: its sentences go)
                 r['scenes'] = theirs
                 _save(r, where)
+        run = folder(where).parent
+        mark = dict(onemodel.stamp(run))            # the stamp the run was made with ({} for slurm and both: nothing is added or said)
+        if mark:                                    # the record says which backend and models made the run, and a one-model run says
+            cfg = _read(run / 'config.json') or {}  # who judged and which control twins were not asked, in the record and in the last lines
+            mark.update(onemodel.mark(cfg, run), **onemodel.controls(run))
+            r = read(where)
+            if any(r.get(k) != v for k, v in mark.items()):
+                r.update(mark)
+                _save(r, where)
+            for line in (onemodel.line(cfg, run), onemodel.controls_line(run)):
+                if line:
+                    log(line)
         if said:
             text = '; '.join('(%d) %s' % (i, s) for i, s in enumerate(said, 1))
             log('THIS %s LACKS %d THING%s IT WAS ASKED TO CARRY: %s. See %s' % (what.upper(), len(said), '' if len(said) == 1 else 'S', text,

@@ -159,6 +159,8 @@ def snapshot(scene, tmp, dest, version, by):
         inputs[n] = release.file_id(tmp / n)
     # take.plan reads the contract through C.RUN. Log any refusal on this copy, never on the parent.
     lib.C.RUN, lib.C.CFG, lib.C.T0 = tmp, scene.CFG, started
+    lib.own_stamp()                                 # the models mode of the run this process works on from here: its stamp, read once; the seam is bound by it (lib.bind)
+    lib.stamp_bound()                               # a run that is bound by hand is held to its stamp as a start holds it (lib.stamp_held): a run whose stamp is gone, is another one or was laid in later goes no further here
     contract = evidence.read(tmp / 'hand/contracts.json')
     evidence.require(contract == evidence.read(tmp / 'set/contracts.json'), 'set and hand disagree on the contract')
     shots = contract['shots']
@@ -246,10 +248,12 @@ def make(a):
         text, _ = lookfarm._look_text(lookfarm.spec(cfg), run)
         if text is not None:
             cfg['film_look'] = json.loads(text)
+    cfg.update(lib.like_parent(run))               # the models mode the scene was made in, where it has a stamp ({} otherwise): the new run is made in it
     tmp = Path(tempfile.mkdtemp(prefix='.' + a.name + '-', dir=run.parent))
     try:
         cmd = [sys.executable, str(c2vtree.find('mkrun.py')), run.parent, tmp.name, '--hold', '--config', json.dumps(cfg)]
         subprocess.run(cmd + (['--no-auth'] if a.no_auth else []), check=True, stdout=subprocess.DEVNULL)
+        lib.same_stamp(run, tmp, dest)              # the stamp mkrun.py wrote is the scene's own, and a run with a stamp takes no name runs.txt holds, or this ends here with one line
         if cfg.get('pool') == 'ult':                # use the normal author allowance for the requested pool
             homes.grant(tmp, 'ult', homes.left(tmp, 'hi'))
         version = a.version.removeprefix('lock_')

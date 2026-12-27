@@ -50,6 +50,8 @@ p.add_argument('--farm', type=Path, required=True)
 p.add_argument('--wid', required=True)
 p.add_argument('--deadline', type=float, required=True)
 p.add_argument('--idle', type=float, default=25, help='seconds without work before the process ends')
+p.add_argument('--local', action='store_true', help='the worker of one local machine started this process: it renders only for a run whose '
+                                                    'stamp says `local` (node/agent.py gives the word; a cluster never does)')
 A = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 NODE, GPU, JOB = socket.gethostname(), os.environ.get('CUDA_VISIBLE_DEVICES', '?'), os.environ.get('SLURM_JOB_ID', '0')
@@ -74,6 +76,160 @@ LOOK = PLAN.get('look_after', False) if EARLY else lookfarm.worker_on(A.farm)
 
 def log(*a):
     print(time.strftime('%H:%M:%S'), 'FARM', A.wid, *a, flush=True)
+
+
+# ---------------------------------------------------------------- one local machine (the backend `local`)
+# Nothing of this block runs on a cluster. On one machine the record of a frame also says what the frame reached of
+# the samples it asked for, the seconds it was allowed, the card, and how many other compute programs were on the
+# card; and a card that ran out of memory is the reason the worker ends with, in words and numbers, never a black
+# picture or an error without a word. The frame is never rendered smaller, with fewer samples or on another
+# device to get past it. A frame is rendered a second time in one case only (again()).
+# ONE: the run of this farm was made on one local machine. Its stamp says so (RUN/stamp.json, siteconf.made); no
+# site file and no variable of the environment is asked, and a run without a stamp is a run of a cluster. A
+# stamp.json that is no stamp ends the worker before it takes a frame: one line ("stamp mismatch for RUN: ...") and
+# the exit code 78, as the scheduler of such a run ends.
+import siteconf  # noqa: E402
+ONE = False                                         # until main() has asked (local_start): nothing asks for the stamp while this file is loaded
+
+
+def local_start():
+    """The first thing main() does: is this the farm of a run of one local machine (ONE)? None, or the one line that
+    ends the worker when RUN/stamp.json is no stamp. For a local run the names of this block are made here, as
+    names of the module: the card's memory before this worker put anything on it, the facts of the machine, and
+    hear, heard, others, again, short. For every other run nothing of the block is made."""
+    global ONE, MEM, AGAIN, FACTS, SECONDS, BUSY_THEN, ctypes, subprocess, machine, card_memory, hear, heard, others, again, short
+    try:
+        ONE = siteconf.made(A.farm.parent).get('backend') == 'local'
+    except ValueError as exc:
+        return 'stamp mismatch for %s: %s' % (A.farm.parent, exc)
+    if A.local and not ONE:                         # (the binding) started on one local machine, and the stamp of the run does not say `local` now
+        got, there = siteconf.made(A.farm.parent), siteconf.there(A.farm.parent)        # ({} is "no file" or "slurm and both": siteconf.there says which)
+        return ('stamp mismatch for %s: %s %s, and the worker of one local machine started this farm worker: no frame is rendered. To go on: put '
+                'the file back as the run was made (backend "local") and start the worker of this machine again'
+                % (A.farm.parent, A.farm.parent / siteconf.MADE,
+                   'says the backend "%s"' % got.get('backend', siteconf.BACKENDS[0]) if got or there else 'is not there'))
+    if not ONE:
+        return None
+    import ctypes
+    import subprocess
+    import machine  # noqa: E402
+
+    def card_memory():
+        """(MiB of the card, MiB in use on it now, by every program), or None when `nvidia-smi` does not say."""
+        try:
+            rows = subprocess.run(['nvidia-smi', '--query-gpu=uuid,memory.total,memory.used', '--format=csv,noheader,nounits'],
+                                  capture_output=True, text=True, timeout=30).stdout.splitlines()
+            for row in rows:
+                u, total, used = [x.strip() for x in row.split(',')]
+                if u == GPU or len(rows) == 1:
+                    return int(total), int(used)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        return None
+
+    MEM = card_memory()                             # before this worker has put anything on the card
+    AGAIN = 4.0                                     # the most the time limit of a second render is of the first's
+    try:
+        FACTS = machine.read(A.farm.parent) or {}   # the machine as the run was made on it (RUN/machine.json)
+    except SystemExit:
+        FACTS = {}
+    SECONDS = FACTS.get('frame_seconds')            # `local.frame_seconds`
+    # Was this worker's card in use by another program while the machine was measured (machine.free() said False)?
+    BUSY_THEN = any((g.get('bench') or {}).get('free') is False for g in FACTS.get('gpus') or []
+                    if g.get('uuid') == GPU or not GPU.startswith('GPU-'))
+
+    def hear():
+        """The beginning of a frame's render: what Blender writes from here on is kept (heard())."""
+        STATE['began'] = time.time()
+        return machine.Said().start()
+
+    def heard(said):
+        """The end of a frame's render: what Blender wrote meanwhile is kept for the record of the frame."""
+        try:
+            ctypes.CDLL(None).fflush(None)          # Blender writes its status lines from its own code
+        except Exception:
+            pass
+        STATE['said'] = said.stop()
+        STATE['try_s'] = time.time() - STATE.get('began', time.time())
+
+    def others():
+        """How many compute programs beside this one hold memory on the card of this worker. Asked right after a
+        render of this process: its own program is then one of those `nvidia-smi` lists, so the others are the
+        count less one. (A sandbox with its own process numbers sees every compute program of its card, each by a
+        number that is not the sandbox's own for it, so it cannot pick out its own: measured.) None when
+        `nvidia-smi` does not say, or lists nothing where this process must be.
+        Asked only after a render that keeps its session (`use_persistent_data`, every first render of a frame).
+        A second render (again()) has a session of its own; when it ends this process holds nothing on the card
+        and is not on the list, so the count less one would be one too low (measured in three jobs).
+        It is not asked then."""
+        try:
+            got = subprocess.run(machine.SMI_APPS, capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        rows = [x.split(',')[0].strip() for x in got.stdout.splitlines() if x.strip()] if got.returncode == 0 else []
+        mine = [u for u in rows if u == GPU] if GPU.startswith('GPU-') else rows
+        return len(mine) - 1 if mine else None
+
+    def again(sc, f, keys):
+        """After the first render of a frame: the one case in which a frame is rendered a second time.
+
+        The seconds of a frame are what a frame is given; the samples it asks for are the most it may take. The
+        reference card ends frames by their time limit too (kit/shotcheck.py), so a frame its limit ended is as
+        the film is on a cluster, as long as this card is as it was measured: such a frame is never rendered twice.
+        With `local.frame_seconds` "stretched" the card is known NOT to be as it was measured when it was in use by
+        another program while it was measured (BUSY_THEN), or when another compute program is on it now (others()).
+        A frame that its limit ended below its samples on such a card is rendered ONCE more, its limit multiplied
+        by what the frame itself showed: samples asked / samples reached and a tenth more, AGAIN times at most.
+        The second picture is the frame's, whatever it reached; the scheduler says a second end by the limit as a
+        loss of the film (sched.farm_samples). Returns what the first render was, for the record of the frame
+        (`first_try`), or None: no second render. STATE['others'] is what others() said after the FIRST render of
+        the frame, also when it was rendered twice: who else was on the card during a second render is not read
+        (see others()), and the record of such a frame says which reading it holds (`others_at`)."""
+        STATE['others'] = n = others()
+        limit, asked, got = float(sc.cycles.time_limit), int(sc.cycles.samples), machine.reached(STATE.get('said'))
+        ground = (['measure'] if BUSY_THEN else []) + (['program'] if n else [])
+        if SECONDS != 'stretched' or not ground or not got or got >= asked or limit <= 0 or STATE['try_s'] < limit:
+            return None
+        by = min(AGAIN, 1.1 * asked / got)
+        first = dict(samples_reached=got, time_limit_s=limit, try_s=STATE['try_s'], others=n, ground=ground, by=by, most=AGAIN)
+        log('frame', f, 'was ended by its limit of %.1f s with %d of %d samples, and the card is not as it was measured (%s): '
+            'rendered once more with a limit of %.1f s' % (limit, got, asked, ' and '.join(
+                dict(measure='it was in use by another program while it was measured',
+                     program='%s other compute program%s on it now' % (n, ' is' if n == 1 else 's are'))[x] for x in ground), limit * by))
+        if keys:
+            frames, stops = zip(*keys)
+            exposure = sc.view_settings.exposure
+            sc.view_settings.exposure = exposure + float(np.interp(f, frames, stops))
+        kept = sc.render.use_persistent_data
+        sc.cycles.time_limit = limit * by
+        sc.render.use_persistent_data = False       # a render session of its own: a kept session does not take a
+        sc.update_tag()                             # changed limit, and renders an unchanged scene in no time
+        said = hear()
+        try:
+            if 'FINISHED' not in bpy.ops.render.render(write_still=True):
+                raise RuntimeError('frame not rendered')
+        finally:
+            sc.cycles.time_limit = limit
+            sc.render.use_persistent_data = kept
+            sc.update_tag()
+            if keys:
+                sc.view_settings.exposure = exposure
+            heard(said)
+        return first
+
+    def short(text, fid=None):
+        """True when what the render said means that the card ran out of memory. Then that is written as the
+        reason this card ends its work on the farm with (FARM/bad, as a rejected frame is), with the size of the
+        card and what was free on it when this worker began: the scheduler stops and says so (sched.farm_refused)."""
+        text = '%s\n%s' % (text or '', STATE.get('said') or '')
+        if not machine.memory_short(text):
+            return False
+        mem = dict(machine.gpu_mem(MEM[0], (card_memory() or MEM)[1], free_mb=MEM[0] - MEM[1]), card=STATE.get('card')) if MEM else {}
+        line = [x.strip() for x in text.split('\n') if machine.memory_short(x)][-1][:300]
+        (A.farm / 'bad' / f'{NODE}-gpu{GPU}-{JOB}.json').write_text(json.dumps(dict(frame=fid, reason=machine.WORD, wid=A.wid, gpu_mem=mem, said=line)))
+        log('the GPU ran out of memory:', line, json.dumps(mem))
+        return True
+    return None
 
 
 def record(**kw):
@@ -112,6 +268,8 @@ def open_group(gi):
         from medium import play
         STATE['medium'] = play.farm(sc, play.worker_store(A.farm.parent))
     dev = cuda_setup.enable_cuda(sc)
+    if ONE:
+        STATE['card'] = ', '.join(dev)
     r = sc.render
     r.compositor_device = 'CPU'
     r.use_persistent_data = True
@@ -184,17 +342,27 @@ def render_frame(fid, load_s, gi=None, extra=None):
         frames, stops = zip(*keys)
         exposure = sc.view_settings.exposure
         sc.view_settings.exposure = exposure + float(np.interp(f, frames, stops))
+    said = hear() if ONE else None
     try:
         if 'FINISHED' not in bpy.ops.render.render(write_still=True):
             raise RuntimeError('frame not rendered')
     finally:
         if keys:
             sc.view_settings.exposure = exposure
+        if said:
+            heard(said)
+    first = again(sc, f, keys) if ONE else None     # (one machine: a second render, in the one case again() says)
     t1 = time.time()
     s = stats(tmp)
     bad = fault(s, STATE['size'], PLAN['groups'][gi], f)
     rec = dict(kind='frame', frame=fid, shot=PLAN['groups'][gi]['sid'], f=f, begin=t0, render_s=t1 - t0, load_s=load_s,
                samples=sc.cycles.samples, **s)
+    if ONE:                                         # what it reached of them, the seconds it was allowed, the card
+        rec.update(samples_reached=machine.reached(STATE.get('said')), time_limit_s=float(sc.cycles.time_limit), card=STATE.get('card'))
+        rec.update(try_s=STATE.get('try_s'), others=STATE.get('others'))       # the seconds of the render alone; who else was on the card
+        if first:                                   # rendered twice: these are the second render's, and the first is kept
+            rec.update(first_try=first, time_limit_s=first['time_limit_s'] * first['by'])
+            rec['others_at'] = 'first render'       # ... but `others` was read after the first render, and says so
     if extra is not None:
         rec['handle'] = True
         if not bad:
@@ -324,6 +492,10 @@ def extra_frames(chunk, load_s):
 
 
 def main():
+    said = local_start()                           # the backend `local`: is this a farm of one local machine (None on every other run)
+    if said:                                       # RUN/stamp.json is no stamp: the worker does not start, in one line
+        print(said, file=sys.stderr, flush=True)
+        return 78
     Q.requeue_own()
     idle_since = None
     while True:
@@ -374,6 +546,9 @@ def main():
                 log('not enough time left for frame', fid, ':', chunk.base, 'given back'); return 0
             bad = render_frame(fid, load_s, chunk.group)
             load_s = 0.0
+            if bad and ONE and short('', fid):      # the card ran out of memory: that is the reason, not the picture
+                Q.release(chunk)
+                return 3
             if bad:
                 Q.release(chunk)
                 (A.farm / 'bad' / f'{NODE}-gpu{GPU}-{JOB}.json').write_text(json.dumps(dict(frame=fid, reason=bad, wid=A.wid)))
@@ -387,6 +562,8 @@ try:
 except Exception:
     traceback.print_exc()
     rc = 4
+    if ONE and short(traceback.format_exc()):       # the card ran out of memory: said as that, and this card ends its work here
+        rc = 3
 log('exit', rc, 'frames', STATE['frames'])
 REC.close()
 sys.stdout.flush()

@@ -33,6 +33,7 @@ the run had when the line was written.
   hand      records.manual             something done by hand: stop, restart, redo, a hold opened or lifted
   block     gate.block                 a run stopped to wait (RUN/blocked.json): `stage`, `kind`, `reason`, `since`
   resume    gate.resume                its marker was taken away and it goes on: `stage`, `waited_s`
+  short     lib.short                  one local machine: a render did not fit the memory of its GPU (`task`, `gpu_mem`, `said`)
 
 Cost: one small append per event, no scheduler request. Growth is bounded: a line is at most a few hundred bytes,
 and when a file passes PILOT_EVENTS_MAX_MB (default 200) only stage, hold, hand, block and resume lines are still written.

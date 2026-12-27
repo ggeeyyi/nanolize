@@ -63,9 +63,9 @@ ASIDE = {'__pycache__', '.git'}
 ROOT_PROGRAMS = {'c2vtree.py', 'siteconf.py', 'sched.py',                                       # the two every program needs, the scheduler
                  'configref.py', 'gate.py', 'redo.py', 'records.py', 'report.py', 'poolreport.py', 'usage.py', 'restart.sh'}   # what an operator types
 PROGRAMS = set("""
-    adopt agent ask beats compare dnexp dnexp_job farmfit farmjanitor farmprice fileio film flow fq hero hold lanes lib lookfarm
-    masterpeak mkchome mkrun morehomes notify pilots profiles proofrun pworker realcheck refonly release relock relook relook_job
-    second supply take variant""".split())           # in a group folder and no library: started or named by its path (see above)
+    adopt agent ask beats compare deps dnexp dnexp_job farmfit farmjanitor farmprice fileio film flow fq hero hold lanes lib lookfarm
+    masterframes masterpeak mkchome mkrun morehomes notify pictureorigin pilots profiles proofrun pworker realcheck refonly release relock relook relook_job
+    second supply take truthrun variant""".split())           # in a group folder and no library: started or named by its path (see above)
 SANDBOX = {'fq', 'farmprice', 'farmfit', 'lookfarm', 'fileio'}      # also loaded where the install is not: ~/proof (box.sh), a task folder
 ELSEWHERE = {                                        # (file, module): an import that is carried out where another program has done the bootstrap, or none is needed
     ('kit/lockqueue.py', 'flow'): 'inside worker(), which runs in node/pworker.py: that program has imported c2vtree (3b)',

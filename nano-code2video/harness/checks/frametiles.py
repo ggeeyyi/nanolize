@@ -7,6 +7,7 @@ from pathlib import Path
 
 import ask
 import lib
+import onemodel
 import pilots
 from fileio import read_json as read, sha256_file, write_json_sorted as write
 
@@ -85,6 +86,7 @@ def check(run, cfg, shots, elected):
             name = 'tile_%s_%d' % (v['name'], i)
             dst = folder / (name + '.png')
             tile = dict(name=name, box=box, model=model)
+            onemodel.tools(tile)                    # a one-model run: the row says which tool sat on its seat (nothing otherwise)
             row['tiles'].append(tile)
             prompt = lib.fill((lib.JUDGE / 'TILE.md').read_text(), INTENT=s.get('intent', ''),
                               PLACE='This tile is %s from the top left of a %d x %d picture.' % (place(box), w, h))

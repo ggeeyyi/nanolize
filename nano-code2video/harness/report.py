@@ -26,7 +26,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 import usage  # noqa: E402  (the reader of the sessions' requests)
+import siteconf  # noqa: E402  (the stamp a run was made with: its backend and models mode)
 import closure  # noqa: E402  (the ledger of what the report-only checks found: config closure)
+import onemodel  # noqa: E402  (a one-model run: the report says who judged; nothing in a run of both models)
 
 TURNS = '--turns' in sys.argv[2:]
 RUN = Path(sys.argv[1]).resolve()
@@ -34,6 +36,13 @@ OUT = Path(sys.argv[sys.argv.index('--out') + 1]) if '--out' in sys.argv[2:-1] e
 
 
 from fileio import read_json_p as rj
+
+
+def reopened(run):
+    """config reopen_rounds: the versions that go on after the reopen stage, where a kept round made a lock again
+    (stage/5-reopen.json, `final`: the rows of the fix stage with those shots replaced). None for every other run."""
+    rec = rj(Path(run) / 'stage' / '5-reopen.json') or {}
+    return dict(shots=rec['final']) if rec.get('shots') and isinstance(rec.get('final'), dict) else None
 
 
 def role_of(name):
@@ -229,7 +238,7 @@ def main():
         cal.append(dict(id=r['id'], title=r['title'], brief_words=len(r['brief'].split()), kinds_asked=len(r['inventory']), asked=asked,
                         reported_built=built, module=(st.get('modules') or {}).get(r['id']), loaded=(lk.get('loaded') or {}).get(r['id']),
                         stats=pk.get(r['id'])))
-    fix = rj(RUN / 'stage' / '5-revise.json') or rj(RUN / 'stage' / '5b-look.json') or rj(RUN / 'stage' / '5-fix.json') or (rj(RUN / 'stage' / '1-solo.json', {}) or {}).get('final') or {}
+    fix = rj(RUN / 'stage' / '5-revise.json') or rj(RUN / 'stage' / '5b-look.json') or reopened(RUN) or rj(RUN / 'stage' / '5-fix.json') or (rj(RUN / 'stage' / '1-solo.json', {}) or {}).get('final') or {}
     shots = {}
     for sid, f in (fix.get('shots') or {}).items():
         shots[sid] = dict(version=f.get('version'), fix=f.get('fix'), fix_votes=f.get('fix_votes'), timing=f.get('timing'), finish=f.get('look'),
@@ -256,6 +265,10 @@ def main():
                    requests=sum(e.get('requests', 0) for e in rows), left_out=sum(e.get('left_out', 0) for e in rows),
                    compactions=sum(e.get('compactions', 0) for e in rows),
                    sessions_by_turns_only=sum(1 for e in rows if e['kind'] == 'codex' and e.get('source') == 'turns')))
+    try:                                            # the stamp the run was made with (`backend`, `models`): nothing for a run made by `slurm` and `both`
+        rep.update(siteconf.made(RUN))
+    except (ValueError, OSError) as exc:            # a stamp that cannot be read is said, never passed over as a run of both
+        rep['stamp_error'] = str(exc)[:300]
     versions = (rj(RUN / 'stage' / '4-shots.json', {}) or {}).get('versions')
     if versions:
         rep['versions'] = versions
@@ -265,9 +278,19 @@ def main():
     told = rj(RUN / 'film' / 'delivery.json')        # only a run in which a last step failed, was repaired or was measured has one
     if told:
         rep['delivery'] = told
+    lost = onemodel.unread(RUN, (st, lk, fix, rep['research'], rep['farm'], rep['film'], told))      # a report reads and does not end: {} unless the stamp of the run is no stamp, or not what these records say (the mode is then not known)
+    one = None if lost else onemodel.mode(RUN) and (rj(RUN / 'config.json', {}) or {})      # a one-model run: the report says who judged, in its record and before its numbers
+    if one is not None:
+        rep.update(onemodel.mark(one, RUN))
+        rep.update(onemodel.controls(RUN))
+    if lost:                                        # the mode is not known: the record says so and what the run's own records say, nothing derived;
+        rep.update(lost)                            # and no line printed from here on speaks of model families (the ledger's, a delivery record's)
+        sys.stdout = onemodel.Unsaid(sys.stdout)
     OUT.write_text(json.dumps(rep, indent=1))
     for line in delivery_lines(told):                # first: a film that lacks something says so before its numbers
         print(line)
+    if one is not None or lost:
+        print('\n'.join(x for x in ((onemodel.unread_line(lost),) if lost else (onemodel.line(one, RUN), onemodel.controls_line(RUN))) if x))
     timing = (rep['film'] or {}).get('time') or {}
     for sid, r in timing.get('shots', {}).items():
         c = r['coverage']
@@ -275,6 +298,8 @@ def main():
         for p in r.get('phases', []):
             print('   ', p['id'], 'f%d to f%d' % tuple(p['frames']), p['program'], 'judge', (p.get('judge') or {}).get('verdict', 'not observed'))
     print('stages (minutes):', {k: round(v['minutes'], 1) if v['minutes'] else None for k, v in stages.items()})
+    for line in usage.mode_lines(rep):              # a run with a stamp: its mode, and what its dollars mean (nothing for a run made by `slurm` and `both`)
+        print(line)
     print('peak concurrent model sessions:', peak, '| scheduler terms:', rep['terms'], '| home:', rep['home'], '| Claude cost $%.2f' % rep['claude_cost_usd'])
     print('%-18s %3s %8s %9s %9s %8s %6s %4s %5s' % ('role', 'n', 'minutes', 'input M', 'cached M', 'output k', 'cmds', 'bad', 'limit'))
     tot = dict(n=0, minutes=0, input=0, cached=0, output=0)

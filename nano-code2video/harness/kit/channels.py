@@ -43,6 +43,9 @@ before this one; 0 for the first shot and for a file that is not a shot of a sce
 A scene whose contract has the block `data` needs none of these calls: build.py binds every channel the contract
 binds (bind_shot) and the lock checks the result (lock). What the block may say: block().
 
+Who writes what as a file plays, read from the open file alone, nothing played: written() for every animated value,
+and second_writers() for what the channels of a contract lead (who writes such a value besides the binding).
+
 Command line (plain python with numpy, e.g. ~/blender/4.5/python/bin/python3.11):
     channels.py show [FOLDER]            what a data folder holds
     channels.py check [OUT]              OUT/contracts.json against OUT/data: says what a hand-over would refuse
@@ -1245,6 +1248,296 @@ def told(here, argv=None):
             print('BUILD data %s: THE LOCK WILL REFUSE THIS SHOT (data_match_ok): %s' % (e.get('id'), why))
         for name, why in sorted((d.get('errors') or {}).items()):
             print('BUILD data %s: %s FAILED: %s' % (e.get('id'), name, why))
+
+
+# ------------------------------------------------------------------ who writes what in a file (Blender)
+PLACE = ('location', 'rotation_euler', 'rotation_quaternion', 'rotation_axis_angle', 'scale')      # what a constraint or a rigid body overrides
+ITS_PLACE = 'its place'       # written(): the property under which stands what decides where a thing is after its own values were written
+
+
+def _datablocks():
+    """Every datablock of the open file, the node trees that live inside another one too."""
+    import bpy
+    for prop in bpy.data.bl_rna.properties:
+        if prop.type != 'COLLECTION':
+            continue
+        for idb in getattr(bpy.data, prop.identifier):
+            yield idb
+            tree = getattr(idb, 'node_tree', None)
+            if tree is not None and getattr(tree, 'is_embedded_data', False):
+                yield tree
+
+
+def _curves_of(idb):
+    """Everything that animates from a datablock: [(kind, F-curve)], kind 'curve' (its action, in its own slot),
+    'NLA strip' (the action of a strip, nested strips too) or 'driver'. Switched on or not."""
+    ad = getattr(idb, 'animation_data', None)
+    if ad is None:
+        return []
+
+    def bag(action, slot):
+        if action is None:
+            return []
+        if slot is None or not hasattr(action, 'layers'):
+            return list(action.fcurves)
+        return [fc for layer in action.layers for part in layer.strips for b in [part.channelbag(slot)] if b is not None for fc in b.fcurves]
+
+    def strips(some):
+        for st in some:
+            yield st
+            yield from strips(st.strips)
+
+    out = [('curve', fc) for fc in bag(ad.action, getattr(ad, 'action_slot', None))]
+    for track in ad.nla_tracks:
+        for st in strips(track.strips):
+            out += [('NLA strip', fc) for fc in bag(st.action, getattr(st, 'action_slot', None))]
+    return out + [('driver', fc) for fc in ad.drivers]
+
+
+def _same(thing):
+    """The same for one thing of the file however it was reached (None: not a thing a property can belong to)."""
+    try:
+        return (thing.as_pointer(), thing.bl_rna.identifier)
+    except AttributeError:
+        return None
+
+
+def _name(path):
+    """The property an animation path ends in, as written() names it: a custom property with double quotes."""
+    name = _split(path)[1]
+    return name.replace("'", '"') if name.startswith('[') else name
+
+
+def called(owner, path='', index=-1):
+    """A thing of the file, or a component of one of its properties, by name: 'Object "RIG_cart" location[0]'."""
+    idb = owner.id_data
+    text = '%s "%s"' % (idb.bl_rna.identifier, idb.name_full)
+    if owner != idb:
+        text += ' ' + owner.path_from_id()
+    return text + (' ' + path if path else '') + ('[%d]' % index if index >= 0 else '')
+
+
+def _into(idb, path):
+    """The datablock that a path which cannot be followed to its end leads into, as far as it can be followed from
+    its own datablock (None: nowhere)."""
+    cut = len(path)
+    while cut > 0:
+        cut = max(path.rfind('.', 0, cut), path.rfind('[', 0, cut))
+        if cut <= 0:
+            return None
+        try:
+            thing = idb.path_resolve(path[:cut])
+        except Exception:
+            continue
+        return getattr(thing, 'id_data', None)
+    return None
+
+
+def _above(thing):
+    """What a thing hangs on, nearest first: [(the thing above, how the one below hangs on it)]. A bone hangs on its
+    parent bone or else on its armature; an object on its parent, or on the bone of it that it is parented to."""
+    import bpy
+    out, o = [], thing
+    while True:
+        if isinstance(o, bpy.types.PoseBone):
+            step = (o.parent, 'its parent bone') if o.parent is not None else (o.id_data, 'its armature')
+        elif o.parent is None:
+            return out
+        elif o.parent_type == 'BONE' and getattr(o.parent, 'pose', None) is not None and o.parent_bone in o.parent.pose.bones:
+            step = (o.parent.pose.bones[o.parent_bone], 'parent_type BONE')
+        else:
+            step = (o.parent, 'parent_type ' + o.parent_type)
+        out.append(step)
+        o = step[0]
+
+
+def _writers():
+    """The one search of the open file for what writes a value as the file plays: a list of dict(kind, idb, path,
+    at, thing, prop, component, why, into, far, fc), in the order of the file. Nothing is played or changed.
+    An F-curve of an action, of an NLA strip, or a driver (kind 'curve', 'NLA strip', 'driver') of datablock `idb`:
+    `path` and `at` are its data path and array index; `thing`, `prop` and `component` say where the path ends when
+    it is followed from that datablock (component -1: a single number). Where the path cannot be followed, `thing`
+    is None, `into` the datablock it leads into as far as it goes (None: nowhere), and `why` says so; `why` also
+    says that a driver's expression runs Python. A constraint or a rigid body (kind 'constraint', 'rigid body') writes no
+    property: it decides where its thing is after the thing's own values were written, so its `prop` is ITS_PLACE;
+    an IK chain is listed for every bone it turns, `far` bones above the one that has the constraint."""
+    import bpy
+    out = []
+
+    def add(kind, idb, path, at=-1, thing=None, prop=None, component=-1, why='', into=None, far=0, fc=None):
+        out.append(dict(kind=kind, idb=idb, path=path, at=at, thing=thing, prop=prop, component=component, why=why, into=into, far=far, fc=fc))
+
+    for idb in _datablocks():
+        for kind, fc in _curves_of(idb):
+            path = fc.data_path
+            try:
+                head, prop, i = _split(path)
+                thing = idb.path_resolve(head) if head else idb
+                value = thing.path_resolve(prop)
+                if _same(thing) is None:
+                    raise ValueError(path)
+            except Exception:
+                add(kind, idb, path, fc.array_index, why='its path cannot be followed', into=_into(idb, path), fc=fc)
+                continue
+            wide = hasattr(value, '__len__') and not isinstance(value, str)
+            python = kind == 'driver' and fc.driver.type == 'SCRIPTED' and not fc.driver.is_simple_expression
+            add(kind, idb, path, fc.array_index, thing, _name(path), (fc.array_index if i is None else i) if wide else -1,
+                'its expression runs Python' if python else '', fc=fc)
+    for ob in bpy.data.objects:
+        for c in ob.constraints:
+            add('constraint', ob, 'constraints["%s"]' % c.name, thing=ob, prop=ITS_PLACE)
+        if ob.rigid_body is not None:
+            add('rigid body', ob, 'rigid_body', thing=ob, prop=ITS_PLACE)
+        for bone in ob.pose.bones if ob.pose is not None else ():
+            for c in bone.constraints:
+                path = bone.path_from_id() + '.constraints["%s"]' % c.name
+                add('constraint', ob, path, thing=bone, prop=ITS_PLACE)
+                if c.type in ('IK', 'SPLINE_IK'):    # a chain solved from this bone: it turns the bones of its chain after the curves have written
+                    far, b = 1, bone.parent
+                    while b is not None and (not c.chain_count or far < c.chain_count):
+                        add('constraint', ob, path, thing=b, prop=ITS_PLACE, far=far)
+                        far, b = far + 1, b.parent
+    return out
+
+
+def written():
+    """Who writes what as the open file plays, read from the file alone: {value: [writer]}. Nothing is played and
+    nothing is changed, so the answer does not hang on the load, the frame or the number of threads.
+
+    value  = (thing, property, component): the thing by name as called() gives it ('Object "RIG_cart"', 'Camera
+             "CAM_S1"', 'Object "RIG" pose.bones["jib"]'), the property as an animation path ends in it ('lens',
+             'location', '["power"]'), the component (-1: a single number).
+    writer = (kind, datablock, path, told): the datablock the writer belongs to, by name, and its path from there.
+      'curve', 'NLA strip', 'driver'   an F-curve of the datablock's action (in its own slot), of an action in one
+                                     of its NLA strips, or one of its drivers; the value is where the path ends
+                                     when it is followed from that datablock, through pointers too (a scene's
+                                     'camera.data.lens' is the lens of the camera data). Switched on or not.
+                                     A curve of a single number with an array index other than 0 has that index
+                                     after its path ('lens[1]'): it is not the curve that the kit binds.
+      'constraint', 'rigid body'     on an object or a pose bone, switched on or not; an IK chain for every bone
+                                     it turns. It writes no property: it decides where the thing is after the
+                                     thing's own values were written. Its value is (thing, ITS_PLACE, -1).
+    told False: what the writer writes cannot be told from the file. A path that cannot be followed to its end (its
+    value is then (the datablock it leads into as far as it goes, or else its own, None, the array index of the
+    curve)), and a driver whose expression runs Python (not a simple expression), under the value its path names.
+    One writer of a value, in the value's own datablock, is what an animated file normally has. Two writers of one
+    value are not a motion: Blender orders the animation of a datablock before what is computed from that
+    datablock, and nothing else, so which of the two a frame shows differs from load to load and with the number
+    of threads. second_writers() holds this list against what the channels of a contract lead.
+
+    What this search does not read (its limits):
+      - Python that runs from a handler or a text block of the file: the kit opens files with --disable-autoexec,
+        and what such code would write is not in the file's animation;
+      - a writer outside the open file: a script or a program that changes values while frames are rendered, a
+        linked file that is not there;
+      - a pointer that changes as the file plays: a path is followed once, through the pointers as they stand
+        when this is called (a camera that markers switch, a pointer that is itself animated or driven);
+      - caches and modifiers: a point cache, a simulation, a modifier or a node tree moves geometry and writes
+        no property; none is listed."""
+    out, first = {}, {}
+    for w in _writers():                             # by the thing itself: two paths that end at one value are two writers of it
+        thing = w['thing'] if w['thing'] is not None else w['into'] if w['into'] is not None else w['idb']
+        value = (_same(thing), w['prop'], w['component'] if w['thing'] is not None else w['at'])
+        first.setdefault(value, (thing, w))
+        odd = w['thing'] is not None and w['prop'] != ITS_PLACE and w['component'] < 0 < w['at']
+        out.setdefault(value, []).append((w['kind'], called(w['idb']), '%s[%d]' % (w['path'], w['at']) if odd else w['path'], not w['why']))
+
+    def named(value):
+        thing, w = first[value]
+        try:
+            return (called(thing),) + value[1:]
+        except ValueError:                           # a thing that has no path from its datablock: as its first writer's path names it
+            return (called(w['idb']) + ' ' + _split(w['path'])[0],) + value[1:]
+
+    return {named(value): writers for value, writers in out.items()}
+
+
+def second_writers(leads, watched=()):
+    """Who, besides the binding, writes a value that motion data leads, or moves the thing it leads: the search of
+    written() (_writers) held against the channels. Read from the open file; nothing is played or changed.
+
+    leads: [(owner, property, component or -1 for a single number, channel)], the components the channels are
+    keyed on (owner: an object, a pose bone, camera or light data, a shape key, a node socket: target()).
+    watched: other things of the file (objects, camera data: whatever a caller reads as the file plays) whose values
+    may be written from their own datablock only: a curve or a driver of another datablock that reaches a value of
+    one of them is listed too (channel None).
+    Returns a list of dict(kind, holder, path, index, channel, component, told, why):
+      'curve', 'NLA strip', 'driver'   an F-curve or a driver of datablock `holder` whose `path`, followed from
+                                     that datablock, ends at a led component. The binding is the curve of the
+                                     component in its own datablock's action under the component's own path (what
+                                     _find() finds); every other is listed, one that reaches the component by
+                                     another path of the same datablock too, and one more curve under the
+                                     binding's own path.
+      'constraint', 'rigid body'     on a thing whose location, rotation or scale a channel leads. Switched on or
+                                     not. For a led bone also an IK constraint of a bone below it whose chain
+                                     reaches it.
+      'parent'                       what a thing with a led place hangs on, up to the next thing above it that
+                                     data leads: not a writer (the data is then the thing's place on it); listed
+                                     so that a caller can hold it to something.
+    told False (`why` says it): what it writes cannot be told from the file. A curve or a driver whose path cannot
+    be followed, in a datablock that owns a led component or leading into one; a driver whose expression runs
+    Python (not a simple expression) in such a datablock or on such a thing.
+    The limits are those of written(): Python from a handler or a text block, a writer outside the file, a pointer
+    that changes as the file plays, caches and modifiers are not read."""
+    import bpy
+    led, ids, found, held, bound, place = {}, set(), [], set(), {}, {}
+    for owner, prop, index, channel in leads:
+        led.setdefault(_same(owner), []).append((_name(prop), int(index), channel, owner, _full(owner, prop)[1]))
+        ids.add(_same(owner.id_data))
+    watch = {_same(thing) for thing in watched if thing is not None}
+    placed = {_same(owner) for owner, prop, index, channel in leads if _name(prop) in PLACE}
+
+    def note(kind, holder, path, index, channel=None, component=None, told=True, why=''):
+        found.append(dict(kind=kind, holder=called(holder), path=path, index=index, channel=channel, component=component, told=told, why=why))
+
+    for w in _writers():
+        kind, idb, path, thing, prop, i = w['kind'], w['idb'], w['path'], w['thing'], w['prop'], w['component']
+        if prop == ITS_PLACE:
+            place.setdefault(_same(thing), []).append(w)
+            continue
+        if thing is None:
+            if _same(idb) in ids or _same(w['into']) in ids:
+                note(kind, idb, path, w['at'], told=False, why=w['why'])
+            continue
+        key, hit = _same(thing), False
+        for name, at, channel, owner, full in led.get(key, ()):
+            if name != prop or (at >= 0 and at != i):
+                continue
+            hit = True
+            if not (kind == 'curve' and _same(idb) == _same(owner.id_data) and path == full and w['at'] == max(0, at)):
+                note(kind, idb, path, at, channel, called(owner, name, at))
+            elif bound.setdefault((key, name, at), w['fc'].as_pointer()) != w['fc'].as_pointer():
+                note(kind, idb, path, at, channel, called(owner, name, at))      # one more curve under the binding's own path
+        if key in watch and not hit and _same(idb) != _same(thing.id_data):      # a value of a watched thing that no channel
+            note(kind, idb, path, i, None, called(thing, prop, i))               # leads, written from another datablock
+        if w['why'] and not hit and (_same(idb) in ids or _same(thing.id_data) in ids):
+            note(kind, idb, path, i, told=False, why=w['why'])
+    for owner, prop, index, channel in leads:
+        if _name(prop) not in PLACE or _same(owner) in held:
+            continue
+        held.add(_same(owner))
+        for w in sorted(place.get(_same(owner), ()), key=lambda w: w['far']):     # its own first, then the chains from below, nearest first
+            note(w['kind'], w['idb'], w['path'], -1, channel, called(owner))
+        if isinstance(owner, (bpy.types.Object, bpy.types.PoseBone)):
+            for thing, how in _above(owner):
+                if _same(thing) in placed:          # from there on the data of another channel carries it
+                    break
+                note('parent', thing, how, -1, channel, called(owner))
+    return found
+
+
+def writer_text(w):
+    """A finding of second_writers() as a plain sentence."""
+    what = {'curve': 'a curve in the animation of', 'NLA strip': 'a curve in an NLA strip of', 'driver': 'a driver in the animation of',
+            'constraint': 'a constraint on', 'rigid body': 'a rigid body on', 'parent': 'it hangs on'}[w['kind']]
+    at = w['path'] + ('[%d]' % w['index'] if w['index'] >= 0 else '')
+    if not w['told']:
+        return 'it cannot be told what %s %s writes (%s): %s' % (what, w['holder'], at, w['why'])
+    if w['kind'] in ('constraint', 'rigid body', 'parent'):
+        return '%s (channel %s): %s %s (%s)' % (w['component'], w['channel'], what, w['holder'], at)
+    if w['channel'] is None:
+        return '%s is written from another datablock than its own: %s %s (%s)' % (w['component'], what, w['holder'], at)
+    return '%s has a second writer beside channel %s: %s %s (%s)' % (w['component'], w['channel'], what, w['holder'], at)
 
 
 # ------------------------------------------------------------------ the rules of the lock (Blender)

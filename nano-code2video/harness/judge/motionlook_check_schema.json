@@ -1,0 +1,6 @@
+{"type":"object","additionalProperties":false,"required":["items","rest","rest_reason"],
+ "properties":{
+  "items":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","outcome","reason"],
+    "properties":{"id":{"type":"string"},"outcome":{"type":"string","enum":["cured","still there","worse","cannot tell"]},
+                  "reason":{"type":"string"}}}},
+  "rest":{"type":"string","enum":["no","yes","cannot tell"]},"rest_reason":{"type":"string"}}}

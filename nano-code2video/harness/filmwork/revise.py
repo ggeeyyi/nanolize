@@ -128,6 +128,7 @@ import adopt
 import c2vtree
 import figureplan
 import lessnote                                      # the hint `less: ID`: a loss the note asked for is not held against a revision
+import onemodel                                      # a one-model run: its record says who judged; nothing in a run of both models
 
 LETTERS = 'abc'
 STAGES = ('fix', 'motion', 'shot')
@@ -1613,6 +1614,7 @@ class Revise:
                         e.setdefault('pair', {})['frames'] = dict(before=str(farm / 'out' / ('%04d.png' % mid)))
                 out['shots'][sid] = e
             out['revised'] = sorted(sid for sid, e in out['shots'].items() if e.get('state') == REVISED)
+            out.update(onemodel.mark(self.cfg, self.run))      # a one-model run: the record says who judged ({} in a run of both models)
             ns['write_json'](self.run / 'revise.json', out)
         except Exception as e:                      # a record is not worth a scene
             self.log('revise.json not written:', repr(e)[:300])

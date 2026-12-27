@@ -603,6 +603,10 @@ elif kind == 'fix':
     (OUT / 'FIXNOTES.md').write_text('Brighter.\n')
     if 'The reading this shot shows' in PROMPT and not (OUT / ('shot_%s_readings.py' % role[1].lower())).exists():
         state_readings(role[1])
+elif kind == 'reask':
+    # The author of a shot's module, asked again after the data was reopened (roles/REOPEN_ASK.md): the stand-in
+    # module reads the data through its channels alone, and says so. The module is left as it was given.
+    (OUT / 'REASK.md').write_text('NOTHING DEPENDS: stand-in: the module of %s takes the motion from the channels alone\n' % role[1])
 elif kind == 'mediumfix':
     # The repair of one declared medium (roles/MEDIUM_FIX.md): a little more of eddies each round, which the stand-in
     # seat asks of an entry that says "stand-in: repair". One that says "stand-in: loosen" comes back with a wider
@@ -714,6 +718,10 @@ elif kind in ('judge', 'critic'):
             else:
                 ans['routes'].append(dict(id=key, owner='shot', why='Check the framing.', severity='minor', element='unknown',
                                           view='mid_small.jpg', question='Is the subject clear?', render='no', method='variants'))
+    elif set(props) == {'outcome', 'reason', 'render'} and 'Is the finding still there in the trial view?' in PROMPT:
+        # The first question of the reopen stage (lanework/reopen.py FIRST; the tasks reopenseen0_*, and no other task,
+        # carry this sentence): before a round the finding is in the version that goes on as it was in the one before.
+        ans = dict(outcome='still there', reason='The trial view shows the finding as the original view does.', render='no')
     elif set(props) == {'outcome', 'reason', 'render'}:
         ans = dict(outcome='cured', reason='The rounded corners of the right pile now catch the light.', render='no')
     elif set(props) == {'items'} and 'verdict' in ((props['items'].get('items') or {}).get('properties') or {}):

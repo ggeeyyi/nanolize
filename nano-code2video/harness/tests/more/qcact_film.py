@@ -16,6 +16,9 @@ finding. The scenes' contracts carry events, the film has a timeline, one scene 
    that revfilm.check_plan accepts whole, and the note it makes is one that revise.parse reads as a fix note.
 3. "report": the same lists, no repair order. The seat: asked once, its "planned" takes the finding off the list
    and off the repair orders.
+4. Two findings of one shot and kind, one question: with the closing standard on (config closure_standard) the
+   cut's record counts and names the finding the seat answered for without being shown it, and READ.md says it;
+   with the key off neither says anything of it.
 """
 from _film import *
 
@@ -148,4 +151,31 @@ assert 'FINDING: shot B.S1, frame 33: flash.' in asked[0][1] and 'planned, frame
 assert r3['judge']['asked'] == 1 and r3['judge']['planned'] == 1 and r3['explained']['by_rule'].get('seat') == 1 and [u['id'] for u in r3['unexplained']] == ['Q006', 'Q007'], r3
 assert r3['repair']['orders'] == [] and not (run / 'repair' / 'B.json').exists(), 'what the seat reads as planned is not sent to repair'
 print('report: lists only; the seat: one question, and what it reads as planned leaves the list and the orders')
+
+# ---------------------------------------------------------------- 4. what the seat was not shown
+# A second flash of B.S1 that nothing plans (film frame 80 plays frame 44 of the shot). One question for the shot and kind, about one of the two, and
+# the answer is taken for both: the counts of the record call both explained by the seat.
+write(fake / 'report.json', dict(use='film', frames=144, shots=3, review=9, information=1, sheet=None, findings=FINDINGS + [
+    dict(id='Q010', kind='flash', severity='review', shot='B.S1', frames=[80, 80], shot_frames=[44, 44], where=[.5, .2, .8, .6], why='one frame is 20 codes brighter here')]))
+for standard in ('report', None):
+    (run / 'findings.json').unlink(missing_ok=True)
+    del asked[:]
+    f.CFG.pop('closure_standard', None)
+    f.CFG.update({'closure_standard': standard} if standard else {})
+    r4 = f.stage_cut(show, sc, ed)['qc_read']
+    text = (run / 'film' / 'qc' / 'READ.md').read_text()
+    assert [a[0] for a in asked] == ['qcj_c_BS1_flash'] and 'FINDING: shot B.S1, frame 33: flash.' in asked[0][1] and 'frames of the shot: 44.' in asked[0][1], asked
+    assert r4['judge']['asked'] == 1 and r4['explained']['by_rule'].get('seat') == 2 and '7 findings are explained by a planned moment' in text, (r4['judge'], r4['explained'], text)
+    if standard:
+        rows = r4['judge']['not_shown']
+        assert len(rows) == 1 and rows[0]['of'].startswith('shot B.S1, frame 33: flash.') and {k: v for k, v in rows[0].items() if k != 'of'} == dict(
+            id='Q010', shot='B.S1', frames=[44, 44], kind='flash', seat='qcj_c_BS1_flash', verdict='planned'), (
+            'the cut\'s record counts both flashes as explained by the seat and does not say that the seat saw one of them', r4['judge'])
+        assert ('Of the findings a seat answered for, 1 was not shown to it' in text
+                and 'Q010 (shot B.S1, flash, frame 44; qcj_c_BS1_flash says planned of another)' in text), text
+        assert text.index('7 findings are explained') < text.index('Of the findings a seat answered for') < text.index('are not explained:'), text
+    else:
+        assert 'not_shown' not in r4['judge'] and 'not shown' not in text and 'not_shown' not in json.dumps(r4), (r4['judge'], text)
+print('the seat and the closing standard: the cut\'s record and READ.md count and name the finding the seat answered for without being shown it; '
+      'with the key off, no such word')
 print('PASS')

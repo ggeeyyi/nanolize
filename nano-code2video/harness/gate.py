@@ -189,9 +189,29 @@ if __name__ == '__main__':
     if marker is None:
         print('%s does not wait (no %s)' % (target.name, MARKER))
     elif '--resume' in sys.argv[2:]:
+        if marker.get('kind') == 'StampChanged':     # a run that waits because its stamp changed goes on only when its folder holds the stamp of its start again
+            import lib                              # (lib.stamp_door: the one place that judges a changed stamp. No other wait comes here, and nothing is read for one)
+            refused = lib.stamp_door(target, marker)
+            if refused:
+                sys.exit(refused)                   # the one sentence, exit code 1; the marker stays as it is
         was = resume(target) or {}
         print('%s: the marker is now %s; a node of the pool starts the scheduler again' % (target.name, PREVIOUS))
         for name in was.get('released') or []:
             print('%s had stopped to wait for it: its marker is moved too, a node of the pool starts its driver' % name)
+        # Only for a run that was made on a machine without a scheduler (its stamp says so; a run without a stamp asks
+        # nothing but that and prints nothing more): when nothing there will start a worker, say so with the command.
+        import siteconf
+        try:
+            made = siteconf.made(target).get('backend', 'slurm')
+        except ValueError as exc:                       # (a file that is no stamp: said, as every program of the run says it)
+            made = 'slurm'
+            print(exc)
+        if made != 'slurm':
+            try:
+                import backend
+                for line in backend.unkept(pool_of(target), made):
+                    print(line)
+            except SystemExit as exc:                   # (no site file in reach of this shell: the resume itself is done)
+                print('whether a supply of the pool runs on this machine could not be told: %s' % exc)
     else:
         print(json.dumps(marker, indent=1))

@@ -108,8 +108,13 @@ def as_the_seed(run, pool, auth, model, effort):
     return have is None or auth is None or have == (model, effort)
 
 
+NO_COPY = set()                                         # the runs with one model tool that main() was asked to add homes to
+
+
 def add(run, want, auth, model=None, effort=None):
     """want: {pool: how many}. Returns {pool: (left before, left now)}."""
+    if auth is not None and str(run) in NO_COPY:        # a run with one model tool: no home of it holds a login. A new home has `{}`
+        auth = {}                                       # where the copy would be; the node gives a session the login when it starts
     have_model, have_effort = known(run)
     model, hi_effort = model or have_model, effort or have_effort
     if auth is not None and not model:
@@ -162,6 +167,26 @@ def main():
     if not want:
         print('%s: homes left: %s' % (run.name, ', '.join('%s %d' % kv for kv in left(run).items())))
     else:
+        tool = None
+        if not o.no_auth:                               # (with --no-auth no login and no site file is read, as before)
+            import siteconf                             # noqa: E402  (the login below loads it too)
+            try:
+                plain = not siteconf.made(run)          # a run of slurm and both tools has no stamp: node/hold.py is not loaded for it
+            except (ValueError, OSError):
+                plain = False
+        if not o.no_auth and not plain:
+            import hold                                 # noqa: E402  (it reads the site file, as the login below does)
+            tool = hold.one_tool(run)                   # a run with one model tool (its stamp): only its tool is asked for
+            if tool == hold.UNREAD:
+                sys.exit('no homes were added: %s' % hold.unread(run))
+        if tool:
+            import needs                                # noqa: E402  (asked for a run with one model tool alone: loaded here, not at the top)
+        if tool and needs.missing(tool):
+            sys.exit('no homes were added (models: %s): %s' % (tool, '; '.join(needs.missing(tool))))
+        if tool:
+            NO_COPY.add(str(run))
+        if tool == 'claude':                            # its sessions take no home: what is added is empty, and the Codex login is not read
+            o.no_auth = True
         got = add(run, want, login(o.no_auth), o.model, o.effort)
         said = ', '.join('homes/%s %d -> %d' % (pool, a0, a1) for pool, (a0, a1) in got.items())
         print('%s: %s' % (run.name, said))

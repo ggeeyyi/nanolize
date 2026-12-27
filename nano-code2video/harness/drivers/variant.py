@@ -30,7 +30,11 @@ size, as the film's shots were, and its file is saved at the smaller size for th
                 the shot at every frame that is delivered (kit/samecam.py), or the variant fails. A scene with data
                 (out/data): a setting that does not say `"data": true` is built on the very data of the film, and
                 the data program run with it, into an empty folder, must give those bytes again; one that says so
-                runs the program first, in the task's own copy. The two kinds are not mixed in one variant. Where
+                runs the program first, in the task's own copy. The two kinds are not mixed in one variant. With
+                the scene's config key `variant_derived`, a shot built on such other data is held, in what the kit
+                derives from the data (the motion steps of what hangs on a bound channel, the place of a camera a
+                channel carries), to the kit's derivation for its own data and not to the film's number, and in
+                everything else to the film as always (kit/samecam.py, `data` in its SPEC). Where
                 the scene's sound has tracks that belong to a value of a setting, the variant gets the mix for its
                 values (kit/soundcheck.py of the sound package), else the film's sound. A queued long take keeps
                 its whole check and skips the judges' preview movie, since nobody votes on a setting variant.
@@ -84,6 +88,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 import runnames  # noqa: E402
+import siteconf  # noqa: E402  (the stamp of the run a variant is made from: siteconf.made reads the run, not the site)
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,39}\Z')
 VIEWS = ('mesh',)
@@ -649,6 +654,9 @@ def remake(src, s, blend, sets, res, span):
         if src['contract'].get('data'):             # a scene led by data: the lock was built on the version the scene chose, and still is
             stage = '1-solo' if src['conf'].get('mode') == 'solo' else '2-build'
             pin = ((read(src['run'] / 'stage' / (stage + '.json')) or {}).get('data') or {}).get('pin')
+            choice = read(src['run'] / 'data' / 'choice.json')
+            if isinstance(choice, dict) and choice.get('history'):      # config reopen_rounds: a kept round replaced the version of that
+                pin = choice.get('pin')                                 # stage; the film's locks were built on the one the choice names now
             need = {'data/' + n for n in DATA_FILES} | {'data/META.json', prog}
             if not isinstance(pin, dict) or not need <= set(pin):
                 raise Refuse('motion data differs from the chosen version for %s (the scene has pinned no version)' % s['sid'])
@@ -676,6 +684,15 @@ def remake(src, s, blend, sets, res, span):
         spec['frames'] = span
     if list(res) != list(src['res']):               # another size: the film's build, saved at that size once it is known to be the same shot
         spec['resize'] = list(res)
+    # Other data than the film's (config `variant_derived`): what the kit derives from the data is compared with the
+    # kit's derivation for each file's own data. The comparison is told where the two data folders are: beside the
+    # lock's file (out, or src under a finish) and beside the film's lock (film, or filmlock under a finish).
+    cfg = src['conf']
+    derived = bool(data and sets['data'] and cfg.get('variant_derived', False) is True)
+    if derived:
+        spec['data'] = dict(sid=s['sid'], new='out' if len(steps) == 1 else 'src', old='film' if len(steps) == 1 else 'filmlock')
+        spec['data']['until'] = 'DEADLINE'          # the task's end, which the node writes into the work folder: the comparison is refused by
+                                                    # name where it does not fit the task's time (kit/samecam.py, rule 11), and never cut short
     spec = json.dumps(spec, sort_keys=True)
     compare = (' && blender -b --disable-autoexec out/%s -t 8 --python-exit-code 1 -P samecam.py -- %s %s out/samecam.json >> out/samecam.log 2>&1'
                % (shlex.quote(blend.name), shlex.quote('film/' + blend.name), shlex.quote(spec)))
@@ -698,8 +715,14 @@ def remake(src, s, blend, sets, res, span):
         make.append(dict(task='fin_' + s['sid'], kind='finish', cmd=fj['cmd'] + compare,
                          ro=[x for x in fj.get('ro') or [] if not x.endswith(':src')] + [film], src='mk_' + s['sid'], gpus=int(fj.get('ngpu', 1)),
                          minutes=float(fj.get('minutes', 10)) + MORE_MIN, excl=bool(fj.get('excl')), of=fin))
+        if derived:                                 # the film's data lies beside its lock's file, not beside the finished one
+            make[-1]['ro'].append('%s:filmlock' % (src['run'] / 's' / lock / 'work' / 'out'))
     for m in make:
         m['protect'] = s['protect']
+    if derived:
+        # the task that compares: its report must show the comparison on the data (derived_record), with the kit's
+        # rules where the contract has the block `data` (a scene whose own code keys its data has nothing the kit derives)
+        make[-1]['derived'] = dict(block=bool(src['contract'].get('data')))
     return make
 
 
@@ -884,6 +907,16 @@ def create(run, name, ask, by='operator'):
             write(tmp / 'plan.json', plan)
             write(tmp / 'ask.json', dict(ask, name=name, run=str(Path(run).resolve()), asked=time.time(), by=by))
             release.pin(tmp, conf, 'variant.py')
+            made = siteconf.made(run)               # the stamp of the run this variant is made from (its backend and models mode); none for slurm and both
+            if made:                                # mkrun.py does not make a variant, so nothing else would write it: its records would read "slurm, both"
+                write(tmp / siteconf.MADE, made)
+                if made['models'] != siteconf.MODES[0]:      # and the mode of a run of one tool goes into the variant's config, as into the config of every run of one tool: a start holds the two against each other (lib.stamp_checks), so a variant whose stamp is gone does not start as a run of both
+                    conf = dict(conf, models=made['models'])
+                if made['backend'] != siteconf.BACKENDS[0]:      # and the witness of the backend, as in the config of every run made by another backend than slurm (siteconf.backend_held)
+                    conf = dict(conf, backend=made['backend'])
+            on, why = siteconf.connectors(src_conf, made)      # the connector switch of the scene is its variant's (the one function; nothing is read: the scene's config and stamp are held here). Where a key or the stamp chose it, its state is written for the variant, as a film writes it for a scene (lib.hand_stamp), so the variant's connectors.json says what its scene's says
+            if why is not None:                     # a scene whose switch nothing chose (slurm and both, no key): nothing is written, and the variant's config is what it was
+                conf = dict(conf, no_connectors=on)
             write(tmp / 'config.json', conf)
             write(tmp / 'sched.json', dict(script='variant.py'))
             try:
@@ -1076,6 +1109,12 @@ def operator(argv):
     if 'PILOT_FARM_ONLY=1' in ' '.join(cmd):
         print('NOTE: a node of this kind renders frames only: it adds GPUs to a variant another job is making, and makes none alone')
     if opt['submit']:
+        import siteconf
+        if siteconf.site().backend != 'slurm':      # no scheduler: the same job as a job of this machine (pool/backend.py), a worker of no pool
+            import backend
+            p = backend.request(cmd[:1] + ['--comment', 'c2v::' + Path(v).name] + cmd[1:])
+            print('started job %s on this machine' % p.stdout.strip() if p.returncode == 0 else 'not started: ' + (p.stderr or p.stdout).strip())
+            return p.returncode
         p = subprocess.run(cmd, capture_output=True, text=True)
         print('submitted job %s' % p.stdout.strip() if p.returncode == 0 else 'sbatch failed: ' + (p.stderr or p.stdout).strip())
         return p.returncode
@@ -1270,6 +1309,58 @@ def lock_ok(evidence, out, sid, need_module, was=None, *, original=None, frames=
     return ck, build
 
 
+def derived_record(evidence, cam, sid, block=True):
+    """For a shot whose comparison had to be made on its own motion data (config `variant_derived`, a setting that
+    changes the data): what the variant's record keeps of it. The comparison's report (kit/samecam.py) must show
+    that it was made that way, for this shot, and that the new file obeys the kit's three lock rules with its own
+    data: without them nothing says that what was not compared with the film's number is what the kit derives.
+    block: does the scene's contract have the block `data` (only then the kit derives anything, and has rules).
+    ValueError (evidence.require) otherwise."""
+    d = cam.get('derived')
+    evidence.require(isinstance(d, dict) and d.get('sid') == sid and isinstance(d.get('steps'), list) and isinstance(d.get('rules'), (dict, type(None)))
+                     and bool(d.get('block')) == bool(block), 'the shot was not compared on its own data (variant_derived)')
+    evidence.require(not block or all((d.get('rules') or {}).get(k) is True for k in ('data_match_ok', 'data_noise_ok', 'data_sampling_ok')),
+                     'the shot is not what the kit derives from its own data: ' + '; '.join(d.get('why') or ['the rules of the lock were not run'])[:300])
+    # a shot the data leads: the report must also show, for the new file and for the film's, the record of the kit's
+    # own writing, no second writer of a led component, and every led component read as the file plays at every frame
+    played, hung = d.get('played'), d.get('carried')
+    evidence.require(not (block and d.get('led')) or (
+        d.get('record') == [True, True] and d.get('writers') == [[], []] and d.get('off') == [[], []] and isinstance(played, list) and len(played) == 2
+        and all(isinstance(p, dict) and isinstance(p.get('components'), int) and isinstance(p.get('moments'), int)
+                and (p['components'] == 0 or p['moments'] >= cam.get('frames', 0) > 0) for p in played)
+        and isinstance(hung, dict) and isinstance(hung.get('things'), int) and isinstance(hung.get('moments'), int)
+        and (hung['things'] == 0 or hung['moments'] >= cam.get('frames', 0) > 0)),
+        'the shot was not held to its own data at every frame (variant_derived): the record of the build, the search for a second writer, the reading as the file plays '
+        'or the comparison of what carries the led things is missing or found something')
+    # and wherever it is rendered: the two contracts bind the same channels the same way, no led thing is in one file
+    # alone, both files are rendered by the renderer whose moments the kit knows, neither animates which moments
+    # that renderer reads, every led thing is played by the view layer its file is played through, and every led
+    # component was read at every one of those moments of every frame
+    grid, bind = d.get('grid'), d.get('contracts')
+    evidence.require(isinstance(bind, dict) and bind.get('same') is True and bind.get('differ') == [],
+                     'the contracts beside the two files were not found to lay the data on the file the same way (variant_derived)')
+    laid = d.get('exposed')
+    evidence.require(isinstance(laid, list) and len(laid) == 2 and isinstance(laid[0], dict) and bool(laid[0]) and laid[0] == laid[1],
+                     'the two files were not found to be exposed the same way: the motion blur switch and the vector pass of every view layer that is '
+                     'rendered, time remapping, the frame step (variant_derived)')
+    evidence.require(not (block and d.get('led')) or (
+        hung.get('only') == [] and d.get('engine') == ['CYCLES', 'CYCLES'] and isinstance(d.get('velocity'), list) and len(d['velocity']) == 2
+        and d.get('animated') == [[], []] and d.get('outside') == [[], []]
+        and d.get('unplayed') == [[], []]
+        and isinstance(d.get('weighed'), list) and len(d['weighed']) == 2
+        and isinstance(grid, dict) and isinstance(grid.get('moments'), int) and isinstance(grid.get('steps'), list)
+        and grid['moments'] >= (2 ** max(grid['steps']) if cam.get('exposure') else 0)
+        and all(p['components'] == 0 or p['moments'] == cam['frames'] * (1 + grid['moments']) for p in played)),
+        'the shot was not held to its own data wherever it is rendered (variant_derived): a led thing is in one of the two files only, a file is not rendered by '
+        'Cycles, a file animates which moments Cycles reads or renders a vector pass without motion blur, a led thing is not played by the view layer its file is played through, '
+        'what weighs a velocity was not read, or what the data leads was not read at every moment of the largest motion steps of the two files')
+    channels = sorted({str(e.get('channel')) for e in d['steps']})
+    return dict(rules=d.get('rules'), channels=d.get('channels'), steps=len(d['steps']),
+                steps_by_channel={c: sum(1 for e in d['steps'] if str(e.get('channel')) == c) for c in channels},
+                camera=d.get('camera'), focus=d.get('focus'), pin=d.get('pin'), played=played, carried=hung,
+                grid={k: grid.get(k) for k in ('steps', 'moments')} if isinstance(grid, dict) else None, velocity=d.get('velocity'))
+
+
 def stage_make(lib, v, plan, kit):
     """Every shot's file for the farm: a mesh view of the film's file, or the shot built again."""
     import evidence
@@ -1322,6 +1413,13 @@ def stage_make(lib, v, plan, kit):
                         pin=None if data.get('changed_by_setting') else data.get('pin'), stills_only=stills_only,
                         resized=smaller and len(row['make']) == 1) if stills_only or not smaller else {}
         ck, build = lock_ok(evidence, out, row['sid'], module, was, **validate)
+        if row['make'][-1].get('derived') and not validate:
+            # config `variant_derived`, a shot on other data made at another size than the film's: lock_ok() was given no
+            # original there, so its line that holds the contract's clock and bindings to the scene's did not run. A shot
+            # on other data is held to them at every size: each file obeys its own contract.
+            import simlane
+            con = evidence.read(Path(plan['run']) / 'hand' / 'contracts.json')
+            evidence.require(not con.get('data') or simlane.motion(evidence.read(out / 'contracts.json')) == simlane.motion(con), 'changed data contract')
         got = (build.get('settings') or {}).get('values') or {}
         ks = kit_settings()
         evidence.require(all(k in got and ks.same(got[k], val) for k, val in plan['settings']['given'].items()), 'built with other settings than asked')
@@ -1371,11 +1469,19 @@ def stage_make(lib, v, plan, kit):
 
     def same_camera(out, row):
         cam = evidence.read(out / 'samecam.json')
-        evidence.require(cam['same'] is True and cam['frames'] > 0, 'the camera or a protected value is not the film\'s: ' + '; '.join(cam.get('problems', [])[:3]))
+        same, said = cam['same'] is True and cam['frames'] > 0, 'the camera or a protected value is not the film\'s: ' + '; '.join(cam.get('problems', [])[:3])
+        if not same and not row['make'][-1].get('derived') and (plan.get('settings') or {}).get('data'):
+            now = read(Path(plan['run']) / 'config.json', {})      # a variant on other data, planned before the scene's config got `variant_derived`:
+            if isinstance(now, dict) and now.get('variant_derived') is True:      # say what to do (without the key: the sentence of always)
+                said += (' (this variant changes the scene\'s data and was planned before the scene\'s config had `variant_derived`: ask for it again under '
+                         'another name, and it is held to its own data where the kit derives a value from the data, docs/VARIANT.md)')
+        evidence.require(same, said)
         evidence.require(cam.get('against_sha256') == row['source_sha256'], 'compared with another file than the film was rendered from')
         evidence.require(cam['frames'] >= compared(row), 'the camera was compared at %s frames, not at every one' % cam['frames'])
         res = dict(same=True, frames=cam['frames'], groups=cam['groups'], paths=cam['paths'], tolerance=cam['tolerance'], how=cam.get('how'),
                    exposure=cam.get('exposure'))
+        if row['make'][-1].get('derived'):          # config `variant_derived`: held to its own data where the kit derives from the data
+            res['derived'] = derived_record(evidence, cam, row['sid'], row['make'][-1]['derived'].get('block'))
         if smaller:                                 # the file was saved again at the size asked for: that file goes to the farm
             evidence.require(cam.get('resized') == plan['resolution'], 'the file was not saved at the size asked for')
             res.update(resized=cam['resized'], sha256=cam['blend_sha256'])

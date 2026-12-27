@@ -1,0 +1,13 @@
+{"type":"object","additionalProperties":false,
+ "required":["subject_found_at_once","framing_balanced","something_moves","motion_reads","events_show","camera_serves","findings"],
+ "properties":{
+  "subject_found_at_once":{"type":"string","enum":["yes","no","cannot tell"]},
+  "framing_balanced":{"type":"string","enum":["yes","no","cannot tell"]},
+  "something_moves":{"type":"string","enum":["yes","no","cannot tell"]},
+  "motion_reads":{"type":"string","enum":["yes","no","cannot tell"]},
+  "events_show":{"type":"string","enum":["yes","no","cannot tell"]},
+  "camera_serves":{"type":"string","enum":["yes","no","cannot tell"]},
+  "findings":{"type":"array","items":{"type":"object","additionalProperties":false,
+    "required":["problem","thing","frames","owner","ask","question"],"properties":{
+      "problem":{"type":"string"},"thing":{"type":"string"},"frames":{"type":"array","items":{"type":"integer"}},
+      "owner":{"type":"string","enum":["data","plan","set","later"]},"ask":{"type":"string"},"question":{"type":"string"}}}}}}

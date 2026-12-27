@@ -66,6 +66,7 @@ import revfilm  # noqa: E402     the revision of a delivered film (config `adopt
 import qcact  # noqa: E402       the reading of the cut's quality check (config `qc_act`): its one call below returns {} without that key
 import deliver  # noqa: E402     the last steps: a second try of an encode, the masters' true peak, what the film lacks
 import editsafe  # noqa: E402    spare frames counted once, a stop that names its reason, readings that run: every call below is empty without spare frames and without `timeline_runs`
+import onemodel  # noqa: E402    a one-model film: a vote row says which tool sat on its seat; its one call below does nothing in a film of both models
 
 RUN = Path(sys.argv[1]).resolve()
 TERM = int(sys.argv[sys.argv.index('--term') + 1]) if '--term' in sys.argv else None
@@ -245,6 +246,7 @@ def stage_show():
         out = d / 'work' / 'out'
         scenes, fj = scene_list(out) if evidence.admit(d) else ([], {})
         res['tries'].append(dict(name=name, model=model, rc=rec.get('rc'), scenes=len(scenes)))
+        lib.sat_by(res['tries'][-1], model, author=True)      # a run of one tool: `model` names the seat, `tool` says which tool wrote
         if len(scenes) >= (CFG['min_scenes'] if CFG['free'] else N):
             break
         log('showrunner session', name, 'left', len(scenes), 'usable scene texts')
@@ -511,7 +513,7 @@ def stage_scenes(show):
             cfg.update(scene=str(RUN / 'scenes' / ('%d.md' % i)), shared=shared, scene_line=re.sub(r'\s+', ' ', first)[:240], fades=False)
             check_sound(cfg, name)
             lib.release.verify(run, cfg)
-            lib.hand_stamp(run, cfg, CFG)                   # the film's connector switch, where a key chose it, into the config of the scene (nothing otherwise). CFG: the film's own config, for a driver that did not start through lib.init
+            lib.hand_stamp(run, cfg, CFG)                   # the film's stamp (its backend and models mode), where it has one, and the mode into the config: the scene is made as its film is. CFG: the film's own config, for a driver that did not start through lib.init (the connector switch)
             write_json(run / 'config.json', cfg)
         else:
             check_sound(cfg, name)
@@ -882,6 +884,7 @@ def stage_edit(show, sc):
         edl, notes = check_edl(written, clips, limit, tline, when, beat_len(grid)) if evidence.admit(d) else (None, ['editor failed'])
         edl, notes = editsafe.in_order(editsafe.before(RUN), edl, notes, last=name == 'edit2')         # shots that did not change play in the order they had
         res['tries'].append(dict(name=name, model=model, rc=rec.get('rc'), valid=edl is not None, notes=notes))
+        lib.sat_by(res['tries'][-1], model, author=True)      # a run of one tool: `model` names the seat, `tool` says which tool wrote
         if edl is not None:
             res.update(ok=True, edl=edl, note=str((written or {}).get('note', ''))[:400])
             if tline:                                # where each moment plays in this cut, and which soft ones moved and why
@@ -1178,6 +1181,7 @@ def judge_cuts(film, parts, by):
             ask.append((nm, prompt, pics, 'cont_schema.json', model, i, pa['clip'], pb['clip']))
     got = judged([x[:5] for x in ask], minutes=CFG['judge_min']) if ask else {}
     res['cuts'] = [dict(cut=x[5], before=x[6], after=x[7], model=x[4], answer=got.get(x[0])) for x in ask]
+    onemodel.tools(res['cuts'])                     # a one-model film: each row says which tool sat on its seat (nothing otherwise)
     qs = ('same_film', 'same_time_and_weather', 'palette_consistent', 'same_level_of_detail')
     res['continuity'] = {q: '%d of %d yes' % (sum(1 for c in res['cuts'] if (c['answer'] or {}).get(q) == 'yes'), len([c for c in res['cuts'] if c['answer']])) for q in qs}
     return res
@@ -1204,6 +1208,7 @@ def main():
         log_message = 'film waiting for required scenes, see ' + str(marker)
         print(log_message)
         return 2
+    lib.end_as_scene()                              # a film whose stamp says it must not start ends as a scene does (lib.start_mode): the one line and 78
     lib.init(RUN, TERM)
     if marker.exists():
         was = read_json(marker, {}) or {}
@@ -1262,6 +1267,7 @@ def main():
                 if audio != deliver.master_inputs(CFG, sources, film=True):
                     raise lib.QuestionChanged('sound changed during cut')
                 result['master_inputs'] = audio
+            result.update(onemodel.stage(result, name='3-cut'))     # a one-model film: who judged is in the cut's record BEFORE its receipt is taken, so the receipt guards it (nothing in a film of both models)
             result['receipt'] = lib.fingerprint(result)
             return result
         cut = stage('3-cut', checked_cut)
@@ -1304,6 +1310,8 @@ def main():
         (RUN / 'stop.flag').unlink(missing_ok=True)
         log('WAITING for session homes:', exc)
         return 2
+    except lib.StampChanged as exc:                 # the folder of the film no longer holds the stamp this driver started it with (lib.still_made): wait, as a scene does
+        return lib.stamp_wait(at[0], exc)
     except Exception as e:
         import traceback
         traceback.print_exc()

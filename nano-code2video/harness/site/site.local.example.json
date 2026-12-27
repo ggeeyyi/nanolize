@@ -1,0 +1,47 @@
+{
+ "_doc": {
+  "_": "Template of the site file of ONE Linux machine with an NVIDIA GPU and no scheduler, for a person who has a ChatGPT subscription with the Codex CLI and no Claude account. docs/PERSONAL.md walks through it step by step and has the variant for Claude Code alone. Copy it to site.json at the root of the checkout and replace the one <PLACEHOLDER>. The paths are the ones docs/PERSONAL.md installs to; change them if your programs are elsewhere. docs/SITE.md explains every key. Keys that begin with _ are notes and are not read. Paths may begin with ~.",
+  "backend": "\"local\": the workers of a pool are processes of this machine and no scheduler is asked (docs/BACKENDS.md). The group slurm of a cluster's site file is left out",
+  "local.state": "a folder on this machine for what the pools of this site share: the start slots of sessions and the logs and records of helper jobs",
+  "local.gpus": "the GPUs the harness may use, by the index `nvidia-smi` shows: 1, 2, 4 or 8 of them. A task never sees another GPU",
+  "blender.dir": "the folder of Blender 4.5 LTS: it holds the program `blender` and the folder 4.5/",
+  "blender.gpu_cache": "a writable folder for the GPU compute cache of the renders. The worker of this machine makes what it needs inside",
+  "tools.ffmpeg": "a static ffmpeg binary",
+  "tools.codex_package": "the platform folder inside the Codex CLI npm package (it holds bin/, codex-path/ and codex-resources/)",
+  "tools.bwrap": "the bubblewrap binary that makes the sandbox; the one that comes inside the Codex CLI package will do",
+  "tools.notes": "optional: a program that posts a note to you (called with the text as its one argument, prints ok); empty for none",
+  "logins.codex": "the auth.json that `codex login` wrote. Sessions get a copy of it without the refresh token. It must be the login of a subscription: an API key is refused",
+  "home": "YOUR real home folder, written out as an absolute path (the answer of `echo $HOME`). The sandbox hides it from every session, and its free space is watched",
+  "box.hide": "folders OUTSIDE /home and your home that a session must not read: a second disk, a mounted share. The sandbox hides /home and your home by itself; everything else on the machine is readable for a session as it is for you. If your pools are not below your home, the folder above them belongs here",
+  "models.mode": "\"codex\": this site has the Codex CLI and nothing else. Every session of a run, the judges and reviewers included, is a Codex session, and nothing of Claude Code is asked for or looked at",
+  "models.codex": "the model of the Codex sessions when a run names none. The measured runs used the one written here; your subscription must offer it"
+ },
+ "backend": "local",
+ "local": {
+  "state": "~/c2v/state",
+  "gpus": [
+   0
+  ]
+ },
+ "blender": {
+  "dir": "~/c2v/tools/blender-4.5",
+  "gpu_cache": "~/c2v/gpu-cache"
+ },
+ "tools": {
+  "ffmpeg": "~/c2v/tools/ffmpeg",
+  "codex_package": "~/c2v/tools/node/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl",
+  "bwrap": "~/c2v/tools/node/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/codex-resources/bwrap",
+  "notes": ""
+ },
+ "logins": {
+  "codex": "~/.codex/auth.json"
+ },
+ "home": "<YOUR_HOME_FOLDER>",
+ "box": {
+  "hide": []
+ },
+ "models": {
+  "mode": "codex",
+  "codex": "gpt-6.3-astra"
+ }
+}

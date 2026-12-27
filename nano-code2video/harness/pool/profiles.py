@@ -8,6 +8,15 @@ import math
 from fileio import is_json_number
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 from runnames import FILM
+ONE_MODEL = ('codex', 'claude')                     # the models modes of a run in which one model sits on every seat (onemodel.py)
+MODELS = [None]                                     # the mode of the run that is being made, where its maker has said one of them (models)
+
+
+def models(mode=None):
+    """Said by the maker of a run (mkrun.py, which has asked the site) before preflight(): the models mode of the
+    run that is being made. This module asks no site. Not said, or said as 'both': a run of both models, and every
+    function here does what it did before there were modes."""
+    MODELS[0] = mode if mode in ONE_MODEL else None
 
 
 # Keep the bounds next to the switches. These are the limits in deliver, closure and pilots.
@@ -128,6 +137,10 @@ def scene_off(settings, research=False):
         off['real_check'] = 'the photograph check skips a continued scene'
         if settings.get('revise_close') != 'gate' or not close:
             off['revise_close'] = 'no close-look veto on a revision'
+        elif MODELS[0]:                             # a one-model run has two panels of judges, and the look counts them as it counts two
+            if not settings.get('fable', True):     # families: the veto stays, also beside `no_codex`. Without its second panel it has one
+                import onemodel
+                off['revise_close'] = onemodel.say(onemodel.WORDS[-1][0], MODELS[0])
         elif not settings.get('fable', True) or settings.get('no_codex'):
             off['revise_close'] = 'the veto needs two judge families'
         return off
@@ -187,6 +200,8 @@ def checks_off(settings, script):
         scene['adopt'] = film['adopt']              # the continued scenes, not sequences made anew
     if film.get('no_codex'):
         scene['no_codex'] = True
+    if film.get('models') not in (None, 'both'):    # a film that names its models mode: its scenes are made in it (the film's stamp goes to each scene)
+        scene['models'] = film['models']
     if film.get('nolimit'):
         scene['time_scale'] = film.get('time_scale', 1.0)   # stage_scenes sets the team's clock
     built = dict(scene, **lanerun.scene_cfg(film, dict(kind='set')))
@@ -200,7 +215,22 @@ def checks_off(settings, script):
     return off
 
 
+def one_panel(cfg, script):
+    """What a one-model run whose config removes the seats of the second panel (`fable`: false) says before it
+    starts (onemodel.one_panel). A film says it for its own seats and for those of its scenes (`scene_cfg`; the
+    film's mode is that of every scene). [] for every other run, and when no one-model mode was said (models)."""
+    if not MODELS[0]:
+        return []
+    import onemodel
+    if script != FILM:
+        return onemodel.one_panel(cfg, MODELS[0])
+    scene = cfg.get('scene_cfg') if isinstance(cfg.get('scene_cfg'), dict) else {}
+    theirs = onemodel.one_panel(scene, MODELS[0])
+    return onemodel.one_panel(cfg, MODELS[0], film=True) + (['In the scenes of this film (`scene_cfg`):'] + theirs if theirs else [])
 def lines(record):
+    if 'one_panel' in record:                       # a one-model run without its second panel (onemodel.one_panel): said after the rest
+        rest = {k: v for k, v in record.items() if k != 'one_panel'}
+        return (lines(rest) if 'off' in rest else []) + list(record['one_panel'])
     return ['Profile %s. Checks off: %s' % (record['profile'], ', '.join(record['accept_off']) or 'none')] + [
         '  %s: %s' % (k, reason) for k, reason in sorted(record['off'].items())]
 
@@ -210,6 +240,9 @@ def preflight(cfg, script, name):
     for key in ('scene_cfg', 'graphic_cfg'):
         if isinstance(cfg.get(key), dict) and 'accept_off' in cfg[key]:
             raise ValueError('put accept_off at the top level, outside ' + key)
+    one = one_panel(cfg, script)                    # [] unless a one-model mode was said (models) and the config removes the second panel
+    if one and name == 'base' and 'accept_off' not in cfg:
+        return dict(profile=name, one_panel=one)
     if name == 'base' and 'accept_off' not in cfg:
         return None
     accepted = cfg.pop('accept_off', [])
@@ -219,4 +252,6 @@ def preflight(cfg, script, name):
     record = dict(profile=name, accept_off=sorted(off), off=off)
     if sorted(accepted) != sorted(off):
         raise ValueError('\n'.join(lines(record) + ['To run with exactly these checks off set "accept_off": ' + json.dumps(sorted(off))]))
+    if one:
+        record['one_panel'] = one
     return record

@@ -33,6 +33,16 @@ Kept and void. Work is void when nothing of it is in the film:
 Everything else is kept: for a session with several passes, every pass its result was built on (log/passes.jsonl,
 written by the node agent, names the work copy of each invocation; for sessions older than that file the last
 passes of the last attempt are taken, as the session's record counts them).
+
+The modes. A run made with a backend or a models mode of its own says so in RUN/stamp.json (siteconf.made, asked
+when the summary is made and at no other time: the node agent imports this module for session_requests alone;
+and asked only for a run that has the file: for a run without it siteconf.py is not loaded).
+The stamp the runs share goes into the --out file as it is (`backend`, `models`; runs whose stamps differ:
+`stamps`, one per run; a stamp that cannot be read: `stamp_error`), and nothing is added for runs without one.
+The summary of runs with a stamp begins with their mode and with what the dollars mean: they are what the Claude
+CLI computed at the prices of its API, and --prices times the Codex tokens; a run on the login of a subscription
+is not billed by them, they say how much of its allowance it used. Every other line is the line of before: in a
+run with one model tool the tool that had no session has no line, as in any summary.
 Standard library only."""
 import glob
 import json
@@ -353,6 +363,47 @@ def order(buckets):
     return sorted(buckets, key=lambda b: (b != 'kept', b))
 
 
+def stamp(runs):
+    """What the runs were made with: the stamp they share ({} for runs without one: made by `slurm` and `both`, the
+    record is then as it always was), or, when their stamps differ, each one's under `stamps`. A stamp that cannot
+    be read is said (`stamp_error`), never passed over as a run of both. A run that has no RUN/stamp.json is
+    answered here, by the two looks siteconf.made itself makes for it, and siteconf.py is not loaded for it: with
+    no run of the new modes this program loads no siteconf.py, as before the modes."""
+    each = {}
+    for r in runs:
+        mark = Path(r) / 'stamp.json'               # (siteconf.MADE)
+        if not (mark.exists() or mark.is_symlink()):
+            each[str(r)] = {}
+            continue
+        import siteconf                             # (made(): the stamp a run was made with. It reads no site file. Loaded where a stamp is there to ask)
+        try:
+            each[str(r)] = siteconf.made(r)
+        except (ValueError, OSError) as exc:
+            each[str(r)] = dict(stamp_error=str(exc)[:300])
+    first = next(iter(each.values()), {})
+    return dict(first) if all(v == first for v in each.values()) else dict(stamps=each)
+
+
+def mode_lines(made):
+    """The first lines of a summary of runs with a stamp (stamp(), or a record that took one: report.py): the mode,
+    what the dollars mean, and the one thing no program here can see. [] for runs without a stamp."""
+    if not (made.get('models') or made.get('stamps') or made.get('stamp_error')):
+        return []
+    import needs                                    # (common/needs.py: reached only for runs with a stamp, and after c2vtree)
+    if made.get('stamp_error'):
+        return ['models: not known. ' + made['stamp_error']]
+    if made.get('stamps'):
+        said = ['models: the runs were not made alike']
+        said += ['  %s: %s' % (Path(r).name, v.get('stamp_error') or 'models %s, backend %s' % (v.get('models', 'both'), v.get('backend', 'slurm')))
+                 for r, v in sorted(made['stamps'].items())]
+    else:
+        one = made['models'] if made['models'] in needs.TOOLS else None
+        said = ['models: %s, backend: %s%s' % (made['models'], made.get('backend'),
+                                              ' (every session is a %s session; the other tool has no line below)' % needs.NAME[one] if one else '')]
+    return said + ['the dollars are what an API would charge for these tokens (Fable: as its CLI computed them; Codex: --prices). A run on the '
+                   'login of a subscription is not billed by them: they say how much of its allowance it used', 'note: ' + needs.EXTRA_USAGE]
+
+
 def show(tot, rows):
     M = 1e6
     for scope in [s for s in tot if s != 'ALL'] + ['ALL']:
@@ -422,6 +473,9 @@ def main():
     else:
         rows = [r for r in map(scan, jobs) if r]
     tot = total(rows, json.loads(prices) if prices else None)
+    made = stamp(runs)                              # {} for runs without a stamp: nothing is printed and nothing is added below
+    for line in mode_lines(made):
+        print(line)
     show(tot, rows)
     print('read in %d s' % (time.time() - t))
     if out:
@@ -430,7 +484,14 @@ def main():
             json.dump(dict(made=time.strftime('%Y-%m-%d %H:%M:%S'), runs=[str(r) for r in runs], codex_fields=F, claude_fields=CF,
                            totals=tot, sessions=rows), f, separators=(',', ':'))
         os.replace(tmp, out)
+        if made:                                    # runs with a stamp: its fields join the record (`backend` and `models`, or `stamps`,
+            with open(out) as f:                    # or `stamp_error`), as report.py and poolreport.py carry them; the record of
+                rec = json.load(f)                  # runs without one is the one written above
+            with open(tmp, 'w') as f:
+                json.dump(dict(rec, **made), f, separators=(',', ':'))
+            os.replace(tmp, out)
 
 
 if __name__ == '__main__':
+    import c2vtree  # noqa: F401  (the words for a run with a stamp are in a group folder, common/needs.py: this module first)
     main()

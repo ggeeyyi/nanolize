@@ -47,6 +47,57 @@ need_install() {
   # the pool's own copy of the site file, whatever this shell names (a pool put together by hand has none: then the file in force)
   if [ -f "$(readlink -f "$I")/site.json" ]; then export C2V_SITE="$(readlink -f "$I")/site.json"; fi
 }
+# Whether the site file in force chose a backend or a models mode (docs/SITE.md: `backend`, `models.mode`). When it
+# did, SITE_BACKEND and SITE_MODELS are what the site reader says they are, each with its default when only the
+# other was chosen. The file is $C2V_SITE as need_install left it: the pool's own copy, or for a pool put together
+# by hand, which has none, the file this shell names. A site that chose nothing starts no process here. This shell
+# tells that from the text of the file: with the white space out and the two defaults written out taken out
+# (`"backend":"slurm"`, `"mode":"both"`: a default written out is the key left out), a text without `"backend":`
+# and without `"mode":` chose nothing. Every other text may have chosen, and only then the reader is asked, once
+# for a file in one start of this script (siteconf.py sh). What the reader refuses chose nothing here: the program
+# that reads the site next says what is wrong with it. A text that holds a \u escape of a letter of the two words
+# (a b c d e k m n o) is put to the reader as well: a key can be written with one, and then only the reader sees
+# it. Any other escape, the \u00e9 of a name, asks nobody. The reader's answer is evaluated whole,
+# as node/box.sh evaluates it: a value of the site is then a string whatever it holds, and never a command. It is
+# evaluated in a shell of its own, which hands back the two words and ends: this shell keeps nothing else of the
+# answer, so a name SITE_... that the caller's environment holds goes on to every child of this script as the
+# caller wrote it, as with the script of v0.1.0. What the function keeps (SITE_ASKED, SITE_BACKEND, SITE_MODELS)
+# is this script's own: what the caller's environment holds under these three names is dropped before any verb.
+unset SITE_ASKED SITE_BACKEND SITE_MODELS
+site_chose() {
+  local f=${C2V_SITE:-} text=
+  if [ "${SITE_ASKED:-}" != "of $f" ]; then
+    SITE_ASKED="of $f"; SITE_BACKEND=; SITE_MODELS=
+    case "$f" in                                       # the reader reads a leading ~ as a home (siteconf.path)
+      '~'|'~/'*) if [ -n "${HOME:-}" ]; then f=$HOME${f#'~'}; else f=; text='"mode":'; fi ;;
+      '~'*) f=; text='"mode":' ;;                      # the home of another account: only the reader knows where it is
+    esac
+    if [ -n "$f" ] && [ -f "$f" ] && [ -r "$f" ]; then IFS= read -r -d '' text < "$f" || true; fi
+    text=${text//[[:space:]]/}; text=${text//'"backend":"slurm"'/}; text=${text//'"mode":"both"'/}
+    case "$text" in
+      *'"backend":'*|*'"mode":'*|*'\u006'[1-5bdefBDEF]*)
+        text=$(eval "$(exec python3 -B "$I/siteconf.py" sh 2> /dev/null)"; printf '%s:%s' "${SITE_BACKEND:-}" "${SITE_MODELS:-}") || text=
+        SITE_BACKEND=${text%%:*}; SITE_MODELS=${text#*:} ;;
+    esac
+  fi
+  [ -n "${SITE_BACKEND:-}${SITE_MODELS:-}" ]
+}
+# Whether a run of this pool was made as a chosen backend or models mode: such a run has the record RUN/stamp.json
+# (siteconf.made), and no other run has one. The runs are those of POOL/runs.txt, read as `check` reads it. No
+# process is started.
+runs_stamped() {
+  local run
+  [ -f "$POOL/runs.txt" ] || return 1
+  while IFS= read -r run || [ -n "$run" ]; do
+    if [ -n "${run//[[:space:]]/}" ] && [ -e "$run/stamp.json" ]; then return 0; fi
+  done < "$POOL/runs.txt"
+  return 1
+}
+# Whether the site has no scheduler (the site key `backend` names something else than slurm). The pool's jobs are
+# then the adapter's (pool/backend.py), and `supply.py POOL job ...` speaks of them.
+no_scheduler() {
+  site_chose && [ -n "${SITE_BACKEND:-}" ] && [ "$SITE_BACKEND" != slurm ]
+}
 case "$CMD" in
   init)
     [ -e "$I" ] && { echo "$POOL has an install already: $(readlink -f "$I")"; exit 1; }
@@ -76,6 +127,10 @@ site = siteconf.site()
 Path(pool, 'install.json').write_text(json.dumps(dict(commit=commit, mode=mode, source=src, install=str(Path(inst).resolve()),
                                                        programs=release.programs(), site=site.digest, at=time.strftime('%F %T')), indent=1))
 print('install of %s: %s copy of %s at commit %s, site file %s (digest %s)' % (Path(pool).name, mode, src, commit[:12], site.path, site.digest[:12]))
+if siteconf.stamp():                              # a site that chose its backend or its model tools: the record says which
+    rec = json.loads(Path(pool, 'install.json').read_text())
+    rec.update(siteconf.stamp())
+    Path(pool, 'install.json').write_text(json.dumps(rec, indent=1))
 PY
     ;;
   check)
@@ -95,6 +150,12 @@ def say(good, text):
 rec = json.loads((pool / 'install.json').read_text())
 say(release.programs() == rec['programs'], 'install %s is the one frozen at init (%s, commit %s)' % (inst, rec['mode'], rec['commit'][:12]))
 say(site.digest == rec.get('site'), 'site file %s is the one recorded at init (digest %s)' % (site.path, site.digest[:12]))
+if siteconf.stamp():                              # the site chose a backend or a models mode (docs/PERSONAL.md): what the lines below say of the two
+    import precheck                               # logins, the home and the two model tools is said by pool/precheck.py, for the tools of that mode only
+    say = precheck.chosen(say, site, pool, inst)
+elif getattr(site, 'no_connectors', None) is not None:      # neither choice, and the site file names the connector switch (`models.no_connectors`):
+    import precheck                               # the one line about it (pool/precheck.py, switch); every other line is the one of always
+    precheck.tell(say, precheck.switch(site))
 try:                                              # the Codex login: only its expiry time is read
     tok = json.loads(Path(site.codex_login).read_text())['tokens']['access_token'].split('.')[1]
     left = (json.loads(base64.urlsafe_b64decode(tok + '=' * (-len(tok) % 4)))['exp'] - time.time()) / 3600
@@ -127,6 +188,8 @@ for r in runs:
         say(True, 'run %s is pinned to this install' % Path(r).name)
     except SystemExit as e:
         say(False, str(e))
+if siteconf.stamp():                              # one machine or one model tool: what is installed, what the machine has, what a run is expected to use
+    precheck.tell(say.plain, precheck.lines(site, pool, inst))
 print('threads of this user on this machine: %s (keep the login node light)' % subprocess.run(
     'ps -L -u %d --no-headers | wc -l' % os.getuid(), shell=True, capture_output=True, text=True).stdout.strip())
 sys.exit(0 if ok else 1)
@@ -155,6 +218,12 @@ PY
     need_install
     if pgrep -u "$(id -u)" -af 'supply.py' | grep -F -- "$POOL auto" > /dev/null; then echo "a supply of this pool is running already"; exit 1; fi
     [ -e "$POOL/stop.flag" ] && { echo "the pool is stopped (POOL/stop.flag): move the flag aside first"; exit 1; }
+    if no_scheduler; then
+      # The supply looks for the jobs of this user (supply.reconcile), and a bare shell may name none.
+      [ -n "${USER:-}${LOGNAME:-}" ] || export USER="$(id -un)"
+      echo "no scheduler (backend $SITE_BACKEND): the supply keeps one worker on this machine, started when work waits"
+      [ -e "$POOL/fake" ] && echo "POOL/fake is there: a test pool. Its worker runs stand-in sessions only; no model is asked and no login is read"
+    fi
     # Session starts are paced on the account's side, not the pool's: every pool started here takes its start
     # slots from one folder (hold.starts_dir), beside the request clock that the supplies of all pools share, so
     # that two pools together start no faster than one. Not in a dry run and not with the variables of a test: a
@@ -181,6 +250,12 @@ PY
     ;;
   status)
     need_install
+    # A pool whose site file chose a backend or a models mode says so first, and so does a run that was made as one
+    # (RUN/stamp.json; docs/PERSONAL.md). A pool of a cluster with both tools has neither: the two questions start
+    # no process for it (site_chose, runs_stamped), nothing more is started here and nothing is said.
+    if site_chose || runs_stamped; then
+      python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import c2vtree, precheck; sys.stdout.write(precheck.status(sys.argv[2]))' "$I" "$POOL" || true
+    fi
     python3 "$I/pool/supply.py" "$POOL" status
     python3 "$I/node/hold.py" "$POOL" status
     if [ -f "$POOL/alarm.log" ]; then echo "last alarms:"; tail -n 5 "$POOL/alarm.log" | cut -c1-300; else echo "no alarm"; fi
@@ -191,6 +266,7 @@ PY
         echo "the proof of $(basename "$r") waits to be collected: python3 $I/drivers/proofrun.py $r --collect"
       fi
     done
+    if no_scheduler; then python3 "$I/pool/supply.py" "$POOL" job list; fi         # (a pool of before starts nothing here)
     ;;
   pause)  need_install; python3 "$I/node/hold.py" "$POOL" open "$1" "${2:-held by hand}" ;;
   go)     need_install; python3 "$I/node/hold.py" "$POOL" close "$1" ;;
@@ -201,6 +277,22 @@ PY
     python3 "$I/pool/supply.py" "$POOL" cancel
     echo "pool stopped: no node is ordered, the pool's jobs are cancelled, what ran went back to the queue."
     echo "to go on later: move $POOL/stop.flag aside and start the supply again; the runs continue where they were."
+    # Only on a machine without a scheduler (the site chose the backend `local`): a pool of before starts nothing
+    # more here and prints nothing more.
+    if no_scheduler; then
+      # Wait until the pool's local jobs, and everything they started, have ended; end what a dead job left.
+      if python3 "$I/pool/supply.py" "$POOL" job stop; then
+        # No session of the pool is left on this machine: now, and not before, the copies of a login in the homes of
+        # its sessions are made empty (node/hold.py, when it has the verb). A session that still ends may need its own.
+        if grep -q -w blank "$I/node/hold.py"; then python3 "$I/node/hold.py" "$POOL" blank all; fi
+      elif grep -q -w blank "$I/node/hold.py"; then
+        echo "a job of this pool has not ended yet: the copies of a login in the homes of its sessions are NOT made empty now."
+        echo "when \`python3 $I/pool/supply.py $POOL job list\` shows no local job, run: python3 $I/node/hold.py $POOL blank all"
+      fi
+    fi
     ;;
   *) sed -n '5,18p' "$0"; exit 2 ;;
 esac
+# Only on a machine without a scheduler, after `resume`: the supply is what starts the worker of a run that goes on.
+# When none of this pool runs (the pool was stopped, the machine was started again), say so with the one command.
+if [ "$CMD" = resume ] && no_scheduler; then python3 "$I/pool/supply.py" "$POOL" job supply; fi

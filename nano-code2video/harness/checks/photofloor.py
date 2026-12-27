@@ -8,6 +8,7 @@ from pathlib import Path
 
 import ask
 import lib
+import onemodel
 import pilots
 from fileio import read_json as read, sha256_file, write_json_sorted as write
 
@@ -176,6 +177,7 @@ class Floor:
             self.record = calibrate(self.cfg, self.folder)
         except (OSError, ValueError, TypeError, subprocess.SubprocessError) as e:
             self.record = dict(error=str(e), families={})
+        self.record.update(onemodel.mark(self.cfg))    # a one-model run: the record says who judged ({} in a run of both models)
         self.record['checks'] = {}
         write(self.path, self.record)
         lib.log('photo controls', self.record.get('error') or self.record['families'])
@@ -208,6 +210,7 @@ class Floor:
                                      proof=str(src), verdict='unseen', name='photo_' + key, image=key + '.jpg')
             if not models:
                 row['why'] = self.record.get('error') or 'no family passed the controls'
+                row['why'] = self.record.get('error') or onemodel.words(row['why'])      # (a one-model run: no panel of its judges passed them)
                 continue
             try:
                 row['original'] = sha256_file(src)

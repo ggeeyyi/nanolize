@@ -18,17 +18,23 @@
 #   BOX_RO="SRC:REL [SRC:REL ...]" adds read-only views of other folders at ~/work/REL
 #   BOX_KIT=DIR shows DIR as ~/kit in place of the default kit (an arm of an experiment that gets fewer tools)
 #   BOX_ASSETS=DIR shows DIR as ~/assets in place of the default library; an empty folder hides the library
+#   --tools=codex|claude, given before WORKDIR, shows the one model tool the task's run was made with and nothing of
+#   the other (the caller gives it for a task of such a run; a site with one tool shows that one whatever is
+#   given). No variable of the caller's shell says which tools are shown.
 #   FORCE_PROMPT_CACHING_5M is passed through when the node agent sets it: a Claude session that is one short call
 #   writes its prompt cache at the five-minute price (ask.py, short_call)
 #   C2V_ASSETS_ALLOWED is passed through when the node agent sets it: the run's config has `assets`, so the scene's
 #   code may take from ~/assets (agent.py, leaves)
 # usage: box.sh WORKDIR SESSION_HOME CACHE_DIR CMD [ARGS...]     (CUDA_VISIBLE_DEVICES is passed through)
 set -euo pipefail
+unset SITE_BACKEND          # the backend is the site file's to say (siteconf.py sh, below, prints it only when the site chose one): a variable of the caller is no input
 HERE=$(dirname "$(dirname "$(readlink -f "$0")")")      # the install root: this script is in its folder node/
+unset SITE_MODELS BOX_TOOLS                             # which model tools are shown: the site file and --tools say it, never the caller's shell
 SITE=$(python3 "$HERE/siteconf.py" sh) || exit 78      # this cluster's paths, from the site file (docs/SITE.md)
 eval "$SITE"
 PKG=$SITE_CODEX_PKG
 CL=$(readlink -f "$SITE_CLAUDE" 2>/dev/null || true)
+TOOLS=both; case "${1:-}" in --tools=*) TOOLS=${1#--tools=}; shift ;; esac      # (the run of this task was made with one model tool)
 W=$(readlink -f "$1"); CH=$(readlink -f "$2"); CA=$(readlink -f "$3"); shift 3
 mkdir -p "$CA/cache" "$CA/nv"
 B=/home/c2v
@@ -41,10 +47,27 @@ for h in ${SITE_HIDE[@]+"${SITE_HIDE[@]}"}; do if [ -e "$h" ]; then args+=(--tmp
 RH=$(readlink -f "$SITE_HOME" 2>/dev/null || true)
 for h in /home ${SITE_HIDE[@]+"${SITE_HIDE[@]}"}; do case "$RH/" in "${h%/}"/*) RH= ;; esac; done
 if [ -n "$RH" ] && [ "$RH" != / ] && [ -d "$RH" ]; then args+=(--tmpfs "$RH"); fi
+# Which model tools the sandbox shows. Both, as it always did, unless the site has one tool only (`models.mode` of
+# the site file) or the caller says that the run of this task was made with one only (--tools=codex|claude).
+# With one tool nothing of the other is there: not its program, not the folder of its login, not its variables. A
+# site with one tool cannot be widened by --tools. Nothing here is read from the caller's environment.
+if [ "${SITE_MODELS:-both}" != both ]; then TOOLS=$SITE_MODELS; fi
+case "$TOOLS" in both|codex|claude) ;; *) echo "box: --tools must be both, codex or claude (found $TOOLS)" >&2; exit 78 ;; esac
+if [ "$TOOLS" = both ]; then
 args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.codex" --bind "$CH" "$B/.claude"
   --tmpfs "$B/.codex/plugins" --tmpfs "$B/.codex/cache"
   --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
   --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$PKG" "$B/codex" --ro-bind "$(readlink -f "${BOX_KIT:-$HERE/kit}")" "$B/kit")
+elif [ "$TOOLS" = codex ]; then
+  CL=                                               # ... the Claude binary is not shown, also where the machine has one
+  args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.codex" --tmpfs "$B/.codex/plugins" --tmpfs "$B/.codex/cache"
+    --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
+    --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$PKG" "$B/codex" --ro-bind "$(readlink -f "${BOX_KIT:-$HERE/kit}")" "$B/kit")
+else                                                # claude: no Codex package, which need not be on the machine at all
+  args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.claude"
+    --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
+    --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$(readlink -f "${BOX_KIT:-$HERE/kit}")" "$B/kit")
+fi
 FF=$SITE_FFMPEG
 args+=(--dir "$B/bin")
 # ~/assets <- the library of external CC0 and public-domain material (HDRIs, texture sets, maps), read-only
@@ -68,8 +91,24 @@ args+=(--unshare-pid --unshare-ipc --die-with-parent --chdir "$B/work"
   --setenv PATH "$B/codex/bin:$B/codex/codex-path:$B/bin:$B/blender:$B/kit:/usr/local/bin:/usr/bin:/bin"
   --setenv CLAUDE_CONFIG_DIR "$B/.claude" --setenv DISABLE_AUTOUPDATER 1
   --setenv CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC 1 --setenv PYTHONDONTWRITEBYTECODE 1)
+case "$TOOLS" in           # one tool: the variables and the path of the other are not set
+  codex) args+=(--unsetenv CLAUDE_CONFIG_DIR --unsetenv DISABLE_AUTOUPDATER --unsetenv CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC) ;;
+  claude) args+=(--setenv PATH "$B/bin:$B/blender:$B/kit:/usr/local/bin:/usr/bin:/bin") ;;
+esac
 [ -z "${BOX_PROOF:-}" ] || args+=(--setenv BOX_PROOF "$B/proof")
 [ -d /run/munge ] && args+=(--tmpfs /run/munge)          # no job submissions from inside
+# The backend `local` (the site key `backend`): one machine has no job whose device list fences the cards, so the
+# sandbox does. Of the GPUs the task has only the device files of those that CUDA_VISIBLE_DEVICES names by UUID
+# (node/agent.py gives a task its cards so on `local`): a new /dev is laid over the one above, with the usual
+# devices, the driver's own files and these cards. A value that is no UUID (-1, nothing, an index) names no card
+# here, and the task has none. A machine without the driver's folder (a test without GPUs) is left as it is.
+# The rule and the driver's paths are node/machine.py's (fence): one more process, on `local` only. When it fails the
+# task is not started: a sandbox of `local` never begins with the /dev above, which shows every card.
+if [ "${SITE_BACKEND:-}" = local ]; then
+  FENCE=$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import c2vtree, machine; print("\n".join(machine.fence(sys.argv[2])))' "$HERE" "${CUDA_VISIBLE_DEVICES:-}") || {
+    echo "box: the fence of the GPUs' device files could not be made (node/machine.py, fence): the task is not started" >&2; exit 78; }
+  if [ -n "$FENCE" ]; then while IFS= read -r a; do args+=("$a"); done <<< "$FENCE"; fi
+fi
 for v in CUDA_VISIBLE_DEVICES http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY PILOT_FAKE PILOT_FAKE_SLEEP FORCE_PROMPT_CACHING_5M C2V_ASSETS_ALLOWED; do
   [ -n "${!v:-}" ] && args+=(--setenv "$v" "${!v}")
 done

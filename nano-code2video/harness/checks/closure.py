@@ -78,6 +78,7 @@ import time
 from pathlib import Path
 
 import c2vtree
+import onemodel
 
 HERE = c2vtree.ROOT
 LEDGER = 'findings.json'
@@ -101,6 +102,8 @@ def validate(cfg):
             v = cfg[key]
             if type(v) not in (int, float) or v < 0 or not math.isfinite(v * 120):
                 raise ValueError('%s must be finite nonnegative minutes' % key)
+    import closing
+    closing.validate(cfg)                           # the keys of the closing standard (closing.py): all absent by default
 
 
 def mode(cfg):
@@ -159,6 +162,10 @@ def ledger(run):
             import owner
             if owner.on(cfg):
                 owner.assign(run, d['items'])
+        made = onemodel.stamp(run)                  # the stamp the run was made with, read once ({} for slurm and both: nothing is added)
+        if made and (json.dumps(d, sort_keys=True) != was or (run / LEDGER).is_file()):
+            d.update(made)                          # the ledger that is kept says which backend and models made the run, and in a
+            d.update(onemodel.mark(cfg, run))       # one-model run who judged
         if json.dumps(d, sort_keys=True) != was:
             write(run / LEDGER, d)
 
@@ -216,6 +223,7 @@ def add(run, source, shot, key, text, level='report', frames=None, version=None,
     shot = None if shot == '-' else shot        # a finding of the whole cut: the same item whoever writes it, with this module or without
     fid_ = ident(source, shot, key, place)
     new = dict(source=source, shot=shot, frames=frames, text=text, level=level, version=version, **more)
+    onemodel.tools(new.get('seats'), run=run)       # a one-model run: a seat's row in a finding says which tool sat on it (nothing otherwise)
     if place is not None:
         new['place'] = place
     with (ledger(run) if _batch is None else contextlib.nullcontext(_batch[0])) as d:
@@ -249,6 +257,12 @@ def settle(run, fid, state, by, why, **more):
     that judged it, 'rule' or the name of the program. Returns the item, None when there is none of that id."""
     if state not in STATES[1:]:
         raise ValueError('no such state: %r' % (state,))
+    if by in ('rule', 'closure'):                   # a sentence of this module: in a one-model run it names the one model and its panels
+        why = onemodel.words(why, run)
+    if by == 'intake' and state == 'left':          # intake's own sentence of why an item stands, and its copy in the reason it gives: the same
+        why = onemodel.words(why, run)
+        if isinstance(more.get('open_reason'), dict) and isinstance(more['open_reason'].get('detail'), str):
+            more['open_reason'] = dict(more['open_reason'], detail=onemodel.words(more['open_reason']['detail'], run))
     return _settle(run, fid, state, by, why, None, **more)
 
 
@@ -262,6 +276,10 @@ def _settle(run, fid, state, by, why, _question, **more):
             # A verdict belongs to the version asked about. The check and update share the lock.
             if not (it['state'] == 'open' or (it['state'] == 'left' and it.get('by') == 'closure')):
                 return None
+            if 'files' in _question:                # config intake: the question says which assembly (the file's SHA-256) each finding was measured on when it was put
+                import intake
+                if not intake.answered(it, fid, _question, new):
+                    return None                     # an answer about another assembly of the same name: it is put on record, and it settles nothing
             if 'versions' in _question and it.get('version') != _question['versions'].get(fid):
                 return None
         if any(it.get(k) != v for k, v in new.items()):
@@ -306,7 +324,7 @@ def seats(rec):
     return answered - fail, fail
 
 
-def regression(before, after, drop=2):
+def regression(before, after, drop=2, scale=None, scale_before=None):
     """The one rule for "worse than before" of an element in two versions (its close-look records, pilots.outcome):
     at least `drop` judges fewer pass it than before and at least `drop` more reject it. A judge who did not answer
     makes nothing worse (he is one pass fewer and no rejection more), and a look that nobody answered proves
@@ -316,21 +334,27 @@ def regression(before, after, drop=2):
     element do not all answer the same (in the close looks of ten delivered scenes one family split, one or two of
     three, in every eighth look), so that a second look at an element that did not change comes out one judge
     worse about once in fifteen, and one of ten elements about every second time (a model fitted to those looks,
-    not a count). With 2 it is about once in seventy and once in eight."""
+    not a count). With 2 it is about once in seventy and once in eight.
+    scale: config closure_second_judges (closing.scale): the second look has a panel of another size by design, and
+    its counts are brought to the size of the first before they are compared. scale_before: the same for the look
+    before, when it was asked twice (config closure_refuse_repeat 2, closing.refuse_step)."""
     what = (after or before or {}).get('what') or 'the element'
     a, b = seats(before), seats(after)
-    if a and b and min(a[0] - b[0], b[1] - a[1]) >= max(1, int(drop)):
+    c = (b[0] * scale, b[1] * scale) if scale and b else b
+    d = (a[0] * scale_before, a[1] * scale_before) if scale_before and a else a
+    if a and b and min(d[0] - c[0], c[1] - d[1]) >= max(1, int(drop)):
         return '%s passes %d of %d judges, before it passed %d of %d' % (what, b[0], sum(b), a[0], sum(a))
     if a and after and 'covers no pixel' in str(after.get('error') or ''):
         return '%s is no longer in the frames it was looked at in' % what
     return None
 
 
-def compare_looks(run, sid, t0, t1, drop=2, unverified=None):
+def compare_looks(run, sid, t0, t1, drop=2, unverified=None, scale=None, judged=None):
     """What the look at version t1 of a shot found worse than the look at version t0: sentences, [] when nothing.
     An element that one of the two looks saw outside the frames the plan gives it is not compared: a look at another
     moment proves nothing about it, so it refuses no version. What the rule would have said of such an element is
-    appended to `unverified` (a list), for the record."""
+    appended to `unverified` (a list), for the record. judged (a list): [element, sentence] of each sentence that
+    is a count of judges, for closing.refuse_check."""
     import pilots
     looks = pilots.load(run)['looks']
     a, b = looks.get(t0) or {}, looks.get(t1) or {}
@@ -347,7 +371,7 @@ def compare_looks(run, sid, t0, t1, drop=2, unverified=None):
 
     for k, r1 in sorted((b.get('close') or {}).items()):
         r0 = (a.get('close') or {}).get(k) or {}
-        w = regression(r0, r1, drop)
+        w = regression(r0, r1, drop, scale)
         if not relevant(t0, k, r0) or not relevant(t1, k, r1):
             win = next((e.get('frames') for t in (t1, t0) for e in states[t].get('elements', []) if e['k'] == k and e.get('frames')), None)
             if w and win and unverified is not None:
@@ -355,6 +379,8 @@ def compare_looks(run, sid, t0, t1, drop=2, unverified=None):
             continue
         if w:
             worse.append(w)
+            if judged is not None and seats(r0) and seats(r1) and not w.endswith('looked at in'):
+                judged.append([k, w])
     # Missing named objects have no frame, so test the probe itself independently of a crop.
     def measured_elements(tag):
         return (states[tag].get('probe_result') or {}).get('elements') or {}
@@ -430,11 +456,21 @@ def _after(it, tag, f):
         it.update(new, at=time.time())
 
 
-def follow(run, sid, tag):
+def follow(run, sid, tag, cfg=None):
     """Version `tag` of the shot is the one that goes on. What its close look and its target probe found is brought
     into the ledger: a finding that has no item yet is added, open; an open item says what this look says; and
     beside an item that was settled on an earlier version is set what this look found (`after`): cured, still
-    there, or not verified. Nothing that was settled is opened again. The same call again changes nothing."""
+    there, or not verified. Nothing that was settled is opened again. The same call again changes nothing.
+    cfg: with `closure_cure` or `closure_repeat` (closing.py) a cure needs more than a look that does not raise it."""
+    if cfg and (cfg.get('closure_cure', 'flag') != 'flag' or int(cfg.get('closure_repeat', 0)) > 0):
+        import closing
+        _follow(run, sid, tag, closing.holds(cfg))
+        closing.after_follow(run, cfg, sid, tag)
+    else:
+        _follow(run, sid, tag)
+
+
+def _follow(run, sid, tag, held=None):
     found = look_of(run, sid, tag)
     with ledger(run) as d:
         mine = {x['id']: x for x in d['items'] if x.get('shot') == sid and x.get('source') in ('close', 'targets')}
@@ -450,6 +486,12 @@ def follow(run, sid, tag):
                     if any(it.get(k) != v for k, v in new.items()):
                         it.update(new, at=time.time())
                 elif it['state'] == 'open' and f['examined']:
+                    why = held(it, f) if held and it.get('version') != tag else None
+                    if why:                         # config closure_cure: a look that does not raise it by a margin of one takes nothing back
+                        new = dict(after='unverified', after_version=tag, after_why=why, after_passes=f['item'].get('passes'))
+                        if any(it.get(k) != v for k, v in new.items()):
+                            it.update(new, at=time.time())
+                        continue
                     it.update(state='dismissed', by='rule', at=time.time(), why='the check took it back when its last answers were in'
                               if it.get('version') == tag else 'the check does not raise it on the version that goes on (%s)' % tag)
             else:
@@ -647,6 +689,9 @@ def evidence_of(todo, lock_out):
     pics = [(p, n) for p, n in ((ck / 'strip.png', 'SHOT.png'), (ck / 'mid_small.jpg', 'MID.jpg')) if p.is_file()]
     if not pics:
         return [], {}, ''
+    if any(it.get('measured_on') and it.get('rows') for it in todo):     # config intake (only it writes `measured_on`): one item holds several rows of one measurement
+        import intake
+        todo = intake.shown(todo, lock_out)         # a picture for each row, as each would get as an item of its own
     ids, blocks, extra = {}, [], 0
     for n, it in enumerate(todo, 1):
         key, own, reel = 'F%d' % n, [], None
@@ -667,6 +712,10 @@ def evidence_of(todo, lock_out):
             else:
                 lost += 1
         blocks.append(describe(key, it, own, reel))
+        if lost and it.get('measured_on'):          # config intake: a picture the question holds as another finding's (the same bytes) is named, not called unsent
+            import intake
+            said, lost = intake.held_as(files, pics, own, lost)
+            blocks[-1] += said
         if lost:                                    # the seat is told what it does not see: no verdict on a picture it never got
             blocks[-1] += ('\n%d picture(s) of this finding could not be sent with this question (%s). If the pictures you have do not '
                            'show it, answer "cannot tell".' % (lost, 'a question carries at most %d pictures of single findings' % MAX_PICTURES
@@ -763,17 +812,37 @@ def triage_begin(run, cfg, sid, phase, tag, lock_out, scene_line='', ask=None, l
             import compose_report
             todo = (compose_report.delivered(Path(run), todo) if phase == 'end'
                     else compose_report.current(Path(run), sid, tag, todo))
+        if cfg.get('closure_standard', 'off') == 'act':     # the record that a check was not made is no question for a judge of pictures (closing.py)
+            import closing
+            todo, aside = closing.triage_aside(todo)
+            if phase == 'end':                      # before the fix stage it stays open: the check may still be made; here nobody follows
+                for it in aside:
+                    _settle(run, it['id'], 'left', 'closure', closing.NOT_MADE_WHY, None, open_reason={'class': 'unverified', 'detail': closing.NOT_MADE_WHY})
+        load = int(cfg.get('closure_triage_load', 0))
+        if load > 0:                                # a question about more findings than a seat can be shown is no look at them (closing.py)
+            import closing
+            todo, rest = closing.triage_cut(todo, load)
+            if phase == 'end':                      # before the fix stage they stay open for the seat at the end; here nobody follows
+                for it in rest:
+                    _settle(run, it['id'], 'left', 'closure', closing.load_why(load), None)
         st = dict(sid=sid, phase=phase, tag=tag, stage='done', ids={}, at=time.time())
         if todo:
             st['versions'] = {it['id']: it.get('version') for it in todo}
             pics, ids, text = evidence_of(todo, lock_out)
+            if cfg.get('closure_data_facts', False) and ids:
+                import closing
+                text = closing.with_facts(run, todo, ids, text)
             st['ids'] = ids or {'F%d' % n: it['id'] for n, it in enumerate(todo, 1)}
+            if cfg.get('intake') is True:           # (checks/intake.py) which assembly each finding was measured on, and the rows this question holds no picture of
+                import intake
+                st.update(intake.asked(todo, pics, lock_out))
             if float(cfg.get('closure_triage_min', 8)) <= 0:      # no minutes: no seat is bought that nobody waits for
                 _leave(run, st, 'closure_triage_min is 0: no triage seat was asked')
             elif pics:
                 st.update(stage='asking', name='triage_%s%s' % (sid, '_end' if phase == 'end' else ''), model=seat_model(cfg),
                           prompt=question(text, pics, scene_line), pictures=[[str(p), n] for p, n in pics],
                           minutes=float(cfg.get('closure_triage_min', 8)))
+                onemodel.tools(st, run=run)         # a one-model run: the seat's row says which tool sat on it (nothing otherwise)
             else:
                 _leave(run, st, 'there is no picture of the shot to show a triage seat')
         write(f, st)
@@ -871,10 +940,23 @@ NOTES_HEAD = ('\n## Findings of the checks that a reviewer confirmed\n\n'
               'that a viewer of the film would see. Treat them like the problems the reviewers listed.\n\n')
 
 
-def notes_text(run, sid):
-    """The notes of a shot's triage seat as a part of the review its fix session reads ('' when there is none)."""
+NOTES_IDS = ('Each note begins with the id of its finding in square brackets, and the finding as it was raised stands under it. In '
+             '`FIXNOTES.md` write one line for each note: it begins with the same id in square brackets and says what you changed '
+             'for it, or that you left it and why.\n\n')
+
+
+def notes_text(run, sid, ids=False):
+    """The notes of a shot's triage seat as a part of the review its fix session reads ('' when there is none).
+    ids (closing.note_ids: config closure_standard or closure_label "act"): each note carries the id of its ledger
+    item and the finding's own words, and the author is asked to answer each by its id (closing.note_answers reads
+    the answers). Without it the text is the seat's sentences alone, as before."""
     # the frames of a finding, where the plan gives them; the frame a cut-out was made of is no place to fix
     when = lambda it: it.get('window') if it.get('source') == 'close' else it.get('frames')
+    if ids:
+        lines = ['- [%s] %s%s%s' % (it['id'], it['note'], ' (%s)' % span(when(it)) if when(it) else '',
+                                  '\n  The finding as it was raised: %s' % ' '.join(str(it['text']).split()) if it.get('text') else '')
+                 for it in sorted(items(run, sid, 'note'), key=lambda x: x['id']) if it.get('note')]
+        return NOTES_HEAD + NOTES_IDS + '\n'.join(lines) + '\n' if lines else ''
     lines = ['- %s%s' % (it['note'], ' (%s)' % span(when(it)) if when(it) else '')
              for it in sorted(items(run, sid, 'note'), key=lambda x: x['id']) if it.get('note')]
     return NOTES_HEAD + '\n'.join(lines) + '\n' if lines else ''
@@ -925,18 +1007,27 @@ def spent(run):
     return out
 
 
-def summary(run, cfg, d=None):
+def summary(run, cfg, d=None, count=True):
     """What the ledger holds and what closure spent, for the log, the ledger's own `scene` entry and the report. d: the
-    ledger as its holder has it (inside `with ledger(run)`), so that the tally is of that very state."""
+    ledger as its holder has it (inside `with ledger(run)`), so that the tally is of that very state. count False (the
+    report, which does not carry it): the count by the closing standard is not made. With "act" an error of that count is
+    raised, for the settlement to be held by; a reader after the scene's end must not be lost to it."""
     run = Path(run)
     left = [dict(id=x['id'], shot=x.get('shot'), frames=x.get('frames'), text=x.get('text'), why=x.get('why'), by=x.get('by'),
                  **({'owner': x['owner']} if x.get('owner') else {}),
                  **({'note': x['note']} if x.get('note') else {}))
             for x in sorted((x for x in (d or load(run))['items'] if x.get('state') == 'left'), key=lambda x: x['id'])]
-    return dict(mode=mode(cfg), tally=tally(run, d), left=left, spent=spent(run),
-                bounds=dict(closure_rounds=int(cfg.get('closure_rounds', 1)), closure_sessions=int(cfg.get('closure_sessions', 2)),
-                            closure_triage_min=float(cfg.get('closure_triage_min', 8)), closure_wait_min=float(cfg.get('closure_wait_min', 10)),
-                            closure_drop=int(cfg.get('closure_drop', 2))))
+    out = dict(mode=mode(cfg), tally=tally(run, d), left=left, spent=spent(run),
+               bounds=dict(closure_rounds=int(cfg.get('closure_rounds', 1)), closure_sessions=int(cfg.get('closure_sessions', 2)),
+                           closure_triage_min=float(cfg.get('closure_triage_min', 8)), closure_wait_min=float(cfg.get('closure_wait_min', 10)),
+                           closure_drop=int(cfg.get('closure_drop', 2))))
+    if count and cfg.get('closure_standard', 'off') != 'off':    # what each settlement is worth by the closing standard (closing.py)
+        import closing
+        out['standard'] = closing.counted(run, cfg, d)          # ("report": an error of that reading is a word here, not the loss of the summary)
+    if cfg.get('closure_refused_cures', 'off') != 'off':    # what a fix version that was not delivered had cured (closing.py)
+        import closing
+        out['undelivered'] = closing.undelivered_list(d or load(run))
+    return out
 
 
 def _close(run, cfg, why, done=None):
@@ -947,8 +1038,18 @@ def _close(run, cfg, why, done=None):
         for it in d['items']:
             if it['state'] == 'open':
                 it.update(state='left', by='closure', why=why(it), at=time.time())
+        if cfg.get('closure_refused_cures', 'off') == 'act':
+            import closing
+            closing.undelivered_close(cfg, d)       # a finding that stood open until now says where it was cured
+        unread = None
+        if cfg.get('closure_standard', 'off') != 'off':
+            import closing
+            unread = closing.enforced(run, cfg, d)[1]       # every item gets its record; "act": a settlement that is no closing does not stand
         d['closed'] = d.get('closed') or time.time()
         out = summary(run, cfg, d)
+        out.update(onemodel.mark(cfg, run))         # a one-model run: the summary the ledger keeps says who judged ({} otherwise)
+        if unread:                                  # "report", and the reading raised: the close is the scene's own, and the count says that it could not be read
+            out['standard'] = dict(out['standard'], **unread)
         d['scene'] = dict({k: v for k, v in out.items() if k != 'left'}, ended=(d.get('scene') or {}).get('ended') or time.time())
         if done:
             write(done, dict(at=time.time()))
@@ -963,7 +1064,7 @@ def close_scene(run, cfg, versions, scene_line='', sleep=time.sleep, log=print, 
     run = Path(run)
     for sid, lock_out in sorted(versions.items()):
         tag = tag_of(lock_out)
-        follow(run, sid, tag)
+        follow(run, sid, tag, cfg)
         note_gaps(run, sid, tag, replaced(run, sid, tag))
     take_in(run)
     rules(run, None, 'end')
@@ -993,7 +1094,7 @@ def late(run, cfg, answer=None, log=print):
     import pilots
     for sid in sorted(pilots.load(run)['chosen']):
         tag = pilots.chosen(run, sid)
-        follow(run, sid, tag)
+        follow(run, sid, tag, cfg)
         note_gaps(run, sid, tag, replaced(run, sid, tag))
     take_in(run)
     rules(run, None, 'end')
@@ -1006,11 +1107,24 @@ def late(run, cfg, answer=None, log=print):
 def report(run):
     """For report.py: the tally, what was spent and the items that were left, of a scene; of a film, those of its
     scenes together. None for a run without a ledger. A ledger that cannot be read is not counted and is named
-    (`unreadable`): the report of the run is made all the same, and says so."""
+    (`unreadable`): the report of the run is made all the same, and says so. config closure_standard: a scene that is
+    HELD as not settled says so (`held`: closing.held_of, with the place of the record that lists every finding), also
+    where its ledger cannot be read, and the report is not lost to the error that held the scene."""
     try:
         return _report(Path(run))
     except ValueError as e:
-        return dict(tally={}, left=[], unreadable='%s: %s' % (Path(run).name, str(e)[:160]))
+        return _held(Path(run), read(Path(run) / 'config.json'), dict(tally={}, left=[], unreadable='%s: %s' % (Path(run).name, str(e)[:160])))
+
+
+def _held(run, cfg, rep):
+    """config closure_standard: the report of a scene whose settlement did not run carries the hold as it stands (`held`).
+    Without the key, or without a hold, `rep` as it is."""
+    if isinstance(cfg, dict) and cfg.get('closure_standard', 'off') != 'off':
+        import closing
+        held = closing.held_of(run)
+        if held:
+            rep['held'] = held
+    return rep
 
 
 def _report(run):
@@ -1023,19 +1137,20 @@ def _report(run):
     names = [n for n in planned if (run.parent / str(n) / LEDGER).is_file()]
     if names:
         scenes = {n: report(run.parent / n) for n in names}
-        own = summary(run, read(run / 'config.json') or {}) if (run / LEDGER).is_file() else None
+        own = summary(run, read(run / 'config.json') or {}, count=False) if (run / LEDGER).is_file() else None
         total = {}
         for r in list(scenes.values()) + ([own] if own else []):
             for k, v in r['tally'].items():
                 if isinstance(v, int):
                     total[k] = total.get(k, 0) + v
         bad = '; '.join(r['unreadable'] for r in scenes.values() if r.get('unreadable'))
-        return dict(tally=total, scenes={n: dict(tally=r['tally'], spent=r.get('spent')) for n, r in scenes.items()},
+        return dict(tally=total, scenes={n: dict(tally=r['tally'], spent=r.get('spent'), **({'held': r['held']} if r.get('held') else {})) for n, r in scenes.items()},
                     left=[dict(x, scene=n) for n, r in scenes.items() for x in r['left']] + (own['left'] if own else []), **({'unreadable': bad} if bad else {}))
     if not (run / LEDGER).is_file():
         return None
-    out = summary(run, read(run / 'config.json') or {})
-    return dict(tally=out['tally'], spent=out['spent'], left=out['left'], ended=bool((load(run).get('scene') or {}).get('ended')))
+    cfg = read(run / 'config.json') or {}
+    out = summary(run, cfg, count=False)
+    return _held(run, cfg, dict(tally=out['tally'], spent=out['spent'], left=out['left'], ended=bool((load(run).get('scene') or {}).get('ended'))))
 
 
 def report_lines(found):
@@ -1043,6 +1158,10 @@ def report_lines(found):
     t = found['tally']
     lines = ['findings of the report-only checks: %d (note %d, dismissed %d, explained %d, repair %d, left %d, open %d)'
              % (t.get('items', 0), t.get('note', 0), t.get('dismissed', 0), t.get('explained', 0), t.get('repair', 0), t.get('left', 0), t.get('open', 0))]
+    held = [(n, h) for n, h in [('', found.get('held'))] + [(n, s.get('held')) for n, s in sorted((found.get('scenes') or {}).items())] if h]
+    if held:                                        # (only config closure_standard "act" leaves a hold) it is said before the counts
+        import closing
+        lines = [closing.held_line(h, n) for n, h in held] + lines
     if found.get('unreadable'):
         lines.append('    NOT COUNTED, a ledger that could not be read (the file is kept as it is): %s' % found['unreadable'])
     for x in found['left']:
@@ -1090,6 +1209,8 @@ def finish_count(run, cfg, st):
     fams = pilots.families(cfg)
     of = lambda e, side: pilots.outcome(dict(e, judges=[j for j in e.get('judges') or [] if j.get('side', 'finish') == side]), got, fams, pilots.sat(cfg))
     after, control = {e['k']: of(e, 'finish') for e in st['elements']}, {e['k']: of(e, 'asis') for e in st['elements']}
+    onemodel.looks(after, run)                      # a one-model run: each record says so (`one_model`, `panels`, `tool` in a panel's votes)
+    onemodel.looks(control, run)
     worse = [w for e in st['elements'] for w in [regression(control[e['k']], after[e['k']], cfg.get('closure_drop', 2))] if w]
     return after, control, worse, waiting
 
@@ -1202,7 +1323,8 @@ class Closure:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     # Only the final name freezes the review on replay.
                     tmp = path.with_name('.notes.%d.tmp' % os.getpid())
-                    tmp.write_text(notes_text(run, s['id']) if self.mode() == 'act' else '')
+                    import closing
+                    tmp.write_text(notes_text(run, s['id'], ids=closing.note_ids(self.cfg)) if self.mode() == 'act' else '')
                     os.replace(tmp, path)
             t = tally(run)
             self.log('before the fix stage: %d findings; note %d, dismissed %d, left %d, open %d' % (t['items'], t['note'], t['dismissed'], t['left'], t['open']))
@@ -1247,6 +1369,7 @@ class Closure:
             st = read(f)
             if not st:
                 lines, head = text.split('\n'), pilots.ADDRESS + ' (the judges of every family rejected the element):'
+                head = onemodel.words(head, self.run)      # (as pilots.fix_items wrote it in a one-model run)
                 off = {'- %s (%s, frame %s)' % (it.get('what'), it.get('kind'), it.get('looked_at')): it
                        for it in items(self.run, sid, source='close') if it.get('level') == 'address' and not in_window(it)}
                 st = dict(text=text, must=must, moved=[], dropped=[])
@@ -1297,17 +1420,24 @@ class Closure:
             todo = [x for x in todo if pilots.chosen(run, x[0])]         # a shot without a look (no element, no target, the pilots off) has nothing to compare
             fresh = [(sid, post) for sid, _, post in todo if not read(self.second_file(sid, post['dir']))]
             no_time = float(cfg.get('closure_wait_min', 10)) <= 0        # no minutes: no probe and no judge is bought that nobody waits for
+            more, again = None, []
+            again_first = int(cfg.get('closure_refuse_repeat', 0)) > 0     # a drop must hold when the look is asked again (closing.py)
+            if int(cfg.get('closure_second_judges', 0)) > 0 or int(cfg.get('closure_repeat', 0)) > 0 or again_first:
+                import closing                      # the look at a fix version with a larger panel, or a second panel for a cure one judge decides
+                more = closing
             if fresh and not no_time:
                 pilots.close_look(run, [(by[sid], post['dir']) for sid, post in fresh], ns['read_json'](Path(ns['HAND']) / 'regions.json') or [],
-                                  dict(cfg, pilot_close_wait_min=cfg.get('closure_wait_min', 10)), task=ns['code_task'], log=ns['log'], strict=True)
+                                  dict(more.second_cfg(cfg) if more else cfg, pilot_close_wait_min=cfg.get('closure_wait_min', 10)),
+                                  task=ns['code_task'], log=ns['log'], strict=True)
             for sid, pre, post in todo:
                 f = self.second_file(sid, post['dir'])
                 st = read(f)
                 if not st:
-                    t0, t1, aside = tag_of(pre['dir']), tag_of(post['dir']), []
+                    t0, t1, aside, counts = tag_of(pre['dir']), tag_of(post['dir']), [], [] if again_first else None
                     st = dict(stage='done', before=t0, after=t1, at=time.time(), unverified=aside,
-                              worse=[] if no_time else compare_looks(run, sid, t0, t1, cfg.get('closure_drop', 2), aside),
-                              **({'no_look': 'closure_wait_min is 0'} if no_time else {}))
+                              worse=[] if no_time else compare_looks(run, sid, t0, t1, cfg.get('closure_drop', 2), aside,
+                                                                     more.scale(cfg) if more else None, **({'judged': counts} if again_first else {})),
+                              **({'no_look': 'closure_wait_min is 0'} if no_time else {}), **({'judged': counts} if again_first else {}))
                     write(f, st)
                     if aside:
                         self.log('shot', sid, 'the look at', t1, 'saw outside its frames, and did not count:', '; '.join(aside))
@@ -1316,17 +1446,25 @@ class Closure:
                     if (st.get('before'), st.get('after')) != (tag_of(pre['dir']), tag_of(post['dir'])):
                         raise lib.QuestionChanged('saved comparison refers to different versions: ' + sid)
                     pilots.check_saved_look(run, read(pilots.state_file(run, sid, st['after'])) or {})
-                if st['worse']:
+                stands = st['worse']
+                if stands and again_first and not no_time:
+                    stands = more.refuse_check(run, cfg, sid, st, log=self.log)
+                if stands:
                     pilots.choose(run, sid, st['before'])           # the look at the version before is the shot's again
-                    out[sid] = 'rejected: the close look at the fix: ' + '; '.join(st['worse'])
-                    self.log('shot', sid, 'the fix', st['after'], 'is not kept:', '; '.join(st['worse']))
+                    out[sid] = 'rejected: the close look at the fix: ' + '; '.join(stands)
+                    self.log('shot', sid, 'the fix', st['after'], 'is not kept:', '; '.join(stands))
                 else:
                     pilots.choose(run, sid, st['after'])
-                    follow(run, sid, st['after'])
+                    follow(run, sid, st['after'], cfg)
                     # what the look at the fix could not judge is no "nothing worse": the ledger says it was not verified
                     gone = note_gaps(run, sid, st['after'], st['before'])
                     if gone:
                         self.log('shot', sid, 'the fix', st['after'], 'is kept with', len(gone), 'thing(s) not verified:', sorted(g['of'] for g in gone.values()))
+                    if more and int(cfg.get('closure_repeat', 0)) > 0 and not no_time:
+                        if more.repeat_begin(run, cfg, sid, st['after'], log=self.log).get('stage') == 'asked':
+                            again.append((sid, st['after']))
+            if again:
+                more.repeat_wait(run, cfg, again, log=self.log)
         except Exception as e:
             self.failed('the look at the fix versions', e)
         return out
@@ -1349,6 +1487,7 @@ class Closure:
                 'This version was looked at again %s. What is listed under "%s" is still rejected by the judges of every family. Work on '
                 'that and on nothing else, and keep everything else in the shot as it is.\n'
                 % ('after its fix' if f.get('fixed') else 'after the fix of it was not kept (%s)' % f.get('fix'), pilots.ADDRESS)]
+        onemodel.reword(head, 1, self.run)          # a one-model run: the sentence names the one model and its panels
         return '\n'.join(head) + (look.read_text() if look.is_file() else pilots.fix_items(self.run, sid))
 
     def rounds(self, res, shots, elected):
@@ -1359,6 +1498,8 @@ class Closure:
         recs = {}
         try:
             if self.mode() != 'act' or self.cfg['fix_min'] <= 0:
+                if self.mode() == 'report' and self.cfg['fix_min'] > 0:
+                    self.checks(res, elected)
                 return recs
             run, cfg = self.run, self.cfg
             try:
@@ -1388,10 +1529,57 @@ class Closure:
                     recs.update(self.again(rnd, todo, res, elected))
             except Exception as e:                  # a round that cannot be made (no home for its judges, a lost lock) ends the rounds, not the stage
                 self.failed('a round after the fix stage', e)
+            self.checks(res, elected)
             self.settle_fix(res, elected)
+            self.lost(res, elected)
         except Exception as e:
             self.failed('the settlement after the fix stage', e)
         return recs
+
+    def lost(self, res, elected):
+        """config closure_refused_cures (closing.py): what a fix version that was looked at and not kept had cured
+        stays on record with the findings. Without the key nothing is read and nothing is written."""
+        cfg = self.cfg
+        if cfg.get('closure_refused_cures', 'off') == 'off':
+            return
+        try:
+            import closing
+            for sid, f in sorted(res['shots'].items()):
+                if not f.get('dir') or sid not in elected:
+                    continue
+                last, refused = tag_of(f['dir']), []
+                for p in sorted((self.run / 'closure' / sid).glob('second_*.json')):
+                    st = read(p) or {}
+                    if st.get('before') == last and st.get('after') and st['after'] != last and not st.get('no_look'):
+                        held = [r['sentence'] for r in ((read(closing.refuse_file(self.run, sid, st['after'])) or {}).get('result') or {}).values()
+                                if r.get('sentence')]
+                        refused.append(dict(tag=st['after'], why='; '.join(held or st.get('worse') or []) or f.get('fix') or 'not kept'))
+                closing.undelivered(self.run, cfg, sid, last, refused, log=self.log)
+        except Exception as e:
+            self.failed('the record of what a version that was not kept had cured', e)
+
+    def checks(self, res, elected):
+        """config closure_label, closure_verify (closing.py): the labels "this needs a change upstream" of the fix
+        sessions are checked, and the stated problems of a shot whose fix was kept are asked of the new version,
+        by seats that are not the author. Without those keys nothing is asked and nothing is written."""
+        self.checks_of([(sid, elected[sid]['dir'], f['dir']) for sid, f in sorted(res['shots'].items()) if f.get('dir') and sid in elected])
+
+    def checks_of(self, shots):
+        """The same for any stage that locks a shot again after the fix stage (a later round, a version locked again):
+        shots = [(shot, the out folder of the version before, the out folder of the version that goes on)]. Each
+        version is asked once (the records are per version). Without the keys nothing is asked or written."""
+        cfg = self.cfg
+        if cfg.get('closure_label', 'off') == 'off' and cfg.get('closure_verify', 'off') == 'off' and cfg.get('closure_standard', 'off') != 'act':
+            return                                  # (closure_standard "act": the notes carried ids, and what the author said by them is read)
+        try:
+            import closing
+            got = closing.checks(self.run, cfg, shots, log=self.log)
+            for sid, r in sorted(got.items()):
+                if r['labels'] or r['verified']:
+                    self.log('shot', sid, 'labels:', {k: v['verdict'] for k, v in r['labels'].items()}, 'problems asked of the new version:',
+                             {k: v['outcome'] for k, v in r['verified'].items()})
+        except Exception as e:
+            self.failed('the checks of the labels and of the kept fixes', e)
 
     def again(self, rnd, todo, res, elected):
         """One more round of the fix stage for these shots, [(shot, the round's state)], as sched.stage_fix makes the
@@ -1506,7 +1694,7 @@ class Closure:
                 continue
             last, first = tag_of(f['dir']), tag_of(elected[sid]['dir'])
             if last != first:
-                follow(run, sid, last)
+                follow(run, sid, last, cfg)
             made = len(f.get('closure_rounds') or [])
             states = [read(p) or {} for p in sorted((run / 'closure' / sid).glob('round*.json'))]
             if any(st.get('stage') == 'bound' for st in states):
@@ -1525,6 +1713,8 @@ class Closure:
             for it in items(run, sid, 'note'):
                 if it['source'] == 'critic' and it.get('version') == 'round1':
                     continue                        # a dispatch to round two never asked for a shot fix
+                if it.get('by') == 'intake' and it.get('after') == 'cured':
+                    continue                        # config intake: a rule cured it (intake.cure()); it waited for no fix, its closing says what was asked
                 if last == first:
                     settle(run, it['id'], 'left', 'closure', 'the note reached the author and no fix was kept (%s): the delivered version is the '
                            'one it was raised on' % (f.get('fix') or 'no fix session'))
@@ -1650,6 +1840,7 @@ class Closure:
                                                minutes=cfg.get('judge_min', 6), model=model)
                                 if not pilots.unasked(name):
                                     e['judges'].append(dict(name=name, family=model, side=side))
+                                    onemodel.tools(e['judges'][-1], 'family', run)      # a one-model run: `family` is the panel, `tool` who sat on it
                 except lib.QuestionChanged:
                     raise
                 except Exception as x:              # no home to spare, a picture that cannot be cut: this element is not judged
@@ -1660,6 +1851,10 @@ class Closure:
         after, control, worse, waiting = finish_count(run, cfg, st)
         if waiting and time.time() < st['asked_at'] + 60 * float(cfg.get('closure_wait_min', 10)):
             return False
+        if waiting:                                 # the backend `local`: waits in the queue are not part of this wait
+            import hold
+            if time.time() < st['asked_at'] + 60 * float(cfg.get('closure_wait_min', 10)) + hold.still(run, st['asked_at']):
+                return False
         st.update(stage='done', after=after, control=control, worse=worse, open=waiting)
         write(f, st)
         return True
@@ -1732,7 +1927,15 @@ class Closure:
             versions = {sid: f['dir'] for sid, f in ((fx or {}).get('shots') or {}).items() if f.get('dir')}
             out = close_scene(self.run, self.cfg, versions, self.ns['SCENE_LINE'], log=self.log)
             self.log('the scene ends with', out['tally'], '; spent', out['spent'], '; left', [(x['id'], x['why']) for x in out['left']])
-            return out
         except Exception as e:
-            self.failed('the settlement at the end of the scene', e)
-            return None
+            if self.cfg.get('closure_standard', 'off') != 'act':
+                self.failed('the settlement at the end of the scene', e)
+                return None
+            import closing                          # the standard acts: a settlement that did not run is no pass, the scene is held as not settled
+            if closing.passes(e):
+                raise
+            return closing.hold(self.run, e, log=self.log)
+        if self.cfg.get('closure_standard', 'off') != 'off':
+            import closing
+            closing.unhold(self.run, log=self.log)  # a hold of an earlier start is taken back: this one ran
+        return out

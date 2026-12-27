@@ -9,6 +9,7 @@ from pathlib import Path
 
 import closure
 import lib
+import onemodel
 import owner
 import owner_views
 import pilots
@@ -73,6 +74,7 @@ def collect(ns, sh, locks, regions):
                 for e in state.get('elements') or []:
                     if e['k'] == it['id'].split(':', 2)[-1]:
                         it['seats'] = [dict(name=j['name'], model=j['family']) for j in e.get('judges', [])]
+                        onemodel.tools(it['seats'])         # a one-model run: `model` is the panel of the seat, `tool` says who sat on it (nothing otherwise)
                         it['part'] = e.get('part')
                         # The whole panel sees the recheck. Only named rejections count as render calls.
                         it['calls'] = []
@@ -139,6 +141,7 @@ def point(run, it, n, lock, packages, seat, row):
     """An explicit attribution or evidence window in the ledger takes precedence over a guess."""
     p = dict(n=n, id=it['id'], shot=it['shot'], version=it.get('version'), text=it['text'], owner='plan',
              why='no unique answer for this finding', seats=it.get('seats') or [dict(name=seat[0], model=seat[-1])])
+    onemodel.tools(p['seats'])                      # a one-model run: the seats of a point say which tool sat on them (nothing otherwise)
     value = it.get('owner') if not it.get('provisional') else None
     if row:
         p.update({k: row[k] for k in ('why', 'severity', 'question', 'element', 'method', 'render')})

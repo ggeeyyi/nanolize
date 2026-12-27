@@ -2,6 +2,8 @@
 
 Begin with a short film rendered on a CPU node. Then try a real scene on four GPUs. [Review the cost estimates](#6-what-it-costs) before you launch real sessions.
 
+This guide covers Slurm. For one machine, see [local scheduling](BACKENDS.md) and [hardware requirements](HARDWARE.md). The [single-tool walkthrough](PERSONAL.md) is experimental. Keep both tools enabled for normal runs.
+
 Run the setup commands on the login node. Set `ROOT` to an absolute path on storage that the login and compute nodes share. The examples use Bash.
 
 ## 1. What you need
@@ -280,6 +282,8 @@ before starting a pool. See [known limitations](LIMITATIONS.md) for factors that
   scene is. `mode: "solo"` lets one session make the scene alone.
 - **Sessions.** Options after the config go to `pool/mkrun.py`: `--hi N --med N` set how many session homes the run
   may ever use, which bounds its sessions. A run that has none left waits for a person; it takes no more.
+  In a run of Codex sessions only (`models`: `codex`) each pool may make twice the number given: the seats that
+  a Claude session sits on in a run of both tools take homes too. `pool/mkrun.py` prints both numbers.
 - **Clocks.** There is no budget in tokens or dollars inside the harness. A session uses its clock to the end as
   a rule, so the number of sessions times their minutes (`shot_min`, `build_min`, ..., `time_scale`) is what to
   watch. The table "What bounds the cost" in [examples/README.md](../examples/README.md) lists every bound.

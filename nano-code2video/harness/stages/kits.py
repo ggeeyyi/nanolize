@@ -43,6 +43,7 @@ import time
 from pathlib import Path
 
 import runnames
+import onemodel
 
 # which part of the contract a role works on; a role that is not listed never gets a note
 SCOPE = {'BUILDER.md': 'package', 'R2.md': 'package', 'SHOT.md': 'shot', 'FIX.md': 'shot', 'REVISE.md': 'shot', 'MOTION.md': 'scene'}
@@ -151,6 +152,22 @@ def matches(g, kind, what):
     return kind in g['for'] and (not says or bool(says & set(re.findall('[a-z]+', what.lower()))))
 
 
+def one_model(kitx, k):
+    """A kit is one folder for every run, and its text is written for a run of both models. In a one-model run the
+    note that points to a kit says what its words about the judges mean there ('' in a run of both models, and
+    for a kit whose text has no such words)."""
+    if not onemodel.mode():
+        return ''
+    try:
+        text = ' '.join((Path(kitx) / k['name'] / k['readme']).read_text().split())
+    except OSError:
+        return ''
+    old = onemodel.WORDS[0][0]
+    if old not in text:
+        return ''
+    new = onemodel.words(old)
+    return ('\nIn this run one model sits on every judge seat. Where `~/kit/%s/%s` says "%s", read "%s": the same '
+            'seats and the same list of facts.\n' % (k['name'], k['readme'], old, new))
 def note(role, kitx, contract, kw=None, cfg=None):
     """The text to put after the text of `role` ('' for nearly everybody). contract: the hand-over contract (a
     path or the dict itself). cfg: the run's configuration, for the `needs` of a line."""
@@ -187,6 +204,7 @@ def note(role, kitx, contract, kw=None, cfg=None):
                      'it. The kit is an offer, not a rule: where it does not fit, work as you would have, and say so in '
                      'your report.\n' % ('; '.join(seen[:MOST]), more, k['name'], '\n'.join('- ' + x for x in lines),
                                          k['name'], k['readme']))
+            text += one_model(kitx, k)
         return text
     except Exception:
         return ''

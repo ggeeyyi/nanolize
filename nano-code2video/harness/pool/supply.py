@@ -120,6 +120,9 @@ _GPUS = dict(gpu8i=8, gpu8=8, gpu4=4, gpu8L=8, gpu4L=4, gpu4i=4, farm8=8, farm4=
 KINDS = {name: SITE.kinds[name] + (_GPUS[name], {'PILOT_FARM_ONLY': '1'} if name.startswith('farm') else
                                    {'PILOT_MAXCPU': '30', 'PILOT_MAXCLAUDE': '10'} if name == 'cpu' else {})
          for name in siteconf.KINDS}
+if SITE.backend != 'slurm':        # S2, one machine: whichever kind is ordered is the whole machine, with its named GPUs and its limits
+    import machine  # noqa: E402  (the GPUs and the limits of one local machine; the request and the minutes of a kind stay the site's)
+    KINDS = {name: SITE.kinds[name] + (machine.kinds(SITE.flat)[name], machine.worker_env(SITE.flat)) for name in siteconf.KINDS}
 # Orders for frames, in this order and then round again. Whole nodes are rare on a full cluster and parts of nodes are
 # not (of 213 idle GPUs, 125 were on nodes that were partly taken), so the shapes are mixed from the first order on,
 # and every second order leaves the short queue out, because that one allows few nodes per user.
@@ -193,6 +196,9 @@ def slurm(cmd, timeout=60):
     two requests are never closer than 2.2 s; without the lock no request is made."""
     if SIM is not None:
         return SIM.run(cmd)
+    if SITE.backend != 'slurm':                     # a site without a scheduler: the adapter of its backend answers the same request (backend.py)
+        import backend
+        return backend.request(cmd, timeout)
     try:
         STAMP.parent.mkdir(parents=True, exist_ok=True)
         f = open(STAMP, 'a')
@@ -279,7 +285,26 @@ class Pool:
         supply counts on for sessions; otherwise a node keeps Claude sessions to the small number of a second
         family (PILOT_MAXCLAUDE), and the tasks would queue behind it while the supply saw room."""
         cfgs = [rj(run / 'config.json', {}) or {} for run in self.runs()]
+        if self.__dict__.get('claude_only'):        # the models mode `claude` (the stamp of a run that runs() has just listed, in the line above) is `no_codex` under its new name
+            return True
         return any(c.get('no_codex') or c.get('authors') == 'claude' for c in cfgs)
+
+    def stamp(self, run):
+        """The stamp a run was made with (siteconf.made: {} for a run without the file), or None for a run whose
+        stamp.json is there and is not a stamp. The stamp of a run does not change: siteconf.made reads it once
+        for each run of this process and keeps it, so a look at the pool reads no stamp again and nothing is kept
+        here. A file that is not a stamp is never read as "slurm and both": the supply says it once in its log
+        (the one thing it keeps: which runs it has said it for), does not serve the run (runs()) and reads the
+        file again at each look until it is a stamp; the run's scheduler stops on the same file by itself. The
+        supply goes on."""
+        try:
+            return siteconf.made(run)
+        except (ValueError, OSError) as exc:
+            said = self.__dict__.setdefault('bad_stamps', set())
+            if str(run) not in said:
+                said.add(str(run))
+                self.log('ALARM', exc, '(this run is not served until the file is the stamp it was made with)')
+            return None
 
     def add(self, kind, minutes=None, why='', env=None):
         res, mx, gpus, env = KINDS[kind][:3] + (dict(KINDS[kind][3], **(env or {})),)
@@ -332,6 +357,8 @@ class Pool:
                 verified.append(run)
             except release.Mismatch as exc:
                 self.log('ALARM', exc)
+        verified = [run for run in verified if self.stamp(run) is not None]      # a stamp.json that is not a stamp: said once, the run is left out
+        self.__dict__['claude_only'] = any(self.stamp(run).get('models') == 'claude' for run in verified)      # (for no_codex(): siteconf.made keeps the stamps, nothing is read)
         return verified
 
     def nodes(self):
@@ -786,6 +813,8 @@ def step(pool, a, st):
         if h.get('auto') == 'login' or hold.by_hand(h):
             continue                                # no probe: the login's expiry time says when it is over (hold.login_watch);
                                                     # a hold opened by hand is lifted by hand, whatever the account answers
+        if k not in hold.site_tools():
+            continue                                # a tool this site does not have (`models.mode`): nothing of it is started, not a probe either
         start, last = float(h.get('start') or t), st.get('probe-' + k, 0.0)
         # a hold found by counting sessions that ended without work, not by the account's own words: ask at once
         if (h.get('auto') == 'streak' and last < start) or t - max(last, start) > a['probe'] * 60:
@@ -1113,12 +1142,19 @@ def options(rest):
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
+    if SITE.backend != 'slurm' and sys.argv[2] == 'job':      # the jobs of a backend without a scheduler: its own words (backend.py)
+        import backend
+        sys.exit(backend.job(sys.argv[1], sys.argv[3:]))
     if sys.argv[2] in ('add', 'auto'):
         siteconf.pinned(Path(sys.argv[1]).resolve())     # a pool keeps the site file it was made with: no order from another one
     pool, cmd, rest = Pool(sys.argv[1]), sys.argv[2], sys.argv[3:]
 
     def opt(name, default):
         return type(default)(rest[rest.index(name) + 1]) if name in rest else default
+    if SITE.backend != 'slurm' and cmd == 'auto':   # without a scheduler the adapter says what `auto` may order (backend.py)
+        import backend
+        auto(pool, backend.options(options(rest), rest, KINDS))
+        return
     if cmd == 'add':
         kind = rest[0] if rest else ''
         if kind not in KINDS:

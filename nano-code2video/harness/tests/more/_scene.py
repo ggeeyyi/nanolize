@@ -23,6 +23,7 @@ CASE=identical        every render task leaves the same pictures: no pair of pic
 CASE=samehero         only the two round-2 trials leave the same pictures: the hero's crops do not differ
 CONFIG={json}         keys added to the configuration of a new run
 SIZE=WxH              the size of the stand-in pictures and of the run's frames (default 128x72)
+FRAMES=N              the length of the stand-in shots (default 12; the middle frame is (1 + N) // 2)
 PLUG=file.py          a test's own stand-ins: its function task_done(name, task, work, role) is called when a task has
                       been carried out and before its result is published (see _hooks_scene.py)
 Prints one line `RESULT {json}` with the exit code of the scheduler.
@@ -62,6 +63,9 @@ plug = runpy.run_path(os.environ['PLUG']) if os.environ.get('PLUG') else {}
 W, H, N, MID = 128, 72, 12, 6
 if os.environ.get('SIZE'):                          # another frame size for the stand-in pictures: SIZE=256x144
     W, H = (int(x) for x in os.environ['SIZE'].split('x'))
+if os.environ.get('FRAMES'):                        # another length of the stand-in shots: FRAMES=40
+    N = int(os.environ['FRAMES'])
+    MID = (1 + N) // 2
 IDS = ['AA', 'BB', 'CC']                            # the packages of the stand-in lead; BB is its hero
 
 
@@ -286,6 +290,20 @@ def publish(p, obj):
                 base.with_suffix('.png').write_bytes(img(W, H))
                 write(base.with_suffix('.json'), dict(frame=1000 * i + n, shot=g['sid'], f=n, sha256=hashlib.sha256(img(W, H)).hexdigest(),
                                                       size=[W, H], blend_sha256=g['sha256']))
+    elif Path(p).parent == run / 'farm/todo' and (run / 'farm/open').exists() and not (run / 'farm/closed').exists():
+        # A chunk that is queued while the farm is open again (a late round, late.py): the stand-in worker renders the
+        # frames of the chunk that have no receipt and ends the chunk. The plug may give the picture of such a frame
+        # (farm_frame(frame id, group, chunk name) -> the PNG, or None: this frame does not come back).
+        groups = lib.read_json(run / 'farm/plan.json')['groups']
+        for fid in obj['frames']:
+            g, base = groups[fid // 1000 - 1], run / 'farm/out' / ('%04d' % fid)
+            png = plug['farm_frame'](fid, g, Path(p).name) if 'farm_frame' in plug else img(W, H)
+            if png is None or base.with_suffix('.json').exists():
+                continue
+            base.with_suffix('.png').write_bytes(png)
+            write(base.with_suffix('.json'), dict(frame=fid, shot=g['sid'], f=fid % 1000, sha256=hashlib.sha256(png).hexdigest(), size=[W, H], blend_sha256=g['sha256']))
+        if all((run / 'farm/out' / ('%04d.json' % fid)).exists() for fid in obj['frames']):
+            os.rename(p, run / 'farm/done' / Path(p).name)
 
 
 lib.submit, lib.write_json = consume, publish

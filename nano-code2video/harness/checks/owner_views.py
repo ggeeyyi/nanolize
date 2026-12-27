@@ -7,11 +7,13 @@ Both locks must have passed sched.locked. Frames here are individual samples. A 
 [left, top, right, bottom] in pixels of the source still, excluding the right and bottom.
 Never use a new subject crop as the location of the old one.
 """
+import hashlib
 import re
 from pathlib import Path
 
 import evidence
 import lib
+import onemodel
 import pilots
 from ask import size_of
 from evidence import require
@@ -127,26 +129,41 @@ def picture(place, lock, dest):
     return dest
 
 
+class Same(ValueError):
+    """Every picture of the views is the same bytes in both locks: no evidence of a cure, and proof that nothing
+    in these views changed between the two (lanework/reopen.py reads the difference; the words are the same).
+    views: what was compared, [dict(view, source, frames, box where the view is a cut, original, trial: the
+    sha256 of the bytes that were read of each lock)]."""
+    def __init__(self, words, views=()):
+        super().__init__(words)
+        self.views = list(views)
+
+
 def _pair(folder, place, original, trial):
     views = [('', place)]
     if 'strip' in place:
         views.append(('_STRIP', place['strip']))
-    pics, changed = [], False
+    pics, changed, read = [], False, []
     for tag, view in views:
         paths = [picture(view, lock, folder / name) for lock, name in ((original, 'original.png'), (trial, 'trial.png'))]
         a, b = (p.read_bytes() for p in paths)
+        read.append(dict({k: view[k] for k in ('view', 'source', 'frames', 'box') if k in view}, original=hashlib.sha256(a).hexdigest(), trial=hashlib.sha256(b).hexdigest()))
         require(size_of(a) and size_of(a) == size_of(b), 'the two views have no matching size')
         if 'box' not in view:        # evidence.derive already decoded and checked each cut
             require(lib.decodes_image(a) and lib.decodes_image(b), 'a view cannot be decoded')
         changed |= a != b
         pics.extend((p, label + tag + p.suffix) for p, label in zip(paths, ('ORIGINAL', 'TRIAL')))
-    require(changed, 'identical views give no evidence of a cure')
+    if not changed:
+        raise Same('identical views give no evidence of a cure', read)
     return pics
 
 
-def checks(folder, rnd, points, before, after, jprompt, ask):
+def checks(folder, rnd, points, before, after, jprompt, ask, prefix='ownercheck', same=False):
     """Ask the original seats one question per point in a single batch. Every seat must
-    see a cure for the record to say cured. Record missing evidence without a vote."""
+    see a cure for the record to say cured. Record missing evidence without a vote.
+    same: mark the record of a point whose views are the same bytes in both locks (`same`:
+    True and `views`: what was read of each lock, with its sha256; beside the same outcome
+    and reason), for a caller that tells that from a view that could not be made."""
     schema = 'owner_check_schema.json'
     jobs, results, sent, pairs = [], {}, {}, {}
     for point in points:
@@ -162,6 +179,8 @@ def checks(folder, rnd, points, before, after, jprompt, ask):
             pics = pairs[key]
         except (OSError, ValueError) as exc:
             row['reason'] = str(exc)
+            if same and isinstance(exc, Same):
+                row.update(same=True, views=exc.views)
             continue
         frames = place['frames']
         samples = ('frame ' if len(frames) == 1 else 'frames ') + ', '.join(map(str, frames))
@@ -174,9 +193,10 @@ def checks(folder, rnd, points, before, after, jprompt, ask):
             # One checklist can describe the same problem in three fields.
             witness = (key, prompt, seat['name'], seat['model'])
             if witness not in sent:
-                sent[witness] = 'ownercheck%d_%d_%d' % (rnd, n, i)
+                sent[witness] = '%s%d_%d_%d' % (prefix, rnd, n, i)     # prefix: another stage that asks the same question (reopen.py)
                 jobs.append((sent[witness], prompt, pics, schema, seat['model']))
             row['votes'].append(dict(seat=seat['name'], model=seat['model'], name=sent[witness]))
+            onemodel.tools(row['votes'][-1])                # a one-model run: the row says which tool sat on its seat (nothing otherwise)
     answers = ask(jobs) if jobs else {}
     form = evidence.read(lib.JUDGE / schema)
     order = ('cured', 'still there', 'unverified', 'worse')

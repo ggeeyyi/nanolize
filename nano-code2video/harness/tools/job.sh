@@ -30,5 +30,10 @@ if ! grep -q '^#SBATCH -o ' "$JOB"; then
   cmd+=(-o "$SITE_JOB_LOGS/${NAME:-job}-%j.out")
 fi
 export C2V_SITE=$SITE_FILE
+if [ "${SITE_BACKEND:-slurm}" != slurm ]; then    # no scheduler: the same script as a job of this machine (pool/backend.py); its #SBATCH -J, -o, -t are read
+  cmd=(python3 "$HERE/../pool/supply.py" "$SITE_JOB_LOGS" job submit "${cmd[@]:5}")
+  if [ -n "$SHOW" ]; then printf '%q ' "${cmd[@]}" "$@"; echo; exit 0; fi
+  exec "${cmd[@]}" "$@"
+fi
 if [ -n "$SHOW" ]; then printf '%q ' "${cmd[@]}" "$@"; echo; exit 0; fi
 exec "${cmd[@]}" "$@"

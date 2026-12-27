@@ -17,6 +17,14 @@ OUT=$(readlink -m "${1:-$(dirname "$TREE")/smoke}")
 . "$TREE/examples/site.sh" "$TREE"
 [ -z "$(git -C "$TREE" status --porcelain)" ] || { echo "the checkout has uncommitted changes: commit them or move them aside first (a pool is made from a commit)"; git -C "$TREE" status --porcelain | head; exit 1; }
 mkdir -p "$OUT"
+if [ "${SITE_BACKEND:-slurm}" != slurm ]; then    # no scheduler: the same job as a job of this machine (pool/backend.py)
+  JOB=$(python3 -B "$TREE/pool/supply.py" "$OUT" job submit --parsable -o "$OUT/smoke-%j.out" "$TREE/examples/smoke/job.sh" "$TREE" "$OUT")
+  echo "started job $JOB on this machine"
+  echo "watch:   tail -f $OUT/smoke-$JOB.out      (the last line is SMOKE PASS or SMOKE FAIL)"
+  echo "result:  $OUT/smoke-$JOB/pool/smoke/film/film_1080.mp4"
+  echo "stop:    python3 $TREE/pool/supply.py $OUT job cancel $JOB"
+  exit 0
+fi
 # (the job is named c2v-smoke by job.sh itself; SBATCH_JOB_NAME in the environment gives it another name)
 JOB=$(sbatch --parsable -A "$SITE_ACCOUNT" -p "$SITE_CPU_PARTITIONS" -o "$OUT/smoke-%j.out" "$TREE/examples/smoke/job.sh" "$TREE" "$OUT")
 echo "submitted job $JOB to $SITE_CPU_PARTITIONS"

@@ -27,8 +27,8 @@ LAST_SESSION_STAGE = ((FILM, '1-show'), (HERO, '1-build'), (COMPARE, None))
 
 # The order in which redo discards stages. The scheduler suggests where to
 # restart according to which group the interrupted stage belongs to.
-SHOT_STAGES = ('4-shots', '4-owner', '5-fix', '5b-look')      # 4-owner: only with owner_rounds (owner_stage.py)
-FARM_STAGES = ('6-farm', '6b-qc', '7-film')
+SHOT_STAGES = ('4-shots', '4-owner', '5-fix', '5-reopen', '5b-look')      # 4-owner: only with owner_rounds (owner_stage.py); 5-reopen: only with reopen_rounds (reopen.py)
+FARM_STAGES = ('6-farm', '6b-qc', '6c-late', '7-film')       # 6c-late: only with late_rounds (late.py)
 STAGE_ORDER = (('0-ref', '0-adopt', '1-design', '1-lead', '1-solo', '2-build', '3-look')
                + SHOT_STAGES + ('5-revise',) + FARM_STAGES)
 COMMON_RESTARTS = ('6-farm', '7-film')              # allowed even for solo and continued scenes

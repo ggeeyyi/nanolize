@@ -251,3 +251,43 @@ assert 'rejecting evidence proof_scene' in p.stdout and 'TypeError' not in p.std
 (d_task / 'work').symlink_to(was)
 print('scene: off writes nothing; on: one CPU task, late, then the report in RUN/proof (%d tests, %.0f s in the task\'s environment)' % (got['tests'], time.time() - t0))
 print('PASS %.0f s' % (time.time() - t_all))
+
+# ---------------------------------------------------------------- 5. the two keys of the picture row reach the row
+# `proof_picture: "exposed"` makes the picture row another way and `proof_place: true` holds, there, the place of a
+# named thing in the file to the data's path. Each is handed on twice between where it is asked for and the row:
+# by the task that makes the report of a run (the run's config.json -> the task's list -> the row), and by the
+# check of one shot (frames_check()). Both ways are run here with the keys absent, with the first, and with both:
+# the row says how it was made (`by`), and only with the second key it says so (`on_path`) and every one of its
+# rows has the distance beside the path (`beside_path`; None where it has none).
+t0 = time.time()
+
+
+def by_and_place(r):                                       # how the row was made, whether the place was held, and whether its rows carry the distance
+    assert r['rows'], (r.get('says'), r.get('error'))
+    carried = {('beside_path' in row) for row in r['rows']}
+    assert len(carried) == 1, sorted(r['rows'][0])
+    return r.get('by'), r.get('on_path'), carried.pop()
+
+
+def keyed(name, **cfg):                                    # the locked run of 3 with these keys in its config: the operator's command, one shot, a burst
+    write(run2 / 'config.json', dict(mode='team', **cfg))
+    rc, text = operator(run2, '--shot', 'S2', '--no-program', '--no-telemetry', '--burst', '24', out=root / name)
+    assert rc == 0 and (root / name / 'proof.json').is_file(), text[-1500:]
+    return next(r for r in json.loads((root / name / 'proof.json').read_text())['results'] if r['kind'] == 'picture')
+
+
+assert by_and_place(p3) == (None, None, False), by_and_place(p3)                       # the report of 3: no key
+k_exposed, k_place = keyed('keyed_exposed', proof_picture='exposed'), keyed('keyed_place', proof_picture='exposed', proof_place=True)
+write(run2 / 'config.json', dict(mode='team'))
+assert by_and_place(k_exposed) == ('exposed', None, False), by_and_place(k_exposed)
+assert by_and_place(k_place) == ('exposed', True, True), by_and_place(k_place)
+assert k_exposed['ok'] is not False and k_place['ok'] is not False and k_exposed['ok'] == k_place['ok'], (k_exposed.get('says'), k_place.get('says'))      # the right film: nothing fails either way
+shot = ps.build(exe, py, root / 'shot', 'S2')              # the check of one shot: a saved shot, its data and its contract, a burst
+check = lambda name, **how: proofs.frames_check(shot, 'S2', out=root / name, burst=24, burst_width=320, burst_samples=4, keep=False, log=note, **how)      # noqa: E731
+c_plain, c_exposed, c_place = check('check_plain'), check('check_exposed', by='exposed'), check('check_place', by='exposed', place=True)
+assert by_and_place(c_plain) == (None, None, False), by_and_place(c_plain)
+assert by_and_place(c_exposed) == ('exposed', None, False), by_and_place(c_exposed)
+assert by_and_place(c_place) == ('exposed', True, True), by_and_place(c_place)
+print('the two keys reach the row: by the task of a run (config.json): %s, %s, %s; by the check of one shot: %s, %s, %s (%.0f s)' % (
+    by_and_place(p3), by_and_place(k_exposed), by_and_place(k_place), by_and_place(c_plain), by_and_place(c_exposed), by_and_place(c_place), time.time() - t0))
+print('PASS %.0f s, with the two keys of the picture row' % (time.time() - t_all))

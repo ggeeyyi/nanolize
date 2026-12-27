@@ -43,13 +43,18 @@ def fades(seconds, fade_in=0.4, fade_out=0.6):
     return 'fade=t=in:st=0:d=%.3f,fade=t=out:st=%.3f:d=%.3f' % (fade_in, max(0.0, seconds - fade_out), fade_out)
 
 
-def encode(ff, pattern, sound, dest, frames, crf, fade=None, width=None, audio_rate='256k', timeout=None):
+def encode(ff, pattern, sound, dest, frames, crf, fade=None, width=None, audio_rate='256k', timeout=None, threads=None):
     """One master from a numbered sequence of pictures and, when there is one, a sound file that already has the
-    length of the picture (see exact_wav): nothing is padded and nothing is cut by the muxer."""
+    length of the picture (see exact_wav): nothing is padded and nothing is cut by the muxer. threads: the number
+    of threads the picture's encoder works with; not given (every master the stages make), it takes its own from
+    the machine. Its packets depend on that number, so whoever makes the packets of a master again names the
+    number that master was made with (masterframes.py)."""
     cmd = [ff, '-y', '-nostdin', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(pattern)]
     if sound:
         cmd += ['-i', str(sound)]
     cmd += ['-vf', picture_filter(fade, width), '-c:v', 'libx264', '-preset', 'medium', '-crf', str(crf), '-pix_fmt', 'yuv420p'] + TAGS
+    if threads:
+        cmd += ['-threads', str(int(threads))]
     if sound:
         cmd += ['-c:a', 'aac', '-b:a', audio_rate]
     cmd += ['-movflags', '+faststart', str(dest)]

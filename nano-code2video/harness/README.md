@@ -1,8 +1,10 @@
 # nano-code2video harness
 
-The harness coordinates coding agents and Blender workers on a Slurm cluster. A brief becomes a set of shot requirements, then editable Python code, Blender scene files and rendered frames. The scheduler tracks which version of each shot was reviewed and which one goes to the render farm.
+The harness coordinates coding agents and Blender workers on a Slurm cluster or a single Linux machine with NVIDIA GPUs. A brief becomes a set of shot requirements, then editable Python code, Blender scene files and rendered frames. The scheduler tracks which version of each shot was reviewed and which one goes to the render farm.
 
 **Research preview** · [Architecture](docs/ARCHITECTURE.md) · [Quick start](docs/QUICKSTART.md) · [Configuration](docs/CONFIG.md) · [Limitations](docs/LIMITATIONS.md)
+
+The [Slurm quick start](docs/QUICKSTART.md) uses both Codex and Claude Code. For a single machine, see [local scheduling](docs/BACKENDS.md) and [tested hardware](docs/HARDWARE.md). The [single-tool guide](docs/PERSONAL.md) describes an experimental workflow. Keep both tools enabled in this candidate.
 
 ## How a scene moves through the harness
 
@@ -51,6 +53,8 @@ Each run keeps its task journal, queues, stage records and outputs together on s
 | How can idle GPUs help with previews? | [Preview queue](docs/FLOW.md) |
 | How does a finding reach the author of an asset? | [Repair rounds](docs/OWNER.md) |
 | How can a camera or lighting change reuse a scene? | [Variants](docs/VARIANT.md) |
+| How can I check that motion follows the data? | [Motion checks](docs/PROOF.md) |
+| How do I review and reopen a shot? | [Intake](docs/INTAKE.md) and [review rounds](docs/REOPEN.md) |
 | Where is each part implemented? | [Program map](docs/MAP.md) |
 
 ## License

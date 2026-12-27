@@ -17,10 +17,15 @@ def require(ok, what):
         raise ValueError(what)
 
 
+REJECTED = {}       # {task: why its result was not admitted, in the words of the log line}; a later admission takes the entry out
+
+
 def admit(d, inspect=lambda out: out.is_dir()):
     """Return the inspected result or None. Only the holder of the claim publishes a generation.
     A task that has not ended (no record of its end in q/done) has no result yet: that is not a rejection, and a
-    caller that asks every few seconds while it waits gets None without a line in the log."""
+    caller that asks every few seconds while it waits gets None without a line in the log.
+    A caller that must say why a result is missing (a check that was not made, notmade.py) finds the reason of a
+    rejection in REJECTED; the decision is the same with or without that reading."""
     try:
         try:
             text = (d.parents[1] / 'q/done' / (d.name + '.json')).read_text()
@@ -40,9 +45,12 @@ def admit(d, inspect=lambda out: out.is_dir()):
             if task.get('proof'):
                 import flow
                 flow.receipts(d / gen / 'out', task['proof'], files)
-        return inspect(d / gen / 'out')
+        got = inspect(d / gen / 'out')
+        REJECTED.pop(d.name, None)
+        return got
     except (lib.QuestionChanged, OSError, ValueError, KeyError, IndexError, AttributeError, TypeError, ArithmeticError, subprocess.SubprocessError) as exc:
         lib.log('rejecting evidence', d.name, str(exc)[:300])
+        REJECTED[d.name] = str(exc)[:300]
         return None
 
 

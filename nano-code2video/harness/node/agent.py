@@ -71,6 +71,8 @@ MAXCPU = int(os.environ.get('PILOT_MAXCPU', '60'))     # sessions that need no G
 MAXCLAUDE = int(os.environ.get('PILOT_MAXCLAUDE', '8'))  # Claude sessions on this node at once
 RESERVE = int(os.environ.get('PILOT_RESERVE', '2'))    # GPUs kept free of farm workers while a run still has sessions to come
 PACK = int(os.environ.get('PILOT_PACK', '4'))          # sessions put together on one GPU
+MAXSESS = int(os.environ.get('PILOT_MAXSESS', '0'))    # the backend `local`: model sessions on the machine at once, with or without a GPU (0: no such limit)
+RENDERS = int(os.environ.get('PILOT_RENDERS', '0'))    # the backend `local`: farm workers at once (0: no such limit)
 PACK_ALWAYS = os.environ.get('PILOT_PACK_ALWAYS', '1') == '1'   # ... from the start (otherwise only while frames wait or are due)
 FAKE = os.environ.get('PILOT_FAKE', '')
 FARM_ONLY = bool(os.environ.get('PILOT_FARM_ONLY'))    # a job that may be preempted: frames and code tasks, no sessions
@@ -110,7 +112,218 @@ def log(*a):
     print(time.strftime('%H:%M:%S'), 'agent', *a, flush=True)
 
 
+LOCAL = SITE.backend != 'slurm'                        # one machine, no cluster (the site key `backend`)
+MACHINE = None                                         # ... the facts of this machine (node/machine.py), read at the start
+EXCL_WAIT = [0.0]                                      # ... when a task that wants a GPU to itself last found none
+
+
+def local_start():
+    """S3 on the backend `local`: the cards the site file names and no other, as POOL/machine.json has them (the
+    check of the pool and the local job measure the machine before its worker starts; the worker only reads), and
+    the worker's limits where the environment does not give them."""
+    global MACHINE, MAXPG, PACK, MAXSESS, RENDERS
+    import machine
+    MACHINE = machine.read(HPOOL)
+    pretend = FAKE and os.environ.get('PILOT_TEST_GPUS')
+    if pretend:                                      # plumbing tests: N pretend cards, and the facts a test wrote, if any
+        cards = list(range(int(pretend)))
+    elif MACHINE is None:
+        raise machine.MachineError('c2v machine: %s has no %s: the machine was not measured before its worker started (the check of '
+                                   'the pool and the local job do it)' % (HPOOL, machine.FILE))
+    else:
+        cards = [g['index'] for g in MACHINE['gpus']]
+    lim = (MACHINE or {}).get('limits') or {}
+    if 'PILOT_MAXPG' not in os.environ and lim.get('seats_per_gpu'):
+        MAXPG = int(lim['seats_per_gpu'])
+    if 'PILOT_PACK' not in os.environ:
+        PACK = min(PACK, MAXPG)
+    MAXSESS = MAXSESS or int(lim.get('sessions') or 0)
+    RENDERS = RENDERS or int(lim.get('renders') or 0)
+    return cards
+
+
+def local_masks():
+    """Whether tasks are given their cards by UUID (and so kept to them by device file): on `local`, with real cards."""
+    return bool(MACHINE) and not os.environ.get('PILOT_TEST_GPUS')
+
+
+def local_wait(run, task, fn, need, now):
+    """The backend `local`, at the claim: True when this machine does not take the task now.
+    A task that asks for more GPUs at once than the machine has can never start here: it ends now, with the reason.
+    Model sessions are bounded on the whole machine (`local.sessions`), with or without a GPU. And while a task that
+    wants a GPU to itself waits for one, no other task is seated on a GPU: sessions that come and go would keep it
+    waiting for ever."""
+    if need > len(GPUS):
+        why = 'the task asks for %d GPUs at once and this machine has %d (`local.gpus`)' % (need, len(GPUS))
+        write_json(run / 'q' / 'done' / (task['name'] + '.json'), dict(name=task['name'], question=task['question'], node=ME, gpus=[], rc=-15, lost=True,
+                                                                     start=None, end=now, kind=task['kind'], error=why))
+        try:
+            os.unlink(run / 'q' / 'todo' / fn)
+        except OSError:
+            pass
+        log('lost', task['name'], why)
+        records.event(run, 'end', task=task['name'], kind=task['kind'], node=ME, rc=-15, lost=True, why=why)
+        return True
+    if task['kind'] != 'cmd' and MAXSESS and sum(1 for r in running.values() if r['task']['kind'] != 'cmd') >= MAXSESS:
+        return True
+    return bool(need and not task.get('excl') and now - EXCL_WAIT[0] < 30)
+
+
+def local_farm_cmd(cmd, g):
+    """The backend `local`, with real cards: the farm worker gets its card by UUID, and of the cards only that
+    one's device file in its sandbox, as a task does: the same fence as node/box.sh lays (machine.fence), over
+    the /dev the command shows. (That it works on one machine the worker reads from the stamp of its run.)"""
+    import machine
+    cmd = list(cmd) + ['--local']                    # (the binding) the farm worker is told who started it: it renders only while the stamp says `local`
+    if not local_masks():
+        return cmd
+    uuid = machine.visible(MACHINE, [g])
+    cmd[cmd.index('CUDA_VISIBLE_DEVICES') + 1] = uuid
+    i = cmd.index('--dev-bind') + 3
+    cmd[i:i] = machine.fence(uuid)
+    return cmd
+
+
+REFUSED = {}                                           # the backend `local`: run -> what its stamp did instead of saying `local` (local_refused)
+
+
+def local_refused(run, said=None):
+    """The backend's half of the binding, where the worker of one machine would START something of a run: a task, a
+    scheduler, a farm worker. Every such place goes by runs(). The stamp of the run must say `local` at this
+    moment (hold.says). A run whose stamp does not, at this worker's first look or later, is left out of runs()
+    from then on to the end of this worker's life, with one line in its log and ONE line in POOL/alarm.log: the
+    run, what the stamp says, the way on. What already runs for the run goes on with the clocks it began with
+    (hold.local_run holds the answer of the start); nothing is written into the run. said: what a farm worker of
+    this machine found at its own start, when it ended with 78 (farm_workers)."""
+    why = REFUSED.get(run)
+    if why is None:
+        why = hold.says(run) or said
+        if why is None:
+            return False
+        REFUSED[run] = why
+        alarm('stamp-' + run.name, 'stamp mismatch for %s: %s %s, and this is the worker of one local machine: it starts nothing of the run '
+              '(no task, no scheduler, no farm worker). To go on: put the file back as the run was made (backend "local") and start the '
+              'worker of this machine again; a worker that has refused a run refuses it to the end of its life'
+              % (run, run / siteconf.MADE, why), every=0)
+    return True
+
+
+REJ = {}                                               # the backend `local`: GPU -> the run whose farm it was taken off for
+
+
+def local_farm_end(g, w, rc, now):
+    """The backend `local`, when a farm worker has ended: what its card held goes to FARM/gpu_mem.jsonl (one line a
+    worker: the card, its size, what was free when the worker began, the most seen in use), and a card that ends
+    its work on a farm (a rejected frame, a card out of memory, three errors) is remembered with the run."""
+    if rc not in (0, 75, -15):
+        REJ[g] = w['farm'].parent
+    if not local_masks():
+        return
+    import machine
+    card = machine.card(MACHINE, g)
+    first, most = local_usage([g], w.get('began', now), now)
+    try:
+        with open(w['farm'] / 'gpu_mem.jsonl', 'a') as f:
+            f.write(json.dumps(dict(machine.gpu_mem(card['total_mb'], most or 0, free_mb=None if first is None else card['total_mb'] - first),
+                                    wid=w['wid'], card=card['name'], uuid=card['uuid'], start=w.get('began'), end=now, rc=rc)) + '\n')
+    except OSError:
+        pass
+
+
+def local_forgive():
+    """The backend `local`: a card that was taken off a farm gets work again once that run has stopped, failed or
+    waits for a person. One machine has no other node to take the frames, and its worker has no end: without this
+    a card that was short of memory once would render no frame of any run until the worker is started again."""
+    for g in list(rejected):
+        if g in REJ and ended(REJ[g]):
+            rejected.discard(g)
+            fails.pop(g, None)
+            del REJ[g]
+
+
+def local_usage(cards, t0, t1):
+    """(in use at the start, most in use) on these cards between two moments, in MiB and by every process, from this
+    node's own log of `nvidia-smi` (a line per card every 10 s). None for what the log does not say."""
+    first, most = {}, None
+    try:
+        with open(POOL / 'usage' / (ME + '.csv'), 'rb') as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - int(80 * len(GPUS) * ((time.time() - t0) / 10 + 8))))
+            rows = f.read().decode('utf-8', 'replace').splitlines()
+    except OSError:
+        rows = []
+    for row in rows:
+        c = [x.strip() for x in row.split(',')]
+        try:
+            at, card, used = time.mktime(time.strptime(c[0].split('.')[0], '%Y/%m/%d %H:%M:%S')), int(c[1]), int(c[3].split()[0])
+        except (IndexError, ValueError):
+            continue
+        if card not in cards:
+            continue
+        if t0 - 25 <= at <= t0 + 1:
+            first[card] = used                       # the last line before it began
+        if t0 - 1 <= at <= t1 + 12:
+            most = max(most or 0, used)
+    return (max(first.values()) if first else None), most
+
+
+def local_said(r):
+    """What a code task said of its end: the end of its own output and of the logs its attempt wrote (a kit command
+    sends Blender's output to out/build.log and the like)."""
+    said = []
+    for f in [Path(r['task']['dir']) / 'log' / ('out%s.txt' % r['suffix'])] + sorted(Path(r['work']).glob('out/*.log')):
+        try:
+            with open(f, 'rb') as h:
+                h.seek(0, 2)
+                h.seek(max(0, h.tell() - 200000))
+                said.append(h.read().decode('utf-8', 'replace'))
+        except OSError:
+            pass
+    return '\n'.join(said)
+
+
+def local_short(rec, r):
+    """The backend `local`: the record of a code task with a GPU says what the card held (`gpu_mem`), and one that
+    failed while its own output says that the card ran out of memory is reported as that: the failure word, the
+    size of the card, what was free when it began and the most that was seen in use."""
+    import machine
+    if not r['gpus'] or r['task']['kind'] != 'cmd':
+        return
+    card = machine.card(MACHINE, r['gpus'][0])
+    first, most = local_usage(r['gpus'], r['start'], rec['end'])
+    rec['gpu_mem'] = machine.gpu_mem(card['total_mb'], most or 0, free_mb=None if first is None else card['total_mb'] - first)
+    if r['task'].get('alone'):                      # it ran with the card to itself because it was short of memory while it shared the card (local_alone):
+        rec['gpu_mem']['alone_for'] = machine.WORD  # the record says so, however this attempt ended
+    said = local_said(r) if rec['rc'] else ''
+    if machine.memory_short(said):
+        rec['failure'] = failure.receipt.clean(dict(step='task', limit=machine.WORD, measured=rec['gpu_mem'].get('free_mb'), allowed=card['total_mb'],
+                                                    unit='MiB', said=[l.strip() for l in said.split('\n') if machine.memory_short(l)][-1][:300]))
+        rec['gpu_mem'].update(card=card['name'], alone=bool(r['task'].get('excl')))
+
+
+def local_alone(key, r):
+    """The backend `local`: a code task whose output says that its card ran out of memory, and that did not have the
+    card to itself, goes back into the queue once and runs again with a card to itself: the same command, the
+    same picture. True when it went back. A task that is short with the card to itself is reported (local_short)."""
+    task = r['task']
+    if not (local_masks() and task['kind'] == 'cmd' and r['gpus'] and not task.get('excl') and not stopping):
+        return False
+    import machine
+    if not machine.memory_short(local_said(r)):
+        return False
+    back = dict({k: v for k, v in task.items() if k != 'restamp'}, excl=True, alone=True)
+    with owned_claim(r) as owned:
+        if owned:
+            requeue(r['run'], back, r['file'].partition('@')[0], 'its GPU ran out of memory while other tasks could share it (%s): it runs '
+                    'again with a GPU to itself' % machine.WORD, need=20)
+            (r['run'] / 'q/run' / r['file']).unlink(missing_ok=True)
+    free(key, r)
+    return True
+
+
 def gpus():
+    if LOCAL:
+        return local_start()
     if FAKE and os.environ.get('PILOT_TEST_GPUS'):   # plumbing tests on a node without GPUs: stand-in sessions on N pretend GPUs
         return list(range(int(os.environ['PILOT_TEST_GPUS'])))
     try:
@@ -142,6 +355,7 @@ stopping = False
 home_free = None
 alarms = {}
 claude_wait = [0.0]                      # no new Claude session before this time (its login could not be copied)
+unread_runs = set()                      # the runs whose stamp could not be read: this node has said so once (unread_stamp)
 
 
 poll_runs = None
@@ -159,6 +373,8 @@ def runs():
             alarm('release-' + run.name, str(exc))
         else:
             accepted.append(run)
+    if LOCAL:                                        # the backend `local`: nothing is started of a run whose stamp does not say `local` now
+        accepted = [run for run in accepted if not local_refused(run)]
     return accepted
 
 
@@ -367,6 +583,9 @@ def launch(key, task, fname, mine, run, tries=0, topup=0):
     (work / 'DEADLINE').write_text(str(int(task['deadline'])))
     env = dict(os.environ)
     env['CUDA_VISIBLE_DEVICES'] = ','.join(str(g) for g in mine) if mine else '-1'
+    if local_masks() and mine:                       # the backend `local`: its cards by UUID. Its sandbox has the device files of these
+        import machine                               # cards and of no other (box.sh), so the others cannot be opened from inside
+        env['CUDA_VISIBLE_DEVICES'] = machine.visible(MACHINE, mine)
     env.pop('BOX_PROOF', None)
     proof = flow.prepare(run, task, work, run / 'q/run' / fname) if task.get('proof') and task['kind'] == 'cmd' else None
     if proof:
@@ -383,15 +602,33 @@ def launch(key, task, fname, mine, run, tries=0, topup=0):
     env.pop('C2V_NO_CONNECTORS', None)                  # the connector switch: box.sh hands ENABLE_CLAUDEAI_MCP_SERVERS=false in only by this mark of the harness's own. It is never taken from whoever started this agent; only the task's own field sets it
     if task['kind'] == 'claude' and task.get('no_connectors'):      # (lib.submit put the field there; siteconf.connectors decided it for the run)
         env['C2V_NO_CONNECTORS'] = str(d / 'home')      # the mark names the session it is for: the home box.sh is given for this task, spelled as command() spells it (box.sh resolves both). This Claude session starts without the claude.ai connectors of its account
+    # A run with one model tool (its stamp: hold.run_mode says `codex` or `claude`). A session of the other tool does
+    # not start at all; a session gets the tokens of the subscription and nothing else of the login file (`only`),
+    # and none starts without them; its sandbox shows the one tool alone (--tools, node/box.sh). A run of both: the
+    # lines of before, with the arguments of before.
+    mode = hold.run_mode(run)
+    only = mode != 'both'
+    if only and task['kind'] in hold.KINDS and task['kind'] != mode:
+        raise RuntimeError('a %s session in a run made with models: %s: it is not started' % (task['kind'], mode))
     if task['kind'] == 'codex' and not FAKE and (d / 'home' / 'config.toml').exists():
-        if not hold.session_login(d / 'home'):          # the login as it is now, not the copy made with the run
+        if not hold.session_login(d / 'home', tokens_only=only):          # the login as it is now, not the copy made with the run
+            if only:                                    # ... of which a run with one tool has none: no session without the login
+                raise hold.login_error('codex')
             log('the login of', task['name'], 'was not renewed: it starts with its prepared copy')
     if task['kind'] == 'claude' and not FAKE:
-        p = subprocess.run([PY, str(c2vtree.find('mkchome.py')), str(d / 'home'), '--min-minutes', str(hold.claude_need(task))],
+        p = subprocess.run([PY, str(c2vtree.find('mkchome.py')), str(d / 'home'), '--min-minutes', str(hold.claude_need(task))] + (['--tokens-only'] if only else []),
                            capture_output=True, text=True)
+        if only and p.returncode not in (0, 3):         # (3: the login ends too soon, the wait of every run.) No copy of a subscription's login:
+            raise hold.login_error('claude')            # no session without it
         if p.returncode:
             raise RuntimeError('claude login: ' + (p.stdout + p.stderr).strip()[-200:])
     cmd, wiring = command(task, d, work)
+    if only and FAKE and task['kind'] == 'claude' and (HPOOL / 'fake_refuse.claude').exists():
+        # a stand-in pool and a run with one model tool: the Claude account refuses work, as POOL/fake_refuse does for the
+        # Codex account (command()): a result that is an error and names a limit. Never looked for in a run of both
+        cmd, wiring = ['bash', '-c', 'echo \'{"type":"result","subtype":"success","is_error":true,"result":"%s"}\'; exit 1' % FAKE_REFUSED], 'session'
+    if only and cmd[0] == str(c2vtree.find('box.sh')):  # the mode is the first argument of the sandbox: no variable says it, and no text of a task can
+        cmd = cmd[:1] + ['--tools=' + mode] + cmd[1:]
     suffix = '' if not tries and not task.get('attempt') else '.%d' % (tries + 10 * int(task.get('attempt', 0)))
     if wiring == 'session':
         prompt = d / 'PROMPT.md'
@@ -425,6 +662,9 @@ def launch(key, task, fname, mine, run, tries=0, topup=0):
             f.write(json.dumps(dict(t=time.time(), suffix=suffix, work=work.name, previous=previous.name if previous else None, node=ME)) + '\n')
     except OSError:
         pass
+
+
+FAKE_REFUSED = 'Claude usage limit reached. Your limit will reset at 3am.'      # what the stand-in of a Claude account that refuses work says (POOL/fake_refuse.claude)
 
 
 def after_session(r):
@@ -479,6 +719,12 @@ def after_session(r):
                 extra['limit_lines'] = extra.get('limit_lines', 0) + 1
             if res.get('is_error') and hold.refused(str(res.get('result') or '')):
                 extra['refused'] = hold.refused(str(res.get('result') or ''))
+    if FAKE and task['kind'] == 'claude' and hold.one_tool(r['run']) == 'claude' and (HPOOL / 'fake_refuse.claude').exists():
+        # a stand-in pool and a run of Claude Code alone whose account refuses work (launch()). The lines above are
+        # for a real session and stay as they are; the words the stand-in said are held against the same list of
+        # refusals (hold.refused) and counted as a real result that is an error and names a limit is
+        extra['is_error'], extra['refused'] = True, hold.refused(FAKE_REFUSED)
+        extra['limit_lines'] = extra.get('limit_lines', 0) + bool(LIMIT.search(FAKE_REFUSED))
     if extra.get('limit_lines'):
         alarm('limit-' + task['kind'], '%s session %s: %d lines that look like a usage limit' % (task['kind'], task['name'], extra['limit_lines']))
     if task['kind'] in hold.KINDS and (not FAKE or TEST_RETRY):
@@ -530,6 +776,32 @@ def blank_login(d):
                 p.write_text('{}')
         except OSError:
             pass
+
+
+def left_logins(some):
+    """Runs with one model tool: the copies of a login that a node which was killed left in their folders are made
+    `{}` (hold.blank_pool; not those of the tasks a node holds). Once when this node starts, for the runs it has
+    read, and when it ends, for the runs it knows to have one tool. Runs of both tools are not touched. True."""
+    try:
+        n = hold.blank_pool(HPOOL, runs=some)
+        if n:
+            log('%d login cop%s that no session was using: blanked' % (n, 'y' if n == 1 else 'ies'))
+    except Exception as e:
+        log('the login copies of the pool were not looked at:', repr(e))
+    return True
+
+
+def unread_stamp(run):
+    """True for a run whose stamp cannot be read (hold.one_tool): this node takes no task of it. It says so once, as
+    an alarm, and blanks the copies of a login that lie in the run, as it does for a run with one model tool."""
+    if hold.one_tool(run) != hold.UNREAD:
+        unread_runs.discard(str(run))
+        return False
+    if str(run) not in unread_runs:
+        unread_runs.add(str(run))
+        alarm('stamp-' + str(run), hold.unread(run), every=0)
+        hold.blank_left(run)
+    return True
 
 
 def free(key, r):
@@ -637,7 +909,11 @@ def reap():
             log('session', task['name'], 'ended rc', rc, 'after %.0f s: next try in %d s' % (now - r['start'], wait))
             records.event(r['run'], 'retry', task=task['name'], rc=rc, seconds=round(now - r['start']), wait=wait)
             r['proc'], r['retry_at'] = None, now + wait
+            if hold.one_tool(r['run']):                 # a run with one model tool keeps a login only while a session runs
+                blank_login(task['dir'])
             continue
+        if LOCAL and rc != 0 and local_alone(key, r):
+            continue                                    # its card ran out of memory while it could be shared: again, with a card to itself
         finish(key, r, rc, extra)
 
 
@@ -646,12 +922,20 @@ def send_back(key, r, now, why='refused by the account'):
     left, however little: the refusal took none of it."""
     task = r['task']
     back = {k: v for k, v in task.items() if k != 'restamp'}
+    if why == 'refused by the account' and hold.one_tool(r['run']) in hold.KINDS:
+        # A run with one model tool, rule R: the time this session ran before its account refused it is given back
+        # to its clock (hold.give: a span that hold.shift counts for this task, so the lines below add it to the
+        # deadline, and the scheduler's lost rule sees it too). `given_s`: how much of `shifted` came from that, over
+        # all refusals of the task.
+        back['given_s'] = round(float(back.get('given_s') or 0) + hold.give(HPOOL, r['run'], task, r['first'], now), 3)
     sh = hold.shift(HPOOL, task['kind'], hold.born(task), run=r['run'])      # the part of the hold it has sat through already
     if sh > float(back.get('shifted') or 0) and back.get('hard'):
         dt = sh - float(back.get('shifted') or 0)
         back.update(deadline=back['deadline'] + dt, hard=back['hard'] + dt, shifted=sh)
     with owned_claim(r) as owned:
         if owned:
+            if hold.one_tool(r['run']):                 # ... and the copy of the login is blanked, as after a result: the next start makes a new one
+                blank_login(task['dir'])
             requeue(r['run'], back, r['file'].partition('@')[0], why, again=now - r['first'] >= 120, need=20)
             (r['run'] / 'q/run' / r['file']).unlink(missing_ok=True)
     free(key, r)
@@ -722,6 +1006,12 @@ def publish(key, r, rc, extra):
         os.replace(link, work.parent / 'work')
     else:                                               # nothing of a failed attempt is published: its record says where it worked and what stopped it
         rec.update(failure.record(work, rc, task))
+    if local_masks():                                # the backend `local`: what the card held, and a card that was short of memory
+        local_short(rec, r)
+    if task.get('waited_s') is not None:             # rule W (a `local` run): the seconds of its clock that the queue gave back
+        rec['waited_s'] = task['waited_s']
+    if task.get('returned'):                         # ... and how often it came back with its whole clock after its worker went
+        rec.update(returned=task['returned'], returned_s=task.get('returned_s'))
     try:
         write_json(Path(task['dir']) / 'log' / 'exit.json', rec)
     except OSError:
@@ -744,6 +1034,8 @@ def requeue(run, task, fname_base, why, again=True, need=None):
     need: seconds that must be left (default: what the task asks for, else 45 for a code task and 240 for a session)."""
     q = run / 'q'
     left = task['deadline'] - time.time()
+    if LOCAL and hold.local_run(run):                   # rule W and B: what stood still since its claim is not gone from its time
+        left += max(0.0, hold.shift(HPOOL, task['kind'], hold.born(task), run=run) - float(task.get('shifted') or 0))
     need = need or float(task.get('min_left', 0)) or (45 if task['kind'] == 'cmd' else 240)
     if left < need:
         write_json(q / 'done' / (task['name'] + '.json'), dict(name=task['name'], question=task['question'], node=ME, gpus=[], rc=-15, lost=True, start=None,
@@ -752,6 +1044,8 @@ def requeue(run, task, fname_base, why, again=True, need=None):
         records.event(run, 'end', task=task['name'], kind=task['kind'], node=ME, rc=-15, lost=True, why=why)
         return False
     task = dict(task, attempt=int(task.get('attempt', 0)) + (1 if again else 0))
+    if LOCAL and hold.local_run(run):
+        task['back'] = time.time()                   # rule W: it waits in the queue again from here
     tmp = q / ('.' + fname_base + '.' + ME)
     tmp.write_text(json.dumps(task))
     os.replace(tmp, q / 'todo' / fname_base)
@@ -794,6 +1088,10 @@ def orphans():
             if task:
                 with owned_claim(dict(run=run, task=task, file=mine.name)) as owned:
                     if owned:
+                        if hold.one_tool(run) and task.get('dir'):      # the copy of the login a killed node left in the session's home
+                            blank_login(task['dir'])
+                        if LOCAL:                    # its worker went: what that took of the task's time is given back (hold.gone)
+                            task = hold.gone(run, task, max(now - age, (hb or {}).get('t', 0)), time.time(), log)
                         requeue(run, task, base, 'node %s stopped answering' % owner)
             try:
                 os.unlink(mine)
@@ -894,6 +1192,8 @@ def pick(task, age):
     order = sorted(GPUS, key=lambda g: (load(g), g))[:need]
     if len(order) < need or load(order[-1]) >= MAXPG:
         return None
+    if LOCAL and task.get('excl') and load(order[-1]) > 0:
+        return None                                # the backend `local`: a GPU of its own is one that nothing else holds, however long that takes
     if task.get('excl') and load(order[-1]) > 0 and age < 90:
         return None                                # wants a GPU of its own; after 90 s it takes the emptiest one
     if load(order[-1]) > 0 and age < 4 * load(order[-1]):
@@ -911,6 +1211,8 @@ def claim():
         q = run / 'q'
         if ended(run):
             continue
+        if unread_stamp(run):
+            continue                               # its stamp cannot be read: nothing of it is started (said once)
         try:
             names = sorted(os.listdir(q / 'todo'))
         except OSError:
@@ -935,12 +1237,21 @@ def claim():
                 continue                           # its time is over: the scheduler reports it lost
             if task['kind'] == 'claude' and (n_claude() >= MAXCLAUDE or now < claude_wait[0]):
                 continue
+            if not FAKE and task['kind'] in hold.KINDS and hold.one_tool(run) == task['kind'] and not hold.has_login(task['kind']):
+                said = hold.no_login(HPOOL, task['kind'], ME)      # a run with one model tool, and no login of a subscription for it on
+                if said:                           # this machine: no session starts and none is tried again and again. The pool's hold
+                    log('HOLD', task['kind'], 'sessions:', said)      # of that tool says what to do; every task keeps its work and its time
+                continue
             if task['kind'] == 'claude' and not FAKE and not login_covers(task, now):
                 continue                           # the login ends before this session would: it waits for the renewed login
             need = int(task.get('ngpu', 1)) if fn.startswith('g_') else 0
+            if LOCAL and local_wait(run, task, fn, need, now):
+                continue
             mine = []
             if need:
                 mine = pick(task, age)
+                if mine is None and LOCAL and task.get('excl'):
+                    EXCL_WAIT[0] = now             # it waits for a GPU of its own: nothing else is seated on one meanwhile
                 if mine is None:
                     continue
             elif n_cpu >= MAXCPU:
@@ -967,6 +1278,11 @@ def claim():
                     write_json(dst, task)          # the scheduler reads the deadline that counts from here
                 except OSError:
                     pass
+            if LOCAL:
+                try:
+                    hold.claimed(run, task, now)   # rule W (a `local` run): its wait in the queue is over
+                except OSError:
+                    pass
             if not need:
                 n_cpu += 1
             key = (str(run), task['name'])
@@ -985,6 +1301,11 @@ def claim():
                 if transient:
                     claude_wait[0] = now + 60
                     alarm('claude-login', 'Claude sessions wait: ' + repr(e)[-160:], every=300)
+                elif isinstance(e, hold.NoLogin):  # (a run with one model tool; raised by launch.) The task goes back as it is and waits in
+                    transient = True               # the pool's hold of its tool: no try every minute
+                    said = hold.no_login(HPOOL, e.kind, ME)
+                    if said:
+                        log('HOLD', e.kind, 'sessions:', said)
                 if identity is not None:
                     with owned_claim(dict(run=run, task=task, file=dst.name, claim_stat=identity)) as owned:
                         if owned and transient:
@@ -1082,6 +1403,10 @@ def farm_workers():
             pass
         del workers[g]
         log('farm worker on GPU', g, 'ended rc', rc)
+        if LOCAL and rc == 78 and local_refused(w['farm'].parent, 'did not say `local` when a farm worker of this machine began (%s)' % w['log'].name):
+            continue                                  # (the binding) it ended at its start: no fault of the card, and nothing more is started of the run
+        if LOCAL:
+            local_farm_end(g, w, rc, now)
         if w['farm'].name.startswith(('proof-', 'ahead-')):
             if rc and rc != -15:
                 key = w['farm'], g
@@ -1095,6 +1420,8 @@ def farm_workers():
                 rejected.add(g)
     if stopping or now > T_END - 120:
         return
+    if LOCAL:
+        local_forgive()
     farm = farm_with_work()
     if farm is None:
         return
@@ -1108,6 +1435,10 @@ def farm_workers():
     proof = farm.name.startswith('proof-')
     writable = farm / 'queue' if proof else farm
     count = max(0, len(empty) - keep)
+    if LOCAL and RENDERS:                            # `local.renders`: so many farm workers at once on the machine
+        count = min(count, max(0, RENDERS - len(workers)))
+    if LOCAL and now - EXCL_WAIT[0] < 30:
+        count = 0                                    # a task waits for a GPU of its own: it goes first
     early = farm.name.startswith('ahead-')
     if proof or early:
         empty = [g for g in empty if fails.get((farm, g), 0) < 3]
@@ -1135,8 +1466,12 @@ def farm_workers():
                '--setenv', 'OMP_NUM_THREADS', '8', '--setenv', 'OPENBLAS_NUM_THREADS', '1',
                'blender', '-b', '--factory-startup', '-t', '8' if proof or early else '12', '--python-exit-code', '1',
                '-P', str(c2vtree.find('pworker.py')), '--', '--farm', str(farm), '--wid', wid, '--deadline', str(T_END)]
+        if LOCAL:
+            cmd = local_farm_cmd(cmd, g)
         workers[g] = dict(proc=subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
                                                 start_new_session=True), wid=wid, log=lf, farm=farm)
+        if LOCAL:
+            workers[g]['began'] = now
         log('farm worker', wid, 'started for', farm.parent.name)
 
 
@@ -1257,10 +1592,12 @@ log('agent', ME, 'GPUs', GPUS, 'until', time.strftime('%H:%M:%S', time.localtime
 last = last_orphans = last_minute = 0
 last_busy, had_work = time.time(), False
 last_work = time.time()                             # the last moment this node had a session, a code task or a farm worker
+looked = False                                      # the login copies a killed node left were looked at (the first pass of the loop)
 host()
 try:
     while not stopping:
         poll_runs = runs()
+        looked = looked or left_logins(poll_runs)   # once, before anything is taken (runs with one model tool; nothing for the others)
         reap()
         claim()
         farm_workers()
@@ -1326,6 +1663,11 @@ finally:
         base = r['file'].partition('@')[0]
         with owned_claim(r) as owned:
             if owned:
+                if hold.one_tool(r['run']):             # a run with one model tool: the login leaves the home with the session,
+                    blank_login(r['task']['dir'])       # before the task is back in the queue. The look at the end of this function
+                    # leaves a home whose task is held again: neither of the two is the other's spare (tests/more/port_pm3_login.py, 6f)
+                if LOCAL:                            # this worker goes: a task that was running comes back as hold.gone says
+                    r['task'] = hold.gone(r['run'], r['task'], None, time.time(), log)
                 requeue(r['run'], r['task'], base, 'node %s stopped' % ME)
                 (r['run'] / 'q/run' / r['file']).unlink(missing_ok=True)
     for w in workers.values():
@@ -1351,4 +1693,6 @@ finally:
         os.unlink(POOL / 'nodes' / (ME + '.json'))
     except OSError:
         pass
+    left_logins(hold.known())                       # (a node that has only seen runs of both looks at nothing.) What a killed node left
+                                                    # while this one ran is blanked here and nowhere above: not a spare of the blank at the stop
     log('agent', ME, 'ends')

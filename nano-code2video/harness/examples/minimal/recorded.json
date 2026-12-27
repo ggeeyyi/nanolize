@@ -1,0 +1,58 @@
+{
+ "_doc": {
+  "_": "The runs of this example with real sessions that were recorded, one entry each. `tools/launch.sh POOL check` prints from here what a run of the example is expected to use, when the pool's site file chose a backend or a models mode (pool/precheck.py), and docs/HARDWARE.md has the same entries as a table (tests/more/port_pe_docs.py holds the two together). An entry is a measurement of one run on one machine, not a promise; a number that was not measured is left out, never guessed.",
+  "example": "which example: its config is examples/<example>/<example>.json",
+  "backend, models": "the two choices of the pool that made the run (docs/SITE.md)",
+  "commit, date": "the commit the pool's install was frozen from, and the day of the run",
+  "machine": "what the run had: GPUs, the card's name and memory in MiB as nvidia-smi gives it, CPUs and GB of RAM the machine or the job had",
+  "wall_minutes": "from the start of the scene to `scene finished`",
+  "sessions": "model sessions that ran, by tool, and the most that ran at once",
+  "codex_tokens": "tokens of the Codex sessions as usage.py counts them from the sessions' own logs",
+  "claude_dollars": "what the logs of the Claude sessions state as their cost",
+  "gpu_hours": "held: GPUs times the hours the pool had them; rendering: of those, the frames of the farm",
+  "gpu_memory_peak_mib": "from the worker's own nvidia-smi samples (one every 10 s, POOL/usage/): sessions_gpu, the peak of the GPU that carried the sessions; render_gpu, the peak of a GPU that only rendered frames; one_process, the most one Blender process held",
+  "disk_gb": "size of the pool folder after the run; the frozen copy of the install beside it is 0.03 GB more",
+  "ram_peak_gb, cpu_load_peak": "left out unless they were sampled during the run",
+  "source": "where the record is"
+ },
+ "runs": [
+  {
+   "example": "minimal",
+   "backend": "slurm",
+   "models": "both",
+   "commit": "84f8122",
+   "date": "2026-12-24",
+   "machine": {
+    "gpus": 4,
+    "gpu": "NVIDIA H100 80GB",
+    "gpu_memory_mib": 81559,
+    "cpus": 60,
+    "ram_gb": 240
+   },
+   "delivered": true,
+   "wall_minutes": 73.45,
+   "sessions": {
+    "codex": 25,
+    "claude": 8,
+    "at_once": 6
+   },
+   "codex_tokens": {
+    "input": 80145680,
+    "cached_input": 78460672,
+    "output": 263783
+   },
+   "claude_dollars": 3.04,
+   "gpu_hours": {
+    "held": 4.91,
+    "rendering": 0.236
+   },
+   "gpu_memory_peak_mib": {
+    "sessions_gpu": 12060,
+    "render_gpu": 4213,
+    "one_process": 5082
+   },
+   "disk_gb": 2.5,
+   "source": "the checks of release v0.1.0: one run of the minimal example on one Slurm node"
+  }
+ ]
+}

@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 import c2vtree
+import onemodel
 
 HERE = c2vtree.ROOT
 KIT = HERE / 'kit' / 'animatic'
@@ -107,6 +108,7 @@ def start(plan, piece, cfg, tag, log, ask=None):
         try:
             (ask or functools.partial(lib.judge, advisory=True))(name, text, pics, SCHEMA, minutes=cfg.get('plan_read_min', 10), model=model)
             state['readers'].append(dict(name=name, model=model))
+            onemodel.tools(state['readers'][-1])            # a one-model run: the row says which tool sat on its seat (nothing otherwise)
         except Exception as e:
             log('plan review: reader', name, 'not asked:', repr(e)[:200])
     write(plan / 'state.json', state)

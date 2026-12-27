@@ -19,6 +19,12 @@ the config; a key the config leaves out has the default of the programs (read fr
 What the estimate cannot know, and says so in its output: how many packages the lead makes; how the judge calls of
 the new report-only steps (cold reading of the plan, close looks, control twins) add up, for which it adds a flat
 allowance; how long a frame of a new subject renders. It is a number to decide a start with, not a forecast.
+
+A run with one model tool (the config's key `models`: "codex" or "claude"). The baseline was made with both tools,
+so only a part of such a run is measured: the seats that had this tool in the baseline. Every line of the
+estimate stays as it is for a run of both, and lines after them say which of them hold for this run, how many
+sessions sit on the other tool's seats (NOT MEASURED) and, for `codex`, how many session homes the run takes.
+No site file is read: a config without the key is estimated as a run of both, on any machine.
 Standard library only; it reads files and starts nothing."""
 import ast
 import json
@@ -63,6 +69,37 @@ def units(d):
             'shots*pairs(motion+1)': d['shots'] * pairs(d['motion'] + 1) if d['motion'] else 0, 'shots*variants': d['shots'] * d['variants']}
 
 
+REVIEW = ('checklist', 'critic')                    # with the roles named `judge: ...`: the seats that review (pool med in a Codex run)
+
+
+def one_tool(cfg, base, ub, ut, fable, out):
+    """The lines of a run with one model tool, after the lines every run gets; nothing for a run of both. The
+    numbers above them are the baseline's seats scaled, each with the tool it had there."""
+    mode = cfg.get('models')
+    if mode not in ('codex', 'claude'):
+        return
+    n = dict(codex=0.0, claude=0.0, hi=0.0, med=0.0)
+    for role, e in base['roles'].items():
+        f = ut[e['grows_with']] / ub[e['grows_with']] if ub[e['grows_with']] else 0.0
+        n['codex'] += e['codex_sessions'] * f
+        n['claude'] += e['claude_sessions'] * f
+        n['med' if role.startswith('judge') or role in REVIEW else 'hi'] += (e['codex_sessions'] + e['claude_sessions']) * f
+    if mode == 'codex':
+        out('  models codex: every session of this run is a Codex session. MEASURED: the Codex lines above, for about %.0f sessions on the '
+            'seats that were Codex sessions in the baseline. NOT MEASURED: about %.0f sessions sit on the seats that were Fable sessions '
+            'there (the second panel of judges, the critic, second versions); what a Codex session uses on such a seat is in no baseline. '
+            'The Fable dollars above ($%.0f) are what those seats cost with Fable: this run does not spend them' % (n['codex'], n['claude'], fable))
+        out('  session homes (every session of this run takes one): about %.0f of the pool hi and %.0f of the pool med (the judges of both '
+            'panels and the critic); tools/launch.sh makes a scene with 160 and 1500, a run that has none left waits, and pool/morehomes.py '
+            'RUN --hi N --med N --resume adds more' % (n['hi'], n['med']))
+    else:
+        out('  models claude: every session of this run is a Fable session. MEASURED: the Fable dollars above, for about %.0f sessions on '
+            'the seats that were Fable sessions in the baseline. NOT MEASURED: about %.0f sessions sit on the seats that were Codex sessions '
+            'there; what a Fable session costs on such a seat is in no baseline. The Codex tokens above are what those seats used with '
+            'Codex: this run does not use them, and it takes no session home' % (n['claude'], n['codex']))
+    out('  on the login of a subscription nothing of this is billed by the token: the numbers say how much of the allowance a run uses')
+
+
 def estimate(cfg, base, found, packages=None, prices=PRICES, gpu_usd=3.29, out=print):
     d = drivers(cfg, found, packages)
     b = dict(base['config'], hero_second=1)
@@ -98,6 +135,7 @@ def estimate(cfg, base, found, packages=None, prices=PRICES, gpu_usd=3.29, out=p
         % (prices['input'], prices['cached_input'], prices['output'], (inp - cached) / 1e6, prices['input'], cached / 1e6, prices['cached_input'],
            outp / 1e6, prices['output'], codex_usd))
     out('  Fable: $%.0f' % fable)
+    one_tool(cfg, base, ub, ut, fable, out)             # a run with one model tool: which of the lines above hold for it (nothing for a run of both)
     # time: the stages before the farm run on session clocks, which the trial config does not shorten
     sm = base['stage_minutes']
     before = sum(v for k, v in sm.items() if k not in ('6-farm', '7-film') and (k != '0-ref' or d['research']))

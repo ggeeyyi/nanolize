@@ -96,6 +96,15 @@ def left(run, pool):
     return len(prepared(run, pool)) + len(waiting(run, pool)) + spare(run, pool)
 
 
+def for_mode(n, mode=None):
+    """How many homes a pool of a run may make when n were asked for (mkrun.py --hi, --med, --ult). In a run of
+    Codex sessions only (the models mode `codex`) twice n: the seats that a Claude session sits on in a run of
+    both tools take homes too (a review seat one of pool med, a writing seat one of the run's pool), and in every
+    list of seats of the tree the seats named `claude` are at most as many as the seats named `codex`. Any other
+    mode, and no mode: n, as it always was."""
+    return 2 * int(n) if mode == 'codex' else n
+
+
 def pools(run):
     """The pools this run has: a folder of prepared homes, or a budget."""
     return [p for p in POOLS if (Path(run) / 'homes' / p).is_dir() or (seed_of(run) / (p + '.budget')).exists()]

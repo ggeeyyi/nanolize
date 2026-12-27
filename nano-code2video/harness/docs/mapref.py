@@ -28,6 +28,7 @@ stages/spare.py Decide which questions can still change an election
 drivers/take.py Budget, review and approve a long take and repeat its locks
 common/flow.py Give a lock its proof queue, start locks at hand-in and look at a repair before its reel
 drivers/relock.py Repeat one clock-expired lock on its original inputs and record who asked
+common/deps.py Record what each result was made from, name what a change makes stale and check the film for it
 stages/carry.py Take the folders a solo author's modules read into the set with the modules
 stages/cuts.py Record what of a lead's plan was not taken as written
 common/failure.py Keep why a task failed where the scheduler reads it
@@ -54,7 +55,9 @@ lanework/lanes.py Describe optional graphics, archive and people contracts
 lanework/lanerun.py Schedule these lanes, including a whole design sequence
 lanework/figureplan.py Check the plan of each human figure at the hand-over and in a revision
 lanework/simlane.py Select, reproduce and freeze simulation data
+lanework/reopen.py Reopen locked data in a bounded round, lock dependents again, verify, keep or revert
 lanework/motionrank.py Rank reproducible simulations on the blockout before the data is frozen
+lanework/motionlook.py Show a motion through the plan's cameras before it is fixed and order one revision
 lanework/mediumlane.py Bake a declared gas, liquid or spray of grains, review its coarse motion and pin the result
 lanework/soundlane.py Build and select sound against the locked picture
 lanework/lookfarm.py Apply the look to farm frames and recover interrupted swaps
@@ -68,15 +71,21 @@ checks/realcheck.py Compare frames with reference photographs and report finding
 checks/frametiles.py Read every part of the elected frame at full size
 checks/photofloor.py Calibrate the photographic reading of winners and their repairs
 checks/closure.py Triage findings, check repairs and close the ledger
+checks/closing.py Say what a settlement is worth and check labels and kept fixes
 checks/owner.py Name the owner of a finding, scope packages to shots and bound the owner rounds
 checks/owner_stage.py Reopen a set package for its owner between the election and the shot fixes
 checks/owner_review.py Name the cause of each finding on an elected lock, freeze its question and change the method
+checks/intake.py Record every stated problem as a finding with its question, evidence and rank
+checks/advice.py Put what is learned late where the sessions at work can read it
 checks/owner_views.py Keep the frames and crop of a finding and show its seats the same view on both locks
 checks/owner_guard.py Say why a repair cannot use a build that lost a package or a pass
 checks/compose.py Read the declared relations of a scene and have every assembled version measured against its parent
 checks/compose_report.py Join the shard measurements of a version and write its findings to the ledger
+checks/notmade.py Record a check that was asked for and was not made, and name it in the delivery record
 drivers/proofrun.py Specify, launch and collect the proof of motion from data
 tools/proofrun_job.sh Run a motion proof separately on a CPU node
+drivers/truthrun.py Make the render passes of the led shots on the cards of a node and leave their record for the proof
+tools/truthrun_job.sh Run the render passes of a run separately on a node with cards
 checks/qcheck.py Ask the kit to check the rendered scene and collect its answer
 checks/qcsort.py Match picture and sound findings against planned events
 checks/timejudge.py Render each shot version in motion, judge its planned phases and read the same measures on the farm pictures
@@ -85,6 +94,8 @@ checks/qcact.py Read scene and film checks, repeat frames and write repair order
 # Delivery and revision
 filmwork/deliver.py Retry final steps and record what was delivered or left out
 filmwork/master.py Join sound, encode masters and check the decoded result
+filmwork/masterframes.py Say whether a master is the frames its film is declared to be
+filmwork/pictureorigin.py Say whether delivered pictures are the render of their locked file at their own frames
 filmwork/masterpeak.py Measure true peaks and loudness after encoding
 drivers/adopt.py Inspect and carry forward the source of a continued scene
 filmwork/revise.py Apply notes to a delivered scene and decide which versions survive
@@ -102,18 +113,23 @@ tools/job.sh Submit a job script with the site's account and partitions
 pool/profiles.py Expand a production profile into the settings of a scene or a film
 pool/mkrun.py Validate settings and create, pin and register a run
 pool/release.py Identify programs, kit files and proof files by their content
+pool/precheck.py Say what a pool of one machine or one model tool has and needs before a start
 pool/supply.py Order and release nodes from demand and measured queue times
+pool/backend.py Hand the supply's requests to the adapter of a site without a scheduler; the contract of an adapter
+pool/local.py Run a pool's jobs as supervised processes of this machine: start, list, end, record, and the breaks between workers
 node/head.sh Start the node agent at the chosen install
 node/agent.py Host schedulers, claim tasks, supervise attempts and start workers
 node/passfit.py Decide whether a further pass of a session fits the time its task has left
 node/idle.py Decide when a node can return idle capacity
 node/hold.py Manage account holds, probes and clock adjustments
 node/horizon.py Compare the known end of a login with the sessions of the stages to come
+node/machine.py Measure the GPUs, memory and speed of one local machine, keep its limits and tell sessions about it
 gate.py Record a blocked run and release it on resume
 restart.sh Advance a scheduler lease to restart a run
 node/homes.py Allocate and count session homes
 pool/morehomes.py Add session homes to an existing run
 node/mkchome.py Prepare the configuration folder for one session
+common/needs.py Say what a run needs of the model tools by its models mode, and what a session gets of a login
 pool/prepare.sh Prepare a run with the earlier home layout
 node/box.sh Mount the working files, tools and kit for one sandboxed task
 node/box2.sh Provide the alternate sandbox without the asset library
@@ -128,6 +144,7 @@ common/farmprice.py Estimate frame costs and revise forecasts from worker receip
 node/pworker.py Load locked shots in Blender, render chunks and publish frames
 node/farmjanitor.py Return abandoned chunks across the open farms of a pool
 stages/ahead.py Render the elected files during repairs and bring their verified frames into the final farm
+stages/late.py Render named farm frames again after the quality check, verify them and keep them or put the earlier ones back
 
 # Records and reports
 records.py Keep the production event log and summarize activity
@@ -138,6 +155,7 @@ pool/notify.py Collect progress and alarms for the owner
 configref.py Find configuration readers and check the settings reference
 common/fileio.py Hold the JSON readers, writers and digests that several programs use under their own names
 common/runnames.py List the role, driver and stage names that more than one program needs
+common/onemodel.py Say what a run judged by one model counts, records and words
 c2vtree.py Name the folders of the modules that are only imported and have them found at the place of the install root
 docs/mapref.py Check the program inventory and link the policy comparisons to their definitions
 
@@ -213,6 +231,7 @@ kit/timepreview.py Render the saved shot as a delivery strip beside sharp stills
 kit/timeaudit.py Measure in time the pictures of one lock or the admitted pictures of a whole farm
 kit/phasecheck.py Measure each planned phase of a process in the pictures
 kit/motiondraft.py Draw what a simulation candidate does through the lead's camera
+kit/motionsee.py Measure what the plan's camera shows of a motion and cut its bursts at review size
 kit/sim.py Simulate motion and bake the result into the scene
 kit/channels.py Read, check and sample motion data
 kit/medium/__init__.py Check a declared medium and name its cache by the digest of its manifest
@@ -224,6 +243,9 @@ kit/medium/probe.py Measure named media and render one place on consecutive fram
 kit/medium/visibility.py Measure what a volume adds to the picture before the ID render
 kit/proofs.py Check a simulation program and its agreement with the picture
 kit/prooftrack.py Compare projected movement in the data and saved shot
+kit/proofsee.py Say what a picture can show of a motion before a verdict on it is believed
+kit/truth.py Read the render passes of a shot against the data alone and the delivered pictures against that render
+kit/truthpass.py Render where every thing is in the saved shot and in the same shot with the data alone
 kit/telemetry.py Draw plots and a film of changing measurements
 kit/foley.py Check the licence pack and compare event recordings with synthesis
 kit/soundcheck.py Measure and check the scene soundtrack
@@ -404,6 +426,7 @@ A task can still affect the delivered result or stop the run.
 | Driver namespace | [[realcheck.Real.beside]], [[realcheck.Real.poll]] and [[realcheck.Real.end]] | Polls alongside deciding judges. Reports what has arrived in `reports/real.json` without waiting for final votes. |
 | Driver namespace | [[closure.Closure.triage]], [[closure.Closure.rounds]] and [[closure.Closure.end]] | Bounds triage before fixes and at the end. Keeps `findings.json`. Acting mode can add repairs or reject changes. |
 | Driver namespace | [[qcact.Scene.early]], [[qcact.Scene.farm]] and [[qcact.Scene.late]] | Bounds preview and farm checks from handout. Acting mode can replace and recheck frames in `6b-qc`. Late reading only reports. [[qcact.film]] uses the film driver's plans for repair orders. |
+| Driver namespace | [[late.Late.recover]], [[late.Late.after_farm]] and [[late.Late.told]] | Only with `late_rounds`: stage `6c-late`, between `6b-qc` and `7-film`. Sets named frames aside, lets the farm render them again, asks the same check, then keeps them or puts the earlier ones back. The film is not cut while a round is open. A run that holds rounds and has lost the key is stopped at its start, by the round's name. |
 """
 
 SUFFIXES = {'.py', '.sh', '.js', '.html'}

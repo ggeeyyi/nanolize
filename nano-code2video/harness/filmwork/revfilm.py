@@ -45,6 +45,7 @@ from pathlib import Path
 
 import c2vtree
 import looked
+import onemodel
 
 HERE = c2vtree.ROOT
 MASTERS = ('film_4k.mp4', 'film_1080.mp4', 'film_1080_no_music.mp4')
@@ -1353,6 +1354,7 @@ class Revision:
                 if not plan['inserts'] and all(s['kept'] for s in plan['scenes']):      # (a sequence made again is not kept)
                     plan, notes = None, notes + ['nothing of the plan can be made by this film: no note, no trigger its lanes take, no sequence']
             res['tries'].append(dict(name=name, model=model, rc=rec.get('rc'), valid=plan is not None, notes=notes))
+            lib.sat_by(res['tries'][-1], model, author=True)      # a run of one tool: `model` names the seat, `tool` says which tool wrote
             if plan is not None:
                 for name2 in ('revision.json', 'REVISION.md'):
                     if (out / name2).is_file():
@@ -1858,6 +1860,7 @@ class Revision:
                 f['judge'](nm, prompt, pics, 'madelater_schema.json', minutes=cfg['judge_min'], model=model)
                 ask.append((nm, prompt, pics, 'madelater_schema.json', model))
                 rows.append(dict(name=nm, kind=kind, clips=[trio[j]['clip'] for j in order], model=model, revised=truth))
+                onemodel.tools(rows[-1])            # a one-model film: the row says which tool sat on its seat (nothing otherwise)
                 if different is not None:
                     rows[-1]['frames'] = [frames[j] for j in order]
         got = f['judged'](ask, minutes=cfg['judge_min']) if ask else {}
@@ -1953,6 +1956,7 @@ class Revision:
             f['judge'](nm, prompt, pics, 'recut_schema.json', minutes=cfg['judge_min'], model=model)
             ask.append((nm, prompt, pics, 'recut_schema.json', model))
             rows.append(dict(name=nm, model=model, left=left))
+            onemodel.tools(rows[-1])                # a one-model film: the row says which tool sat on its seat (nothing otherwise)
         got = f['judged'](ask, minutes=cfg['judge_min']) if ask else {}
         votes = {q: dict(revised=0, delivered=0, tie=0) for q in ('better_film', 'clearer', 'holds_together')}
         for r in rows:

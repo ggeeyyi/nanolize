@@ -91,7 +91,147 @@ tasks go back to the queue; tasks held by a node whose heartbeat has stopped are
 `sched.py` per scene. Both are built on [common/lib.py](../common/lib.py): every task is written to the journal
 (`RUN/tasks/NAME.json`) before it is handed out, and exactly one scheduler holds the lease (`RUN/lease/`) and
 writes a heartbeat. A node that finds the heartbeat stale starts the next term; a restarted scheduler walks
-through the same stage code and does not hand out a journalled task twice.
+through the same stage code and does not hand out a journalled task twice. In a run of Codex sessions only
+(`models`: `codex`) a task that its caller wrote for a Claude session says in `dropped` which of its options the
+Codex session does not take (`tools`, `effort`, `model`, `max_px`, each with its value).
+
+The models mode of a run is a fact of the run: `pool/mkrun.py` writes it into `RUN/stamp.json` (no file for a run
+of both tools on Slurm), and a program reads that file once when it takes the run as its own: a scheduler at its
+start, and the commands that work on a run without a scheduler (`checks/pilots.py`, `checks/realcheck.py`,
+`drivers/proofrun.py`, `drivers/second.py`, `redo.py --from 5-fix`). A scheduler that finds a config that names
+another mode than the stamp, or a `stamp.json` that is no stamp, writes one line and leaves with exit code 78
+before it writes anything into the run, for a film as for a scene. (These two are what the node agent's loop
+starts. Another driver that takes such a run ends with the same line and exit code 1, as it ends on a run of
+another install.) The start opens no `config.json` of its own: it holds the stamp against the config the check
+of the install has just read. A stamp belongs to one name for good:
+`pool/mkrun.py` refuses, before it makes anything, a folder that already holds a `stamp.json` and is no run. And
+a run that gets a stamp takes no name `POOL/runs.txt` already holds, removed since or not: `pool/mkrun.py` refuses
+the run, `drivers/second.py` the second version, and a film that has a stamp does not start when the list holds
+the name of one of its scene runs (choose another name, or another film name). A run of both tools on Slurm has
+no stamp and reads nothing for this.
+
+A process keeps the stamp it started its run with, for as long as it lives: the mode and the backend. A
+scheduler of a run that has a stamp asks for the stamp again before every session it makes and before a film
+hands its stamp to a scene. When `stamp.json` is gone, is no stamp, or names another mode or another backend,
+the session is not started and nothing of it is made (no folder, no task, no home taken). The scheduler stops
+and waits as at a gate (below): `RUN/blocked.json` of the kind `StampChanged` names the run, what it was started
+as, what the file says now and the way on; one line goes to `POOL/alarm.log`; the exit code is 2. Nothing changes
+in the living process. This is the one place that judges a changed stamp (`lib.still_made`); a part that keeps a
+fact of the stamp for itself takes it from `lib.started_stamp()`. Put the file back as it was and resume
+(`python3 gate.py RUN --resume`): the run goes on. The marker carries the stamp of the start as a field
+(`stamp`), and `gate.py RUN --resume` looks before it moves a marker of this kind (`lib.stamp_door`): while the
+folder does not hold that stamp again, it says in one sentence what the file says now and the way on, ends with
+exit code 1 and leaves the marker as it is, byte for byte. A marker of this kind without the field is not
+resumed either. A marker of any other kind is resumed as before; nothing is read or loaded for it.
+A run of one tool that is started without the file, or with
+another mode in it, refuses with exit code 78. For that, every door that makes a run of one tool writes the mode
+into the run's `config.json` beside the stamp: `pool/mkrun.py` (also when the mode came from the site file), a
+film for each of its scenes, `drivers/second.py`, a continued scene, `drivers/variant.py`. The stamp stays the
+one truth; the config is only held against it at a start. A run of both tools gets the config it was given, byte
+for byte. A config whose `models` is null names no mode, as one without the key: that is the reader's rule
+(`siteconf.models_mode`), and every door asks in that one way, so the mode is written where the null stood.
+The other half of the rule: a stamp that names one tool beside a config that names no mode refuses
+with 78 as well. No door makes such a run, so the stamp was laid into the folder later, and a file laid into the
+folder of a run of both tools does not turn it into a run of one tool.
+
+The backend has the same witness. Every door that makes a run on another backend than Slurm writes that backend
+into the run's `config.json` as `backend`, beside the stamp: `pool/mkrun.py` (it also makes a second version and
+a continued scene), a film for each of its scenes, `drivers/variant.py`. A start holds the two against each
+other in one place (`siteconf.backend_held`). A config that names a backend its stamp does not have (the stamp
+is gone, or is another one) refuses with 78 in one sentence, and so does a stamp of another backend beside a
+config that names none. So a `local` run whose stamp is gone does not start as a run on Slurm, and a stamp laid
+into the folder of a run on Slurm does not turn it into a `local` run. The key is a witness, not a choice:
+`pool/mkrun.py` refuses, before it makes anything, a config that names another backend than its site's, also in
+`scene_cfg` and `graphic_cfg`. A run on Slurm gets the config it was given, byte for byte, and its start reads
+nothing more for this: the check is two lookups in what the start already holds.
+
+Limits. A process that started a run without a stamp asks nothing after its start, so a stamp that appears in
+a living run of both tools on Slurm is not seen until a process starts (that start refuses a stamp of one
+tool or of another backend, as above). The witnesses stand in the config: a run whose `stamp.json` and whose
+config keys `models` and `backend` are all taken away is a run of both tools on Slurm. (On a `local` site the
+worker refuses a run whose stamp does not say `local`.) A `local` run made before the key `backend` existed has
+no witness in its config; it has the pin of other program bytes, and ends on the check of the install before its
+stamp is looked at. A film or scene that is refused with
+78 is started again by the node agent up to 12 times before the alarm, as for every scheduler that ends.
+
+The commands that work on a run without a scheduler (above) hold the stamp against the config too, at the place
+where they take the run as their own (`lib.stamp_bound`). It asks the one comparison a start asks
+(`lib.stamp_held`), so such a command takes no run a start would refuse for its stamp: it ends with the one line
+and exit code 1. `checks/pilots.py` asks as the first statements of `finish()`, before it writes anything;
+`checks/realcheck.py` right after it read the config; `redo.py --from 5-fix` in the check of the election, before
+it moves anything; `drivers/second.py` when it binds the copy it works on, with the config of the scene it copies
+from. A run of both tools on Slurm has no stamp, and the check is then two lookups in what the command already
+holds: no file is opened for it, and the command gives the bytes it gave before.
+
+Limits of that check. `drivers/proofrun.py RUN --collect` has no config in hand where it binds, and opens one
+only for a run that has a stamp. So a run whose stamp is gone is NOT SEEN there (a `local` run, or a run of one
+tool, with the witness in its config and no `stamp.json`): it goes on as a run of both tools on Slurm. That
+command copies a report and starts nothing. The check is not before every read: `redo.py` has read the run's
+config and stages before it, and `drivers/second.py` has made its copy and copied the scene's inputs into it
+(the copy is removed, as at every other end of that command; `pool/mkrun.py` and `lib.same_stamp` end a copy
+whose stamp is not its scene's before this line is reached). A stamp beside a config that names nothing is
+refused in words that are true of both ways it can come about: the stamp was laid in later, or the run was made
+by a tree from before the witness. Only a development tree of this line makes the second kind (for the mode: one
+from before every door wrote `models`; for the backend: one from before the key `backend`); the reference makes
+no stamp at all. `redo.py` and `drivers/second.py` check the install first, so such a run ends there on its pin;
+`checks/pilots.py` and `checks/realcheck.py` read no pin, and `drivers/proofrun.py` goes past it with
+`--other-release`, so there the sentence of this check is what such a run gets. A start's sentence is unchanged.
+
+The connector switch. A Claude session reaches, through its login, the claude.ai connectors of the account. With
+the switch on, every Claude task of the run starts with `ENABLE_CLAUDEAI_MCP_SERVERS=false`; the command line and
+the session's home do not change. The box (`node/box.sh`, `node/box2.sh`) hands that name in, as the fixed value
+`false`, only by a mark of the harness's own: `C2V_NO_CONNECTORS`, set by the node agent to the session home it
+gives the box. The box resolves the mark as it resolves that argument and hands the name in only when the two are
+the same folder. It never reads a variable named `ENABLE_CLAUDEAI_MCP_SERVERS` from the environment of whoever
+started its caller, and a mark that names no session (inherited from a shell, or another session's) does nothing:
+so a caller that sets no mark (a proof run; the probe of a hold on a site of `slurm` and both that names nothing)
+starts the box as before the switch whatever its own environment holds. One function decides whether
+it is on for a run, and words the reason: `siteconf.connectors(cfg, made)` gives `(on, why)` from the run's config
+and its stamp and reads nothing. The order: the config names `no_connectors` (its value, both ways; in a made run
+only the JSON value `false` turns it off); else a stamp of the backend `local` or of one model tool: on; else off.
+A key whose value is null is a key not named: `no_connectors` in the config, as `models` there, and
+`models.no_connectors` in the site file.
+A run of `slurm` and both tools that names nothing is off, and is the run of before the switch: no task gets a
+field, no name is in any environment, nothing is said and no file is written or looked for.
+`siteconf.connectors_new(cfg)` answers the same for a run that is not made yet (`pool/mkrun.py`, `check`): the site
+file may name `models.no_connectors`, and `mkrun.py` writes that into a config that does not name the key, so a
+later change of the site file does not reach a run that exists. The scheduler decides once, at its start, from
+the config the check of the install has just read (`lib.connectors`). A Claude task of a run whose switch is on
+gets one field, `no_connectors`: true, in its record; the node agent takes the mark out of what it inherited and
+sets it only for a task that carries the field, so the node reads no config, stamp or site key for it and the
+environment of whoever started the agent decides nothing. A film writes its state into the config of each scene
+it makes. A variant gets the state of its scene in the same way: where a key or the stamp chose the scene's
+switch, `drivers/variant.py` writes that state into the variant's config, so the variant's `connectors.json` says
+what its scene's says (a variant starts no session). A second version (`drivers/second.py`) and a continued scene
+are new runs that `pool/mkrun.py` makes, and each decides its own switch as a run made now does: a second version
+with the config of the scene it copies (a key named there is named in the copy), a continued scene without the
+old key (`adopt.CREW`). Every program that starts through `lib.init` (a scene's scheduler, a film, a variant, the experiment
+drivers) says the state and the reason in one line of its log and writes them into `RUN/connectors.json`
+(`{"on", "why"}`), but only where the switch is on or the config names the key.
+
+Limits of the switch. A caller that writes another string into the mark than the session home it hands the box
+gets the connectors back without a word; the mark has two writers, the node agent and the probe of a hold. The
+reports do not carry it: the fact stands in `RUN/connectors.json` and in the line of
+the start. In a run of Codex sessions only the switch is on and has nothing to act on. A program that binds a run by hand and never starts through `lib.init` decides
+at its first question after `lib` holds the config of the run: the program gave it to `lib` where it bound the
+run, or `lib.cfg()` has read it for a reason of the program's own, or a film driver hands its own config in where
+it makes a scene. For a run without a stamp the switch itself never opens the config, so such a program makes no
+file call more than before the switch. The corner this leaves: in a program that never starts through `lib.init`
+and holds no config, a run of `slurm` and both tools whose config names `no_connectors`: true is taken as off
+until that program's `lib` has read the config. The corner is empty today. Five programs bind a run by hand.
+`redo.py` and `drivers/second.py` give `lib` a config where they bind (`second.py` the one of the scene it copies
+from) and hand out nothing. `drivers/proofrun.py`, `checks/pilots.py` and `checks/realcheck.py` give none, and
+the commands that bind there only collect: they hand out no task. On a run that a scheduler has started once,
+`lib.submit` ends a process that did not take the lease through `lib.init`. A session made with the kit's agents
+file makes `lib.new_session` read the config, and a Claude task that answers by a schema (every judge) makes
+`lib.submit` read it, before the switch is asked. A run with a stamp of a new mode is not in the corner: with no
+config held, the switch reads it through `lib.cfg()`, once.
+
+The probe of a hold (`node/hold.py`) is one Claude request of a pool, not a task of a run, so no run's switch
+reaches it. It follows the site in force, by the same function: it sets the mark, to the session home it gives the
+sandbox, where the site file names a new mode (a backend other than `slurm`, or one model tool) or names
+`models.no_connectors` true; it sets nothing where the site is `slurm` and both tools and names nothing, or names
+the key false. It takes a mark it inherited out. Nothing is read for the decision.
 
 A **gate** is a check after which the scheduler declines to go on (too few successful authors for a shot,
 evidence that no longer matches its receipt, a contest with no valid ballot). The scene has not failed: it

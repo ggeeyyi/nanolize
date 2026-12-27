@@ -10,6 +10,7 @@
 4  Without the key and with false the note is not looked for, whatever lies in its place.
 5  With the key true, what lies there and is no object is one line of the log for each task, and the check goes on.
 6  A whole stand-in scene with a list in the place of every save task's note ends as the scene without one.
+7  What a build left out is recorded whatever the key and the note are (config `checks_record`).
 
 Every row is held again against the check with one line changed (a plant), and must fail there at its own sentence.
 """
@@ -369,4 +370,31 @@ n6 += planted(lambda: row_scene(planted_tree('p6b', (IF, 'if isinstance(note, di
 print('6 ok: a whole stand-in scene with a list in the place of the note of each of its four save tasks: without the key it ends as the scene without a note (no line, the same '
       '%d stages, the same %d composition records); with the key true one line for each of the two saves the check reads, and the same stages and records. Plants seen: %d'
       % (len(CLEAN[1]), len(CLEAN[2]), n6))
+
+# ---------------------------------------------------------------- 7: what a build left out is recorded as before
+LEFT = dict(warnings={}, warning_count=0, packages=[dict(id='AA', error='Traceback (most recent call last):\nRuntimeError: no CUDA device found\n')])
+WANT = [dict(layer='package AA', error='RuntimeError: no CUDA device found')]
+
+
+def row_left_out(cls, tag):
+    for i, cfg in enumerate(({}, {KEY: False}, {KEY: True})):
+        c = check(cls, checks_record=True, **cfg)
+        for j, (what, note) in enumerate((('nothing', None), ('an object', '{"said": "words of a note"}'), ('a list', '["no CUDA device found"]'), ('no JSON', '{no JSON'))):
+            d = saved(c, '%s%d%d' % (tag, i, j), note, LEFT)
+            got = answer(c, d)
+            assert got == d / 'work/out/scene_s1.blend' and c.short.get(d.name) == WANT, \
+                '`checks_record` true, %s, %s in the place of the note: the check answers %s and records as left out: %s' % (cfg or 'no key', what, got, c.short.get(d.name))
+    c = check(cls, **{KEY: True})
+    d = saved(c, tag + 'off', '["no CUDA device found"]', LEFT)
+    assert answer(c, d) == d / 'work/out/scene_s1.blend' and c.short.get(d.name) == [], 'without `checks_record` the check records as left out: %s' % c.short.get(d.name)
+
+
+SHORT = '        self.short[d.name] = self.dropped(rep, d.name)\n'
+row_left_out(Scene, 'r7')
+n7 = planted(lambda: row_left_out(planted_class((SHORT, "        if self.cfg.get('compose_save_no_device', False):\n    " + SHORT)), 'p7a'), 'a check that records what a build left out only with the key',
+             '`checks_record` true, no key, nothing in the place of the note')
+n7 += planted(lambda: row_left_out(planted_class((SHORT, '        if isinstance(note, dict):\n    ' + SHORT)), 'p7b'), 'a check that records what a build left out only beside a note that is an object',
+              "`checks_record` true, {'compose_save_no_device': True}, a list in the place of the note")
+print('7 ok: with `checks_record` true the package a build left out is recorded for the save, without the key, with false and with true, beside no note, an object, a list and '
+      'no JSON; without `checks_record` nothing is recorded. Plants seen: %d' % n7)
 print('compose_save_switch ok')

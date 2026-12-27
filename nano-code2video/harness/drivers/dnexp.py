@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 import evidence
 import lib  # noqa: E402
+import onemodel  # noqa: E402
 from lib import C, KIT, log, read_json, write_json, code_task, wait, stage, judge, judged, votes_for  # noqa: E402
 
 RUN = Path(sys.argv[1]).resolve()
@@ -169,6 +170,7 @@ def stage_vote(rn):
                         w = votes_for([((got.get(x[0]) or {}).get(q), x[5]) for x in items if x[idx] == val and (got.get(x[0]) or {}).get(q)])
                         rec[field].setdefault(val, {})[q] = dict(base=w[0], variant=w[1], tie=w[2])
             rec['reasons'] = [dict(picture=x[8], model=x[4], flip=x[5], answer=got.get(x[0])) for x in items]
+            onemodel.tools(rec['reasons'])          # a one-model run: each row says which tool sat on its seat (nothing otherwise)
             res[key][v] = rec
             log('vote', key, base, 'against', v, 'better', rec['better'], 'more real', rec['more_real'])
     return res

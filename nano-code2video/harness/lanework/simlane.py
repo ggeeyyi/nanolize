@@ -45,6 +45,7 @@ import c2vtree
 import runnames
 import lib
 import motionrank
+import motionlook
 from lib import log, read_json, write_json, compiles, copy_into
 
 HERE = c2vtree.ROOT
@@ -75,7 +76,9 @@ def program_ref(run):
     if (run / 'second.json').exists():
         return (read_json(run / 'second.json') or {}).get('program_ref')
     choice = (read_json(run / 'data/choice.json', {}) or {}).get('chosen')
-    suffix = {**{c: c[-1] for c in CANDS}, 'solo': 'solo', 'provisional': 'lead'}.get(choice)
+    suffix = {**{c: c[-1] for c in CANDS}, 'solo': 'solo', 'provisional': 'lead'}.get(choice) or motionlook.suffix(choice)
+    if suffix is None and re.fullmatch(r'sim_re[1-9][0-9]*', str(choice)):      # the version a reopen round made (reopen.py)
+        suffix = choice[4:]
     if suffix:
         task = read_json(run / 'tasks' / ('simrun_%s.json' % suffix), {}) or {}
         return next((p[:-4] for p in task.get('ro') or [] if p.endswith(':ref')), None)
@@ -167,6 +170,14 @@ def pinned(run):
     return (read_json(Path(run) / 'data' / 'choice.json', {}) or {}).get('pin')
 
 
+def history(choice):
+    """The versions that were the chosen one before the one in use, oldest first: [] unless a reopen round replaced
+    the version stage 2 chose (reopen.py, config `reopen_rounds`). Each entry is the choice as it stood, with
+    `version`, `folder` (where its files are kept: RUN/data/versions/vN) and `replaced_by` (the round's record)."""
+    rows = (choice or {}).get('history')
+    return [h for h in rows if isinstance(h, dict)] if isinstance(rows, list) else []
+
+
 def motion(con):
     """Only the clock and bindings. The camera election may change the other shot fields."""
     return lib.fingerprint(dict(fps=con.get('fps'), data=con.get('data'), shots=[
@@ -177,6 +188,7 @@ class Sim:
     def __init__(self, ns):
         self.ns, self.cfg, self.run = ns, ns['CFG'], ns['RUN']
         self.store, self.said, self.hand, self.lead, self.choice = self.run / 'data', None, None, None, None
+        self.trial = None                               # the version a reopen round has on trial (reopen.py); None in every other moment
 
     def on(self):
         return bool(self.cfg.get('data'))
@@ -198,6 +210,7 @@ class Sim:
     def startup(self):
         """A wrong value stops the scene at its start, with a sentence. Nothing for a scene without `data`."""
         motionrank.validate(self.cfg)
+        motionlook.validate(self.cfg)
         if type(self.cfg.get('data', False)) is not bool:
             raise ValueError('config: "data" must be true or false')
         try:
@@ -496,6 +509,8 @@ class Sim:
         win, review = next((r for r in rows if r['ok']), None), {}
         if self.cfg.get('motion_review'):
             win, review = motionrank.rank(self, rows, runs)
+        if motionlook.on(self.cfg, 'data'):         # config motion_look: the motion is looked at, and may be revised once, before keep() fixes it
+            win, review = motionlook.before_keep(self, win, review, rows, runs)
         if not win and not self.cfg.get('sim_fallback'):
             self.stop('no usable simulation arrived', 'the lead\'s first, provisional motion',
                       '; '.join('%s: %s' % (r['name'], r.get('why')) for r in rows))
@@ -614,14 +629,136 @@ class Sim:
         """What the stage record says of the data ({} for a scene without)."""
         return dict(data=self.choice) if self.choice else {}
 
+    # ------------------------------------------------------------ a version that a reopen round replaces (reopen.py)
+    def version(self, choice=None):
+        """The number of the version in use: 1 as stage 2 chose it, one more with every reopen round that was kept."""
+        choice = (read_json(self.store / 'choice.json', {}) or {}) if choice is None else choice
+        n = choice.get('version')
+        return n if type(n) is int and n > 1 else 1
+
+    def reopened(self, choice):
+        """pin(): the choice that the record of stage 2 must agree with. That is the choice itself; for a scene
+        whose data a reopen round replaced it is the first entry of the history, and the version in use must be the
+        one the record of that round names. A history without the key that allows it stops the scene."""
+        past = history(choice)
+        if not past and 'version' not in choice:
+            return choice
+        if not self.cfg.get('reopen_rounds', 0):
+            raise lib.QuestionChanged('reopen_rounds was switched off after the data of this scene was reopened')
+        n = self.version(choice)
+        if len(past) != n - 1 or [h.get('version') for h in past] != list(range(1, n)) or not all(whole(h.get('pin')) for h in past):
+            self.refuse('the history of the data of this scene is not whole (RUN/data/choice.json: version %r, %d earlier)' % (choice.get('version'), len(past)))
+        rec = read_json(self.run / str(past[-1].get('replaced_by')), {}) or {}
+        to = (rec.get('result') or {}).get('to') or {}
+        if not (rec.get('result') or {}).get('kept') or to.get('version') != n or to.get('pin') != choice.get('pin'):
+            self.refuse('the version of the data in use (RUN/data/choice.json, version %d) is not the one a kept reopen round made (%s)'
+                        % (n, past[-1].get('replaced_by')))
+        return past[0]
+
+    def pins(self):
+        """Every version a lock of this run may have been built from: the one in use first, then the earlier ones
+        (their locks stay the candidates they were; only a lock of the version in use goes to the farm, gate()),
+        then the one a reopen round has on trial. One entry in every scene whose data was never reopened."""
+        choice = read_json(self.store / 'choice.json', {}) or {}
+        return [self.pin()] + [h['pin'] for h in reversed(history(choice))] + ([self.trial] if self.trial else [])
+
+    def start_files(self):
+        """What a session that changes the chosen simulation starts from: the lead's hand-over, with the program
+        and the data of the version in use (RUN/data/chosen) in the place of whatever hand/ holds."""
+        hand, chosen = self.ns['files_of'](self.ns['HAND']), self.store / 'chosen'
+        pre = hand[0][1].split('/', 1)[0] if hand else 'out'
+        self.hand = ([(p, rel) for p, rel in hand if rel.split('/', 1)[1] != PROGRAM and not rel.split('/', 1)[1].startswith('data/')]
+                     + [(chosen / PROGRAM, '%s/%s' % (pre, PROGRAM))] + [(chosen / 'data' / n, '%s/data/%s' % (pre, n)) for n in names(chosen / 'data')])
+        return self.hand
+
+    def rerun(self, tag, out, **kw):
+        """The scheduler's own run of a program that was handed in, as decide() makes it for a candidate of stage 2:
+        the same command, the same files, the same clock. Returns the task's folder."""
+        if self.hand is None:
+            self.start_files()
+        return self.ns['code_task']('simrun_' + tag, self.plain() + [(Path(out) / PROGRAM, 'out/' + PROGRAM)], self.cmd(), **dict(self.kw(), **kw))
+
+    def stage_version(self, src, want, notes, dst):
+        """A version in a folder of its own, as keep() would lay it down: the files `want` names from `src`, and the
+        notes of its author as data/NOTES.md. Returns its pin. Nothing else is touched."""
+        dst, tmp = Path(dst), Path(dst).with_name('.%s.%d' % (Path(dst).name, os.getpid()))
+        if dst.is_dir() and within(want, pinmap(dst)):
+            return pinmap(dst)
+        for d in (tmp, dst):
+            shutil.rmtree(d, ignore_errors=True)
+        for name in want:
+            copy_into(Path(src) / name, tmp / name)
+        if pinmap(tmp) != want:
+            raise lib.QuestionChanged('the data of the new version changed while being copied')
+        if notes is not None and notes.is_file() and not notes.is_symlink() and 0 < notes.stat().st_size <= MAX_NOTES:
+            copy_into(notes, tmp / 'data' / NOTES)
+        lib.guard()
+        tmp.rename(dst)
+        return pinmap(dst)
+
+    def lay(self, folder, src, pin):
+        """A folder that stands for the set gets the version in `src` (a trial of a reopen round), the way install()
+        gives the set the chosen one: nothing of another version stays beside it."""
+        folder = Path(folder)
+        for name in pinmap(folder):
+            if name not in pin:
+                (folder / name).unlink()
+        for name in pin:
+            copy_into(Path(src) / name, folder / name)
+        if pinmap(folder) != pin:
+            raise lib.QuestionChanged('the data of the trial changed while being copied')
+
+    def adopt(self, src, entry, record):
+        """A reopen round was kept: the version in `src` (a folder stage_version() made) becomes the one in use.
+        The version in use so far is first copied to RUN/data/versions/vN and compared; then choice.json names
+        the new one, with the earlier choice in its history; then RUN/data/chosen holds it. Every step can be
+        made again after a stop; no file of an earlier version is removed before its copy is there and equal.
+        entry: what the choice says of the new version (chosen, candidates). record: the round's record, relative
+        to the run. Returns the choice."""
+        choice = read_json(self.store / 'choice.json', {}) or {}
+        pin, n = pinmap(src), self.version(choice)
+        if not whole(pin):
+            self.refuse('the new version of the data is not whole (%s)' % src)
+        if not (history(choice) and history(choice)[-1].get('replaced_by') == record and choice.get('pin') == pin):
+            if not whole(choice.get('pin')):
+                self.refuse('this scene is led by data but no version of the data was chosen (RUN/data/choice.json)')
+            old = self.store / 'versions' / ('v%d' % n)
+            if not old.is_dir():
+                if pinmap(self.store / 'chosen') != choice['pin']:
+                    self.refuse('the data that was chosen for this scene changed (RUN/data/chosen is not what RUN/data/choice.json names)')
+                tmp = old.with_name('.v%d.%d' % (n, os.getpid()))
+                shutil.rmtree(tmp, ignore_errors=True)
+                shutil.copytree(self.store / 'chosen', tmp)
+                lib.guard()
+                tmp.rename(old)
+            if pinmap(old) != choice['pin']:
+                self.refuse('the kept copy of version %d of the data is not that version (%s)' % (n, old))
+            past = history(choice) + [dict({k: v for k, v in choice.items() if k != 'history'}, version=n,
+                                           folder='data/versions/v%d' % n, replaced_by=record)]
+            choice = dict(entry, pin=pin, motion=motion(read_json(self.ns['HAND'] / 'contracts.json')), version=n + 1, history=past)
+            lib.guard()
+            write_json(self.store / 'choice.json', choice)
+        chosen = self.store / 'chosen'
+        if pinmap(chosen) != pin:                       # the earlier version is in versions/ by now, equal byte for byte
+            tmp = self.store / ('.chosen.%d' % os.getpid())
+            for d in (tmp, chosen):
+                shutil.rmtree(d, ignore_errors=True)
+            shutil.copytree(src, tmp)
+            lib.guard()
+            tmp.rename(chosen)
+        if pinmap(chosen) != pin:
+            self.refuse('the new version of the data changed while it was taken over (RUN/data/chosen)')
+        return choice
+
     # ------------------------------------------------------------ afterwards: the chosen version holds
     def pin(self):
         choice = read_json(self.store / 'choice.json', {}) or {}
         motionrank.verify(self, choice)
-        keys = ('pin', 'motion') + (('review', 'chosen') if choice.get('review') else ())
+        first = self.reopened(choice)                   # the version the stage chose: the one in use, unless a reopen round replaced it
+        keys = ('pin', 'motion') + (('review', 'chosen') if first.get('review') else ())
         for name in ('2-build.json', '1-solo.json'):          # the stage that chose wrote it down too: the two must agree
             rec = read_json(self.run / 'stage' / name)
-            if rec is not None and any((rec.get('data') or {}).get(k) != choice.get(k) for k in keys):
+            if rec is not None and any((rec.get('data') or {}).get(k) != first.get(k) for k in keys):
                 self.refuse('the record of the data that was chosen changed (RUN/data/choice.json against stage/%s)' % name)
         if not whole(choice.get('pin')):
             self.refuse('this scene is led by data but no version of the data was chosen (RUN/data/choice.json)')
@@ -676,7 +813,7 @@ class Sim:
             why = 'the lock did not hold the file to the data'
         elif any((chk.get('rules') or {}).get(k) is not True for k in RULES):
             why = 'data rules failed: %s' % '; '.join(str(x) for x in (d.get('why') or [k for k in RULES if chk['rules'].get(k) is not True])[:3])
-        elif not within(self.pin(), d.get('pin')) or pinmap(e['dir']) != d.get('pin'):
+        elif not any(within(pin, d.get('pin')) for pin in self.pins()) or pinmap(e['dir']) != d.get('pin'):
             why = 'the lock was built from another version of the data than the chosen one'
         elif not self.same_motion(e['dir']):
             why = 'the lock was built from a different data contract'

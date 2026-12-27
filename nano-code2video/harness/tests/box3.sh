@@ -30,10 +30,16 @@ for h in ${SITE_HIDE[@]+"${SITE_HIDE[@]}"}; do if [ -e "$h" ]; then args+=(--tmp
 RH=$(readlink -f "$SITE_HOME" 2>/dev/null || true)
 for h in /home ${SITE_HIDE[@]+"${SITE_HIDE[@]}"}; do case "$RH/" in "${h%/}"/*) RH= ;; esac; done
 if [ -n "$RH" ] && [ "$RH" != / ] && [ -d "$RH" ]; then args+=(--tmpfs "$RH"); fi
+if [ -n "$PKG" ]; then
 args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.codex"
   --tmpfs "$B/.codex/plugins" --tmpfs "$B/.codex/cache"
   --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
   --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$PKG" "$B/codex" --bind "$W/harness/kit" "$B/kit")
+else                                                # a site with Claude Code alone (`models.mode`) names no Codex package: there is none to show
+  args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.codex"
+    --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
+    --ro-bind "$SITE_BLENDER" "$B/blender" --bind "$W/harness/kit" "$B/kit")
+fi
 args+=(--dir "$B/bin")
 [ -d "$AS" ] && args+=(--ro-bind "$AS" "$B/assets")
 [ -f "$FF" ] && args+=(--ro-bind "$FF" "$B/bin/ffmpeg")

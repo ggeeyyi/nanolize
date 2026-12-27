@@ -33,3 +33,7 @@ binary-file tests/data/votes_ballots.json.gz sha256=696e063761fe957d2584a45622cb
 # Open point of the owner (C3): the terms were read in archive copies; his own reading of the database's site is still open.
 file-type   tests/data/gfx/mocap/bvh/*.bvh   # three motion capture clips of the CMU Graphics Lab database, as text; their terms are in READMEFIRST.txt beside them; owner's point C3 (his own reading of the site) is still open
 email       tests/data/gfx/mocap/bvh/READMEFIRST.txt   match=@(?:cs\.cmu\.edu|io\.com)$   # the readme of the motion capture conversion, kept as its authors wrote it: it is the licence record of the clips; owner's point C3 is still open
+
+# --- the features above the public baseline
+home-path   tests/more/port_pm3_needs.py   match=^/homes/[x]$   # a made-up path among the cases of a test (a folder beside the home folders, which is not hidden); no real machine
+binary-file tests/data/pin_texts.json.gz sha256=d27b5d96df8fd619204952ced2c17e578861349b41cb06cca2e44cb3458db89e   # the texts that the tree the features were cut from hands to its tasks on three stand-in scenes, the record that tests/more/pin_texts.py compares with

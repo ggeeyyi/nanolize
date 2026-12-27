@@ -19,10 +19,12 @@
 # usage: box.sh WORKDIR SESSION_HOME CACHE_DIR CMD [ARGS...]     (CUDA_VISIBLE_DEVICES is passed through)
 set -euo pipefail
 HERE=$(dirname "$(dirname "$(readlink -f "$0")")")      # the install root: this script is in its folder node/
+unset SITE_MODELS BOX_TOOLS                             # which model tools are shown: the site file and --tools say it, never the caller's shell
 SITE=$(python3 "$HERE/siteconf.py" sh) || exit 78      # this cluster's paths, from the site file (docs/SITE.md)
 eval "$SITE"
 PKG=$SITE_CODEX_PKG
 CL=$(readlink -f "$SITE_CLAUDE" 2>/dev/null || true)
+TOOLS=both; case "${1:-}" in --tools=*) TOOLS=${1#--tools=}; shift ;; esac      # (the run of this task was made with one model tool)
 W=$(readlink -f "$1"); CH=$(readlink -f "$2"); CA=$(readlink -f "$3"); shift 3
 mkdir -p "$CA/cache" "$CA/nv"
 B=/home/c2v
@@ -35,10 +37,27 @@ for h in ${SITE_HIDE[@]+"${SITE_HIDE[@]}"}; do if [ -e "$h" ]; then args+=(--tmp
 RH=$(readlink -f "$SITE_HOME" 2>/dev/null || true)
 for h in /home ${SITE_HIDE[@]+"${SITE_HIDE[@]}"}; do case "$RH/" in "${h%/}"/*) RH= ;; esac; done
 if [ -n "$RH" ] && [ "$RH" != / ] && [ -d "$RH" ]; then args+=(--tmpfs "$RH"); fi
+# Which model tools the sandbox shows. Both, as it always did, unless the site has one tool only (`models.mode` of
+# the site file) or the caller says that the run of this task was made with one only (--tools=codex|claude).
+# With one tool nothing of the other is there: not its program, not the folder of its login, not its variables. A
+# site with one tool cannot be widened by --tools. Nothing here is read from the caller's environment.
+if [ "${SITE_MODELS:-both}" != both ]; then TOOLS=$SITE_MODELS; fi
+case "$TOOLS" in both|codex|claude) ;; *) echo "box: --tools must be both, codex or claude (found $TOOLS)" >&2; exit 78 ;; esac
+if [ "$TOOLS" = both ]; then
 args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.codex" --bind "$CH" "$B/.claude"
   --tmpfs "$B/.codex/plugins" --tmpfs "$B/.codex/cache"
   --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
   --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$PKG" "$B/codex" --ro-bind "$(readlink -f "${BOX_KIT:-$HERE/kit}")" "$B/kit")
+elif [ "$TOOLS" = codex ]; then
+  CL=                                               # ... the Claude binary is not shown, also where the machine has one
+  args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.codex" --tmpfs "$B/.codex/plugins" --tmpfs "$B/.codex/cache"
+    --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
+    --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$PKG" "$B/codex" --ro-bind "$(readlink -f "${BOX_KIT:-$HERE/kit}")" "$B/kit")
+else                                                # claude: no Codex package, which need not be on the machine at all
+  args+=(--bind "$W" "$B/work" --bind "$CH" "$B/.claude"
+    --bind "$CA/cache" "$B/.cache" --bind "$CA/nv" "$B/.nv"
+    --ro-bind "$SITE_BLENDER" "$B/blender" --ro-bind "$(readlink -f "${BOX_KIT:-$HERE/kit}")" "$B/kit")
+fi
 FF=$SITE_FFMPEG
 args+=(--dir "$B/bin")
 [ -f "$FF" ] && args+=(--ro-bind "$FF" "$B/bin/ffmpeg")
@@ -53,6 +72,10 @@ args+=(--unshare-pid --unshare-ipc --die-with-parent --chdir "$B/work"
   --setenv PATH "$B/codex/bin:$B/codex/codex-path:$B/bin:$B/blender:$B/kit:/usr/local/bin:/usr/bin:/bin"
   --setenv CLAUDE_CONFIG_DIR "$B/.claude" --setenv DISABLE_AUTOUPDATER 1
   --setenv CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC 1 --setenv PYTHONDONTWRITEBYTECODE 1)
+case "$TOOLS" in           # one tool: the variables and the path of the other are not set
+  codex) args+=(--unsetenv CLAUDE_CONFIG_DIR --unsetenv DISABLE_AUTOUPDATER --unsetenv CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC) ;;
+  claude) args+=(--setenv PATH "$B/bin:$B/blender:$B/kit:/usr/local/bin:/usr/bin:/bin") ;;
+esac
 [ -d /run/munge ] && args+=(--tmpfs /run/munge)          # no job submissions from inside
 for v in CUDA_VISIBLE_DEVICES http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY PILOT_FAKE PILOT_FAKE_SLEEP FORCE_PROMPT_CACHING_5M; do
   [ -n "${!v:-}" ] && args+=(--setenv "$v" "${!v}")

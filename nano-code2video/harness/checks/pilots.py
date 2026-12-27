@@ -40,6 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the install root: c2vtree.py and the folders it answers for
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 import looked
+import onemodel
 import runnames
 
 HERE = Path(__file__).resolve().parent.parent
@@ -231,6 +232,8 @@ def save(run, d):
     d['contract_notes'] = sorted(set(d.get('contract_notes', [])) | set(DROPPED))
     d['tally'] = tally_of(d)
     d['close_election'] = election_of(d)
+    if onemodel.mode(run):                          # a one-model run: the record says who judged (nothing in a run of both models)
+        d.update(onemodel.mark(read(Path(run) / 'config.json') or {}, run))
     write(Path(run) / 'pilots.json', d)
 
 
@@ -326,6 +329,7 @@ def card_shadow(run, sid, tuples, contract, cfg, ask=None, log=print, name=None)
         d = load(run)
         d['card'][name or sid] = dict(shot=sid, text=text, notes=notes, status='asked',
                                      pairs=[dict(binding=t[0][:-5], shadow=t[0], model=t[4], flip=t[5], view=t[6]) for t in out])
+        onemodel.tools(d['card'][name or sid]['pairs'], run=run)      # a one-model run: each row says which tool sat on its seat (nothing otherwise)
         save(run, d)
     except Exception as e:
         log('pilot card:', repr(e)[:300])
@@ -750,6 +754,8 @@ def sat(cfg):
     """{family of families(cfg): the kind of session that sat on its seats}. With `no_codex` the seats that are
     named `codex` are Claude sessions (lib.seat): two names, one family, and outcome() counts it as one."""
     import lib
+    if onemodel.mode():                             # a one-model run: each name is a panel of its own, whatever `no_codex` says
+        return {f: f for f in families(cfg)}
     return {f: lib.seat(f, film_cfg=cfg) for f in families(cfg)}
 
 
@@ -906,6 +912,7 @@ def close_step(run, sid, cfg, ask=None, answer=None, finished=None, final=False,
                             asker(ask)(name, question(e), pics, 'close_schema.json', minutes=cfg.get('judge_min', 6), model=model)
                             if not unasked(name):
                                 e['judges'].append(dict(name=name, family=model))
+                                onemodel.tools(e['judges'][-1], 'family', run)      # a one-model run: `family` is the panel, `tool` who sat on it
                 except Exception as x:
                     if strict and isinstance(x, lib.QuestionChanged):
                         raise
@@ -931,6 +938,7 @@ def close_step(run, sid, cfg, ask=None, answer=None, finished=None, final=False,
                 return 'asked'
             d = load(run)
             d['looks'].setdefault(tag, dict(shot=sid))['close'] = {e['k']: outcome(e, got, families(cfg), sat(cfg)) for e in st['elements']}
+            onemodel.looks(d['looks'][tag]['close'], run)      # a one-model run: each record says so (`one_model`, `panels`, `tool` in a panel's votes)
             if chosen(run, sid) == tag:
                 publish(d, sid, tag)
             save(run, d)
@@ -1028,11 +1036,14 @@ def fix_items(run, sid):
     if any(r.get('burst_frames') for r in recs.values()):
         about = ('Each element was judged against the checklist for its kind. A range means the judges saw '
                  'consecutive crops of the same place, reduced where needed to fit one sheet. These findings took part in no vote.')
+    about = onemodel.words(about, run)              # a one-model run: the sentences of the harness name the one model and its panels
     text = ['', '## Close look at elements that easily go wrong', '', about, '']
     if out['address']:
         text += [ADDRESS + ' (the judges of every family rejected the element):', ''] + out['address'] + ['']
+        onemodel.reword(text, -3 - len(out['address']), run)      # (the line just written; what a judge wrote stays as it is)
     if out['advise']:
         text += ['Remarks for whoever made the element (one family rejected it, or the same fault was named more than once):', ''] + out['advise'] + ['']
+        onemodel.reword(text, -3 - len(out['advise']), run)
     return '\n'.join(text)
 
 
@@ -1084,6 +1095,9 @@ def close_look(run, shots, regions, cfg, task=None, log=print, sleep=time.sleep,
         frozen = lambda s, t: state_file(run, s, t).with_name('fix.md')
         while True:
             late = time.time() >= limit
+            if late:                                # the backend `local`: the probes' waits in the queue are not part of this wait
+                import hold
+                late = time.time() >= limit + hold.still(run, t0)
             states = {s: 'done' if frozen(s, t).exists() else close_step(run, s, cfg, final=late, log=log, tag=t, strict=strict, **kw) for s, t in live}
             if late or all(v in ('done', 'none', 'closed') for v in states.values()):
                 break
@@ -1106,6 +1120,8 @@ def finish(run, cfg, log=print, **kw):
     """At the end of a run: take in whatever arrived late and write the tally. Returns it for the stage report.
     The looks at versions that lost are only collected here: what they asked for while the election was open is
     counted, and no judge is started for them (close_step, 'closed')."""
+    import lib
+    lib.stamp_bound(cfg)                            # a run that is bound by hand is held to its stamp as a start holds it (lib.stamp_held): a run whose stamp is gone, is another one or was laid in later goes no further here (the scheduler started through init and holds its stamp: two lookups there, no file)
     try:
         motion_collect(run, cfg, log=log)
         for sid, rec in sorted(load(run)['card'].items()):
@@ -1131,6 +1147,7 @@ if __name__ == '__main__':
     import lib
     RUN = Path(sys.argv[1]).resolve()
     lib.C.RUN, lib.C.S, lib.C.Q = RUN, RUN / 's', RUN / 'q'
+    lib.own_stamp()                                 # the models mode of the run this process works on from here: its stamp, read once; the seam is bound by it (lib.bind)
 
     def nobody(name, *a, **kw):
         raise RuntimeError('the scene has ended: %s is not asked' % name)

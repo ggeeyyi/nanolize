@@ -51,6 +51,8 @@ import gate
 import flow
 import ahead
 import lookfarm
+import masterframes
+import pictureorigin
 import proofrun
 import qcheck
 import qcact
@@ -77,6 +79,7 @@ import camkind  # noqa: E402  (a shot filmed by a small camera: config `camera_k
 import second  # noqa: E402    (one locked version chosen for a separate farm)
 import lessnote  # noqa: E402    (a note's line `less: ID`: a loss that was asked for; nothing without the line)
 import horizon  # noqa: E402  (a login that ends before a session of a stage to come could: said when a stage starts)
+import onemodel  # noqa: E402  (a one-model run: a vote row says which tool sat on its seat; nothing in a run of both models)
 
 RUN = Path(sys.argv[1]).resolve()
 SECOND = (read_json(RUN / 'sched.json') or {}).get('second')
@@ -133,6 +136,37 @@ if float(CFG['time_scale']) != 1.0:                 # a film without a productio
             CFG[_k] = int(round(CFG[_k] * float(CFG['time_scale'])))
     if type(CFG.get('sound_wait_min')) in (int, float):      # the wait for the late sound bounds its sessions: stretched with them, or the film is cut before they end
         CFG['sound_wait_min'] = CFG['sound_wait_min'] * float(CFG['time_scale'])
+import hold  # noqa: E402  (which backend the run was made by: its stamp)
+
+
+def local_start():
+    """A run of one local machine: render times as its GPU needs them (node/machine.py). main() calls this once,
+    behind lib.init: the stamp of a run is judged at the start of its scheduler, and this asks for the answer that
+    is kept (siteconf.made). Nothing asks for the stamp while this module is loaded: a program that only loads it
+    (redo.py, a test) looks at no stamp, reads no facts of a machine and writes nothing.
+    None, or the one line that ends the start: RUN/stamp.json is there and is no stamp. On a tree whose lib.init
+    judges the stamp that line is lib.init's, and this is never reached with such a file.
+    The values go into the SAME dict, so what was made from the config while this module was loaded holds them.
+    The two checks of the config that read these keys (take.py, below) were made on what was asked; they are
+    made again on what is in force, after RUN/frame_seconds.json says both."""
+    try:
+        if not hold.local_run(RUN):
+            return None
+    except ValueError as exc:
+        return 'stamp mismatch for %s: %s' % (RUN, exc)
+    import machine
+    facts = machine.read(RUN) or machine.to_run(RUN.parent, RUN)
+    asked = {k: CFG.get(k) for k in machine.SECONDS}
+    force = machine.stretched(CFG, facts)           # `local.frame_seconds` "stretched": times the measured factor; "reference": as they are
+    CFG.update({k: force[k] for k in machine.SECONDS if k in force})
+    write_json(RUN / 'frame_seconds.json', dict(mode=facts['frame_seconds'], factor=facts.get('factor'), asked=asked,
+                                                in_force={k: CFG.get(k) for k in machine.SECONDS}))
+    if force is not CFG:
+        take.check_cfg(CFG, FREE)
+        take.session_clocks(CFG, LONG)
+    return None
+
+
 if type(CFG.get('lock_queue', False)) is not bool:
     raise ValueError('config: "lock_queue" is true or false')
 RX, RY = CFG['res']
@@ -238,6 +272,7 @@ SOUND = soundlane.Sound(_context)                  # off unless the config says 
 
 # ---------------------------------------------------------------- motion that comes from data (simlane.py)
 import simlane  # noqa: E402
+import motionlook  # noqa: E402  (config motion_look: the look at the motion before it is fixed; off by default)
 SIM = simlane.Sim(_context)                        # off unless the config says `data`: no call of it below changes a scene without
 import mediumlane  # noqa: E402
 MEDIUM = mediumlane.Medium(globals())
@@ -247,20 +282,60 @@ MEDIUM = mediumlane.Medium(globals())
 import compose  # noqa: E402
 COMPOSE = compose.Scene(globals())
 import closure  # noqa: E402
+import notmade  # noqa: E402  (a check that was asked for and was not made: an item that stands, a row of the delivery record)
 import owner_stage  # noqa: E402
 OWNER = owner_stage.Owner(globals())
 CLOSURE = closure.Closure(_context)                # off unless the config says `closure`: "report" or "act"; a changed question stops the scene, any other failure is logged
+import reopen  # noqa: E402
+REOPEN = reopen.Reopen(globals(), owner_stage.Owner(globals()))     # off unless the config says `reopen_rounds`: a locked upstream result is reopened in a bounded round (reopen.py)
 FLOOR = photofloor.Floor(RUN, CFG)
 
 
 # ---------------------------------------------------------------- what the quality check finds is read and acted on (qcact.py, qcsort.py)
 TIME = timejudge.Scene(globals())                   # time_preview_min: every version in motion, and the same check after the farm
 QCACT = qcact.Scene(_context)                      # off unless the config says `qc_act`: what the quality check finds is read and acted on
+import late  # noqa: E402
+LATE = late.Late(_context)                         # off unless the config says `late_rounds`: a fixing round after the farm (late.py)
 
 
 # ---------------------------------------------------------------- the frames against the pack's real photographs (realcheck.py)
 import realcheck  # noqa: E402
 REAL = realcheck.Real(globals())                    # off unless the config says `real_check`; it never votes, blocks or raises
+
+
+# ---------------------------------------------------------------- every stated problem is a record; late advice reaches the sessions at work
+import intake  # noqa: E402
+INTAKE = intake.Intake(_context)                   # off unless the config says `intake`: it records, and starts nothing
+import advice  # noqa: E402
+ADVICE = advice.Advice(_context)                   # off unless the config says `advice`: notes for the sessions that are running
+_wait = wait
+
+
+def wait(names, tick=None, every=30, progress=None):
+    """lib.wait, and with config `advice` a look for what the sessions at work were not given (ADVICE.tick)."""
+    if not ADVICE.on():
+        return _wait(names, tick=tick, every=every, progress=progress)
+
+    def both():
+        if tick:
+            tick()
+        ADVICE.tick()
+    return _wait(names, tick=both, every=min(every, 15), progress=progress)
+
+
+def proof_station():
+    return dict(stage=NOW['stage'], min=round((time.time() - C.T0) / 60, 1))
+
+
+def proof_early():
+    """config proof_at: an early phase of the proof that has ended is read (never waited for) and what it found is in
+    the ledger; with config advice it is also put where the sessions at work, and those that start next, read it."""
+    if not proofrun.phases(CFG):
+        return
+    for early in ('data', 'lock'):                 # (a phase whose data was replaced since it was planned is made again, of the data chosen now)
+        proofrun.phase_again(RUN, early, HAND / 'contracts.json', CFG, task=code_task, log=log, station=proof_station())
+        proofrun.phase_note(RUN, early, CFG, station=proof_station(), log=log)
+    ADVICE.tick()
 
 
 # ---------------------------------------------------------------- texts
@@ -458,6 +533,7 @@ def role(name, **kw):
     t += editsafe.note(name, HAND / 'contracts.json', kw, CFG, RUN)     # how readings are registered, and what a shot's author must show and state ('' without `shot_readings`)
     t += camkind.note(name, HAND / 'contracts.json', kw, CFG)      # a shot filmed by a small camera (`camera_kind`), else ''
     t += REAL.role_note(name, kw)                   # where the findings of the real check reach this role (`real_check: notes`), else ''
+    t += lib.models_note(name)                      # a run of one tool (`models`): what this role says about two models, said truly; else ''
     if '--frame 60' in t and name in ('BUILDER.md','LIGHT.md','INTEG.md','R2.md'):
         shots = read_json(HAND / 'contracts.json')['shots']
         def example(match):
@@ -488,6 +564,7 @@ def prod(name, d, minutes, model='codex', bounded=False, **kw):
     kw = LANES.task_kw(kw)                          # the film's archive pack, read-only, where this scene may show such material
     kw = REAL.task_kw(kw)                           # `real_check: notes`: what the real check found, read-only, at ~/work/realcheck
     kw = MEDIUM.mount(kw)
+    kw = ADVICE.task_kw(kw, name)                   # config advice: notes that arrive while the session works, read-only, at ~/work/advice
     if CFG['nolimit'] and not bounded:              # the package author always works against the owner clock
         kw.update(nolimit=True, topup=0 if plain else int(CFG['review_passes']))
         return submit(name, d, kind='claude' if model == 'claude' else 'codex', minutes=minutes,
@@ -515,6 +592,7 @@ def code_task(name, files, cmd, **kw):
 
 def session(name, prompt, what, files=(), model='codex', warm=True):
     model = lib.seat(model, author=True)
+    prompt += ADVICE.card()                         # config advice: where the notes that arrive during the work are read ('' when off)
     return new_session(name, prompt, what, files=files, pool=None if model == 'claude' else CFG['pool'], warm=warm, kit=KITX)
 
 
@@ -852,6 +930,8 @@ def stage_lead():
             pd = code_task('previs_' + name, files_of(HAND), 'cd ~/work && blender -b --factory-startup -t 8 --python-exit-code 1 -P out/build.py -- --preview --samples 32 > out/build.log 2>&1', minutes=6)
             wait(['previs_' + name])
             if set_report(pd, views=False, width=960)['rep']:
+                if motionlook.on(CFG, 'plan'):      # config motion_look: the plan's motion through its cameras, and one revision of the plan, before anything is built on it
+                    pd, rec, name = motionlook.Look(_context, 'plan').at_plan(name, rec, d, pd, note, check)
                 daily('1-previs', pd / 'work' / 'out' / 'preview')
                 regs = read_json(HAND / 'regions.json')
                 log('lead: rc', rec.get('rc'), 'packages', [r['id'] for r in regs], 'hero', read_json(HAND / 'contracts.json')['hero'], note)
@@ -1067,6 +1147,7 @@ def set_report(d, views=True, strips=False, width=None, version=None):
     ids = [r['id'] for r in read_json(HAND / 'regions.json')]
     result = evidence.admit(d, lambda out: evidence.previews(out, shots, ids, RX, RY, width or min(1920, RX), views, strips, version)) or dict(
         rep={}, views={}, build_s=0, stats={}, out=d / 'work/out', loaded={})
+    result['rep'] or aside(notmade.task, RUN, CFG, 'set', None, 'build and previews of ' + d.name, d.name, scope='candidate')     # (config checks_record)
     COMPOSE.preview(d, result, shots)
     return result
 
@@ -1187,6 +1268,9 @@ def silent(got, seats):
     if not none:
         return {}
     lost = lambda of: sorted({of(x) for x in none} - {of(x) for x in seats if isinstance(got.get(x[0]), dict)})
+    if onemodel.mode():                             # a one-model run: its two seat names are two panels, and a silent panel is named as one
+        return dict(silent=dict(seats=len(none), of=len(seats), families=lost(lambda x: x[4]),
+                                views=lost(lambda x: x[6]) if all(len(x) == 7 for x in seats) else [], tool=onemodel.mode()))
     return dict(silent=dict(seats=len(none), of=len(seats), families=lost(lambda x: lib.seat(x[4])),
                             views=lost(lambda x: x[6]) if all(len(x) == 7 for x in seats) else []))
 
@@ -1194,6 +1278,9 @@ def silent(got, seats):
 def tell_silent(what, rec):
     """The log of a contest whose count does not hold every seat it asked."""
     q = rec.get('silent')
+    if q and q.get('tool'):                         # a one-model run: the names are panels of the one model, and the line says so
+        return log(what, ': %d of %d seats gave no answer when asked twice, and the count is without them%s' % (q['seats'], q['of'], ''.join(
+            '; NOT OBSERVED: %s %s' % (k, ', '.join(map(str, q[f]))) for k, f in (('no answer of the panel', 'families'), ('no answer about', 'views')) if q[f])))
     if q:
         log(what, ': %d of %d seats gave no answer when asked twice, and the count is without them%s' % (q['seats'], q['of'], ''.join(
             '; NOT OBSERVED: %s %s' % (k, ', '.join(map(str, q[f]))) for k, f in (('no answer of', 'families'), ('no answer about', 'views')) if q[f])))
@@ -1355,6 +1442,7 @@ def cam_vote(shots, tasks, lead_out):
         res['shots'][sid] = dict(candidates=names, winner=win, standings=st,
                                  reasons=[dict(a=x[6], b=x[7], model=x[4], flip=x[5], answer=got.get(x[0])) for x in mine[sid]],
                                  **({'spared': spared[sid]} if sid in spared else {}))
+        onemodel.tools(res['shots'][sid]['reasons'])      # a one-model run: each row says which tool sat on its seat (nothing otherwise)
     return res, chosen, reps
 
 
@@ -1506,6 +1594,7 @@ def stage_look():
             ans = got.get(nm) or {}
             items.append((ans.get('better'), flip))
             res['items'].append(dict(judge=nm, model=model, shot=sid, flip=flip, answer=ans))
+            onemodel.tools(res['items'][-1])        # a one-model run: the row says which tool sat on its seat (nothing otherwise)
         v = count([(got.get(x[0]), x[5]) for x in ask], 'better')
         res['votes'] = {a: v[0], b: v[1], 'tie': v[2], 'no_answer': sum(1 for i in items if not i[0]) - sum(spared.values())}
         res.update(same_note(got, ask))             # the two lightings gave the same pictures: the first stays
@@ -1595,6 +1684,7 @@ def layer_vote(shots, layers, ltasks, base, lrecs):
             lr = reps[t]['rep'].get(kind) or {}
             info[t] = dict(model=layers[t][1], rc=(lrecs.get(t) or {}).get('rc'), ok=bool(lr.get('ok')), seconds=lr.get('seconds'),
                            added=lr.get('added'), error=(lr.get('error') or '')[-600:] or None)
+            lib.sat_by(info[t], layers[t][1], author=True)      # a run of one tool: `model` names the seat, `tool` says which tool wrote the pass
             if info[t]['ok'] and SIM.on():
                 fault = SIM.spoiled(reps[t]['rep'])
                 if fault:
@@ -1664,6 +1754,7 @@ def layer_vote(shots, layers, ltasks, base, lrecs):
             ask += mine
             per[kind] = (names, mine, info)
     got = judged([x[:5] for x in ask], minutes=CFG['judge_min']) if ask else {}
+    made = []                                       # what set/LAYERS.md is put together from: the files and the notes of every pass that won
     for kind, (names, mine, info) in per.items():
         key, best, table = LAYER_KEY[kind], None, {}
         for t in names[1:]:
@@ -1687,6 +1778,7 @@ def layer_vote(shots, layers, ltasks, base, lrecs):
             best = forced
         res[kind] = dict(candidates=names[1:], sessions=info, votes=table, winner=best,
                          reasons=[dict(a=x[6], b=x[7], model=x[4], flip=x[5], answer=got.get(x[0])) for x in mine][:120])
+        onemodel.tools(res[kind]['reasons'])        # a one-model run: each row says which tool sat on its seat (nothing otherwise)
         for t in info:
             for nm in ('SURFNOTES.md', 'MOTIONNOTES.md'):
                 src = S / t / 'work' / 'out' / nm
@@ -1702,6 +1794,15 @@ def layer_vote(shots, layers, ltasks, base, lrecs):
                         'it. `build.py` applies it after the packages; `--no-%s` switches it off.\n\n%s\n\n'
                         % ('material' if kind == 'surface' else 'motion', kind, best, kind,
                            note.read_text(errors='replace').strip()[:5000] if note.exists() else '(the session left no notes)'))
+            # config `deps` (common/deps.py, where the tree has it): the file holds the scheduler's own words and the winner's notes, and
+            # the record is told from what it was put together, after each kind with EVERYTHING the file holds by then. Without that
+            # the set holds a file nobody is known to have made, and the record can only assume that every task of the stage that ended
+            # before it may be behind it (authors of work that goes on in no film were then asked again by a reopen round). With the
+            # key off, and in a tree without the module, nothing is called and nothing is written
+            made += [q for q, _ in layer_files(best, kind)] + [S / best / 'work' / 'out' / ('SURFNOTES.md' if kind == 'surface' else 'MOTIONNOTES.md')]
+            dep = lib._deps() if callable(getattr(lib, '_deps', None)) else None
+            if dep and callable(getattr(dep, 'assembled', None)):
+                dep.assembled(RUN, SET / 'LAYERS.md', [q for q in made if q.exists()], lib._deps_cfg())
         log('%s pass:' % kind, {t: (v['passes'], v['better'], v[key]) for t, v in table.items()}, 'used:', best,
             '; not compared:', {t: i.get('why') for t, i in info.items() if i.get('why')})
     return res
@@ -1767,7 +1868,7 @@ def locked(name, sid, source=None):
     the modules are the ones the adoption record lists (adopt.modules)."""
     out = S / ('lock_' + name) / 'work' / 'out'
     pair = None
-    writer = owner.source(name, sid)
+    writer = owner.source(reopen.writer(name, CFG, RUN, sid), sid)     # config reopen_rounds: a lock made again on a reopened result has its own name, not its own author
     if source is not None or author(writer, sid):
         src = Path(source) if source is not None else S / ('solo' if CFG['mode'] == 'solo' else writer) / 'work/out'
         modules = {p.name:p.read_bytes() for p in shot_files(src, sid) if compiles(p)}
@@ -1787,6 +1888,7 @@ def locked(name, sid, source=None):
         take.note(e, out)                           # a long take: its admitted reel in short, for the judges' texts
     if not pair:
         e['why'] = 'lock task or proof verification failed'
+        aside(notmade.task, RUN, CFG, 'lock', sid, 'lock of ' + name, 'lock_' + name, version=name, scope='candidate')     # (config checks_record)
         if CFG.get('lock_queue'):
             e['why'] = flow.refusal(RUN, sid, name) or e['why']
     COMPOSE.eligible(e, sid)
@@ -1807,7 +1909,7 @@ def shot_files(folder, sid):
 
 
 def shot_modules(name, sid):
-    out = S / owner.source(name, sid) / 'work' / 'out'
+    out = S / owner.source(reopen.writer(name, CFG, RUN, sid), sid) / 'work' / 'out'
     return [p for p in shot_files(out, sid) if compiles(p)]
 
 
@@ -1979,6 +2081,7 @@ def write_notes(shots):
         mark.write_text(str(time.time()))
         ans = answer(nm)
         if not isinstance(ans, dict) or not ans:
+            aside(notmade.task, RUN, CFG, 'review', s['id'], 'critic of ' + s['id'], nm, unusable='it left no answer in the form asked for')     # (config checks_record)
             continue
         notes = [n for n in (ans.get('notes') if isinstance(ans.get('notes'), list) else []) if isinstance(n, dict)]
         for n in notes:
@@ -2117,6 +2220,7 @@ def stage_shots(lk):
                 continue
             text = fill(variants((ROLES / 'CRITIC.md').read_text()), SID=s['id'], SIZE=s['size'], INTENT=s.get('intent', ''), PACKAGES='\n'.join(lines), SCENE_LINE=SCENE_LINE,
                         FRAME=frame_text(s['frames'],'f2'), RES='%d x %d' % (RX,RY), DURATION=duration(s['frames']), CROP='%d x %d' % ((min(960,RX,RY),)*2))
+            text = lib.reader_text(text, [n for _, n in pics])      # as written for the Claude reviewer; for the Codex one of the mode `codex`, how it gets its pictures
             d = new_session('crit_' + s['id'], text, 'critic', files=pics + [(JUDGE / 'critic_schema.json', 'schema.json')], pool=None, warm=False, agents=False)
             submit('crit_' + s['id'], d, kind='claude', ngpu=0, minutes=CFG['critic_min'], grace=30, schema='schema.json', answer='answer.json', tools='Read')
     snames = []
@@ -2190,6 +2294,7 @@ def stage_shots(lk):
             ok, why = False, 'no round-2 module that compiles: round 1 stays'
         res['round2'].setdefault(pid, {})[tag or 'only'] = dict(session=nm, model=model, rc=r2recs[nm].get('rc'), usable=ok, why=why,
                                                                pieces=pieces(rep['views'], pid), pieces_before=before.get(pid), seen=ev)
+        lib.sat_by(res['round2'][pid][tag or 'only'], model, author=True)      # a run of one tool: `model` names the seat, `tool` says which tool wrote
         if ok and tag in ('', 'a'):
             accept[pid] = nm
         if ok and (S / nm / 'work' / 'out' / 'R2NOTES.md').exists():
@@ -2234,6 +2339,7 @@ def stage_shots(lk):
                 res['hero'].update(winner=win, outcome='vote',
                                    votes=dict(more_real=dict(a=vr[0], b=vr[1], tie=vr[2]), finer_detail=dict(a=vf[0], b=vf[1], tie=vf[2])),
                                    items=[dict(model=m, flip=f, answer=a) for a, f, m in items], why='blind vote on %d crops' % len(list(zip(ca, cb))))
+                onemodel.tools(res['hero']['items'])      # a one-model run: each row says which tool sat on its seat (nothing otherwise)
                 res['hero'].update(note)
                 tell_silent('hero ' + hero, note)
                 if note.get('outcome') == 'identical':
@@ -2401,6 +2507,7 @@ def pair_result(a, b, pj, mj, got):
         if ans.get('better'):
             mv.append((ans['better'], flip))
         rows.append(dict(judge=nm, model=model, view='strip', kind='motion', flip=flip, a=a['name'], b=b['name'], answer=ans))
+    onemodel.tools(rows)                            # a one-model run: each row says which tool sat on its seat (nothing otherwise)
     w, why, v = decide(a, b, its, mv, (len(mj), same_note(got, mj).get('identical', 0)))
     return w, why, v, rows
 
@@ -2715,7 +2822,9 @@ def motion_left(sid):
 def motion_noted(sid, left, version):
     """They enter the ledger of a run that keeps one, as left, with the reason: the scene's last line then names them."""
     for k, text in enumerate(left, 1):
-        it = closure.add(RUN, 'review', sid, 'motion%d' % k, text, level='report', version=version)
+        it = closure.add(RUN, 'review', sid, 'motion%d' % k, text, level='report', version=version, **reopen.claim(CFG))
+        if REOPEN.on():                             # config reopen_rounds: the item stays open for the round after this stage (reopen.py)
+            continue
         closure.settle(RUN, it['id'], 'left', 'sched', MOTION_LEFT + ': no later session may move what the data moves')
 
 
@@ -2731,6 +2840,7 @@ def motion_told():
 def stage_fix(sh):
     SIM.hold('5-fix')
     aside(animatic.collect, RUN, [HAND, SET], '5-fix', CFG, log=log)
+    INTAKE.plan()                                   # config intake: what the readers of the plan said is in the ledger
     shots = read_json(HAND / 'contracts.json')['shots']
     res = dict(shots={})
     names = []
@@ -2766,6 +2876,7 @@ def stage_fix(sh):
         info = elected[sid]
         final.update(blend=info['blend'], dir=info['dir'])
         if CFG['fix_min'] <= 0:
+            INTAKE.review(sid, r, info, None)       # config intake: stated, and no author is given it
             continue
         text, any_finding = OWNER.review(sid, *review_text(sid, r, win))
         text += tiles.get(sid, '')
@@ -2779,6 +2890,7 @@ def stage_fix(sh):
         text, any_finding = REAL.review(sid, photo_version, text, any_finding)    # photographs of this version can add a finding
         (RUN / 'reviews').mkdir(exist_ok=True)
         (RUN / 'reviews' / (sid + '.md')).write_text(text)
+        INTAKE.review(sid, r, info, sid + 'fix' if any_finding else None)     # config intake: every problem the review states is a record
         if not any_finding:
             log('shot', sid, 'has no findings: no fix session')
             continue
@@ -2800,7 +2912,8 @@ def stage_fix(sh):
         left = (aside(motion_left, sid) or []) if SIM.on() else []      # a data-led scene: what of the review asks for another motion
         if left:
             res['shots'][sid]['motion_left'] = left
-            log('shot', sid, ': %d problem(s) of the review ask for another motion of what the data moves and are left: %s' % (len(left), MOTION_LEFT))
+            log('shot', sid, ': %d problem(s) of the review ask for another motion of what the data moves and are %s' % (
+                len(left), 'kept for the reopen stage (reopen_rounds)' if REOPEN.on() and CLOSURE.mode() != 'off' else 'left: %s' % MOTION_LEFT))
             if CLOSURE.mode() != 'off':
                 aside(motion_noted, sid, left, win)
         mods = shot_modules(sid + 'fix', sid)
@@ -2851,6 +2964,7 @@ def stage_fix(sh):
                               **({'spared': spared[sid]} if sid in spared else {}), **silent(got, items))
         tell_silent('the fix of shot ' + sid, f['fix_votes'])
         f['fix_reasons'] = [said(got.get(x[0])) for x in items]
+        INTAKE.fix_vote(sid, items, got, taken, sid + 'fix')      # config intake: a seat the vote did not follow is on record with the margin
         if not taken:
             f['fix'] = words
         else:
@@ -2870,6 +2984,7 @@ def stage_fix(sh):
         log('shot', sid, 'final version', f['version'], 'fix:', f.get('fix'), f.get('fix_votes'))
     res['sessions'] = recs
     res.update(REAL.fixed(res))                     # an accepted fix beside real photographs ({} when off)
+    INTAKE.fixed(res)                               # config intake: the rules of every version that goes on are read again
     return res
 
 
@@ -3126,6 +3241,7 @@ def farm_inputs(shots, fx):
     SIM.gate(shots, fx)                             # a data-led scene: set/, every chosen lock and finish still hold the chosen data
     COMPOSE.gate(fx)
     MEDIUM.gate(shots, fx)
+    REOPEN.gate(shots, fx)                          # config reopen_rounds: nothing built on a superseded version of the data goes on
     if REVISE.on():                                 # a continued scene: the adoption record and the revisions' locks (revise.py)
         TIME.gate(fx)
         return REVISE.farm_inputs(shots, fx)
@@ -3151,14 +3267,16 @@ def farm_inputs(shots, fx):
         if SECOND:
             winner = second.choice(SECOND, sid, winner, eligible, f, Refused)
         base = OWNER.baseline(sid, f, r, candidates.get(winner))
-        version = sid + 'fix' + str(f.get('fix_round') or '') if f.get('fixed') and not solo else (base or {}).get('name')     # fix_round: a later round of fixing (closure.py)
+        named = sid + 'fix' + str(f.get('fix_round') or '') if f.get('fixed') and not solo else (base or {}).get('name')     # fix_round: a later round of fixing (closure.py)
+        version = REOPEN.name(f, named)             # config reopen_rounds: the lock a kept round made again on the reopened data; else `named`
         if winner not in eligible or version != f.get('version'):
             raise Refused('no elected author for ' + sid)
         final = base if version == base['name'] else locked(version, sid)
         if not final['valid'] or f.get('dir') != final['dir']:
             raise Refused('lost elected lock for ' + sid)
-        if f.get('fixed') and (final['proof'] != f.get('fix_proof')
-                               or new_failures(base['check'], final['check'])):
+        fixed = REOPEN.before(sid, f, named, base, final)      # the lock the fix evidence belongs to: `final`, or the one a kept round replaced
+        if f.get('fixed') and (fixed['proof'] != f.get('fix_proof')
+                               or new_failures(base['check'], fixed['check'])):
             raise Refused('changed fix evidence for ' + sid)
         if f.get('fixed'):
             OWNER.final(sid, final)
@@ -3324,6 +3442,139 @@ def farm_need(book):
     return need
 
 
+def farm_refused(since, n, total):
+    """A run of the backend `local`, asked while no worker is on its farm. One machine has no other node to take the
+    frames: once every GPU of it has ended its work on this farm since `since` (FARM/bad: a rejected frame, a card
+    out of memory), the farm cannot go on by itself, and that is said at once and not after four hours. A card that
+    ran out of memory (node/pworker.py: the reason `gpu_memory_short`) makes the scene wait with the numbers
+    (lib.MemoryShort); any other reason ends the farm with the reasons. No frame is rendered smaller, with fewer
+    samples or on another device, and no frame is left out."""
+    import machine
+    bad = []
+    for p in (FARM / 'bad').glob('*.json'):
+        try:
+            if p.stat().st_mtime >= since:
+                bad.append(dict(read_json(p) or {}, file=p.name))
+        except OSError:
+            pass
+    cards = len((machine.read(RUN) or {}).get('gpus') or [])
+    if not cards or len(bad) < cards:
+        return
+    short = [b for b in bad if b.get('reason') == machine.WORD]
+    if not short:
+        raise RuntimeError('every GPU of this machine has ended its work on this farm (%d/%d frames): %s'
+                           % (n, total, '; '.join('%s: frame %s, %s' % (b['file'], b.get('frame'), b.get('reason')) for b in bad)))
+    mem = short[-1].get('gpu_mem') or {}
+    was = ('%d MiB were free on it when the worker began (%d MiB were held by other programs), and the frame needs more'
+           % (mem['free_mb'], mem['total_mb'] - mem['free_mb']) if mem.get('free_mb') is not None else 'what was free on it was not seen')
+    raise lib.MemoryShort(
+        'GPU memory is short: frame %s of the farm does not fit its GPU (%s, %s MiB): %s. A farm worker has its GPU to itself among the tasks of '
+        'the harness. Its output says: %s. %d of %d frames are rendered and stay. Nothing is rendered smaller, with fewer samples, '
+        'with fewer frames or on the CPU to get past this: the scene waits'
+        % (short[-1].get('frame'), mem.get('card') or 'its card', mem.get('total_mb'), was, short[-1].get('said') or '(no line)', n, total),
+        ['free memory on that GPU (`nvidia-smi` lists the programs that hold it), then python3 %s %s --resume: the farm goes on with the '
+         'frames that are left' % (HERE / 'gate.py', RUN),
+         'if the GPU was empty and the frame still does not fit, the scene needs more GPU memory than this card has: docs/SITE.md (the '
+         'group `local`, GPU memory) lists what changes no pixel and what does'], mem, 'farm')
+
+
+def farm_samples(pub):
+    """A run of the backend `local`, after its farm: what the frames reached of the samples they asked for (the
+    worker's records: `samples`, `samples_reached`, `time_limit_s`, `try_s`, `others`, `first_try`). A frame that
+    reached fewer samples and took at least its time limit was ended by the limit; one that stopped earlier met the
+    scene's noise threshold.
+
+    The seconds of a frame are what a frame is given; the samples a shot asks for are the most a frame may take.
+    The reference card ends frames by their limit too (kit/shotcheck.py: a shot passes when 64 samples fit its
+    seconds). So a frame its limit ended is a FACT of the delivery (`samples_reached`), written whenever there is
+    one, and a LOSS (`lacks.samples`, counted by the scene's last line) only where the harness has measured that
+    such frames got less than the reference card gives in the reference's seconds:
+      slower    `local.frame_seconds` "reference" on a card measured slower than the reference (factor above 1: a
+                card within machine.SAME of the reference, the spread of the reference's own measurements, is as
+                fast as it): every frame its limit ended has about 1 / factor of the samples. The site chose it;
+                it is still said.
+      unmeasured  "reference" and the speed of the machine was not measured: every frame its limit ended.
+      program   "reference" on a card as fast as the reference: the frames its limit ended while another compute
+                program was on the card (the worker asks `nvidia-smi` after every frame).
+      again     "stretched": the frames its limit ended a second time. The worker renders a frame once more, with
+                a longer limit, when its limit ended it on a card that was not as it was measured: in use by
+                another program while it was measured, or with another compute program on it at that frame
+                (node/pworker.py again()). A frame the second render brought to its samples is not lost.
+    Nothing else is known here: one benchmark picture stands for every scene, and a card that is slower than it was
+    measured for a cause nobody looks at (heat, the CPU, a scene that does not scale as the benchmark does) is not
+    seen. The fact with the factor is then all a reader has. Returns what the stage's record says."""
+    import machine
+    facts = machine.read(RUN) or {}
+    seen = [x for x in pub if x.get('samples_reached') is not None]
+    cut = [x for x in seen if x['samples_reached'] < x['samples'] and x.get('time_limit_s')
+           and (x['try_s'] if x.get('try_s') is not None else x['render_s']) >= x['time_limit_s']]
+    twice = [x for x in seen if x.get('first_try')]
+    beside, ended = [x for x in cut if x.get('others')], {id(x) for x in cut}
+    mode, factor, free = facts.get('frame_seconds'), facts.get('factor'), (facts.get('bench') or {}).get('free')
+    card = (facts.get('reference') or {}).get('card')
+    if mode != 'reference':
+        ground, lost = 'again', [x for x in cut if x.get('first_try')]
+    elif factor is None:
+        ground, lost = 'unmeasured', cut
+    elif factor > 1:
+        ground, lost = 'slower', cut
+    else:
+        ground, lost = 'program', beside
+
+    def least(rows):
+        return min(([x['samples_reached'], x['samples']] for x in rows), default=None, key=lambda v: v[0] / max(1, v[1]))
+    out = dict(frame_seconds=mode, factor=factor, measured_free=free, frames=len(pub), frames_with_count=len(seen),
+               ended_by_time_limit=len(cut), least=least(cut), with_another_program=len(beside), rendered_twice=len(twice),
+               made_good=len([x for x in twice if id(x) not in ended]), lost=len(lost), ground=ground if lost else None,
+               by_shot={sid: dict(asked=max(x['samples'] for x in rows), least=min(x['samples_reached'] for x in rows),
+                                  mean=round(sum(x['samples_reached'] for x in rows) / len(rows), 1),
+                                  ended_by_time_limit=sum(1 for x in rows if id(x) in ended))
+                        for sid in sorted({x['shot'] for x in seen}) for rows in [[x for x in seen if x['shot'] == sid]]})
+    measured = {True: 'on a free card', False: 'on a card that another program used then (see machine.json)'}.get(free, 'on a card of which the driver did not say whether it was free')
+    out['note'] = ('The seconds of a frame are what a frame is given; the samples it asks for are the most it may take. The reference card (%s) '
+                   'ends frames by their time limit too, so a frame its limit ended is not by itself a loss. ' % card) + (
+        'With `local.frame_seconds` "stretched" a frame had %s times its seconds, the factor measured %s: its frames have what the reference '
+        'card gives as far as that factor holds for this scene.' % (factor, measured) if mode != 'reference' else
+        'With `local.frame_seconds` "reference" a frame kept its seconds, and how fast this machine is was not measured.' if factor is None else
+        'With `local.frame_seconds` "reference" a frame kept its seconds on a card where one sample takes %.2f times as long: a frame its limit '
+        'ended has about 1/%.2f of the samples.' % (factor, factor) if factor > 1 else
+        'With `local.frame_seconds` "reference" a frame kept its seconds, on a card measured (%s) as fast as the reference card or faster '
+        '(within %d %%, the spread of the reference\'s own measurements): its frames have what the reference card gives.'
+        % (measured, round(100 * machine.SAME)))
+    what = why = None
+    if lost:
+        low = least(lost)
+        tail = 'The least such a frame reached: %d of %d samples' % (low[0], low[1])
+        if ground == 'again':
+            n1, n2 = len([x for x in lost if 'measure' in x['first_try'].get('ground', ())]), len([x for x in lost if 'program' in x['first_try'].get('ground', ())])
+            what = '%d of the %d frames of the film were ended by their time limit twice, on a card that was not as it was measured' % (len(lost), len(pub))
+            why = ('%s. `local.frame_seconds` is "stretched" (factor %s); %s. Each of these frames was rendered once more, its limit times samples '
+                   'asked / samples reached and a tenth more (%g times at most), and the limit ended it again: it may have fewer samples than the '
+                   'reference card (%s) gives' % (tail, factor, ' and '.join(
+                       ([('the card was in use by another program while it was measured' + (' (%d frames)' % n1 if n2 else ''))] if n1 else []) +
+                       (['another compute program was on the card when %s rendered' % ('%d of them' % n2 if n1 else 'they')] if n2 else [])),
+                       max(x['first_try'].get('most') or 0 for x in lost), card))
+        elif ground == 'program':
+            what = ('%d of the %d frames of the film were ended by their time limit while another compute program was on the card, with fewer '
+                    'samples than the reference card reaches' % (len(lost), len(pub)))
+            why = ('%s. `local.frame_seconds` is "reference": a frame keeps the seconds chosen on the reference card (%s). This card was '
+                   'measured as fast as it, alone; these frames shared it' % (tail, card))
+        else:
+            what = '%d of the %d frames of the film were ended by their time limit with fewer samples than the reference card reaches' % (len(lost), len(pub))
+            why = ('`local.frame_seconds` is "reference": a frame keeps the seconds chosen on the reference card (%s), and %s. %s'
+                   % (card, 'how fast this machine is beside it was not measured' if factor is None else
+                      'one sample takes %.2f times as long on this machine, so such a frame has about 1/%.2f of the samples' % (factor, factor), tail))
+    deliver.told('samples', what, why, frames=len(lost) or None, least=least(lost), ground=ground if lost else None)
+    deliver.fact('samples_reached', out if cut or twice else None)
+    if cut or twice:
+        log('%d of the %d frames were ended by their time limit%s (the seconds of a frame: %s, factor %s, measured %s); %d of them with another '
+            'compute program on the card; %d frames were rendered once more and %d of those reached their samples. The delivery says so '
+            '(`samples_reached`): %s' % (len(cut), len(pub), ', the least with %d of %d samples' % tuple(out['least']) if cut else '', mode, factor,
+                                         measured, len(beside), len(twice), out['made_good'],
+                                         'a LOSS of the film, `lacks.samples` (%d frames, ground `%s`)' % (len(lost), ground) if lost else 'a fact, no loss'))
+    return dict(samples_reached=out)
+
+
 def stage_farm(fx):
     from fq import chunk_name, Queue
     ahead.directories(FARM)
@@ -3375,6 +3626,7 @@ def stage_farm(fx):
         total, ci, need['gpu_hours'], need['plan_gpu_hours'], need['source'],
         '; %d extra frames, %.1f GPU hours, when nothing else waits' % (len(extra), need['handle_gpu_hours']) if extra else ''))
     t0, last, last_n, stall = lib.read_stamp(FARM / 'open'), 0.0, -1, time.time()
+    one = hold.local_run(RUN) and dict(since=time.time(), stall=stall, by=lib.frame_stretch())      # the backend `local`: see below
     # A scheduler can live less than four hours. Only another receipt (or a new
     # farm) restarts this outer clock, even when workers come and go.
     progress = FARM / 'progress.json'
@@ -3416,6 +3668,19 @@ def stage_farm(fx):
                     log('farm: could not look for chunks of dead workers:', repr(e))
         if n >= total:
             break
+        if one:
+            # One local machine. A frame may take `by` times the seconds of the reference card, so the 30 minutes
+            # without progress are that many times as long. While no worker is on the farm it waits for a GPU of
+            # this machine (the sessions of this run or another run have it): that is waiting, and the four hours
+            # do not run. And a farm that every GPU has left says so now (farm_refused).
+            if stall == now:
+                one['stall'] = now
+            stall = now - (now - one['stall']) / one['by']
+            if not alive:
+                farm_refused(one['since'], n, total)
+                if now - seen['since'] > 60:
+                    seen = dict(seen, since=now)
+                    write_json(progress, seen)
         if now - stall > 1800:
             raise RuntimeError('the farm made no progress for 30 minutes with workers on it (%d/%d frames)' % (n, total))
         if now - seen['since'] > 4 * 3600:
@@ -3447,6 +3712,8 @@ def stage_farm(fx):
     short = {g['sid']: dict(asked=g['handle_asked'], planned=int(g.get('handle') or 0)) for g in groups if g.get('handle_asked')}
     if short:                                      # shots that could not have what was asked: the picture numbers of a neighbour
         more['handle_short'] = short
+    if one:                                        # the backend `local`: what the frames reached of the samples they asked for
+        more.update(farm_samples(pub))
     return dict(more, frames=total, chunks=ci, lost_shots=lost, wall_min=(time.time() - t0) / 60, render_gpu_h=sum(x['render_s'] for x in pub) / 3600,
                 frame_gpu_h=sum(x['total_s'] for x in pub) / 3600, workers=len({x['wid'] for x in pub}), nodes=len({x['node'] for x in pub}),
                 rejected=[dict(frame=x['frame'], reason=x['rejected'], wid=x['wid']) for x in recs if x.get('rejected')],
@@ -3662,6 +3929,20 @@ def lock_record(sh):
     return locks, shares
 
 
+def returned_told():
+    """A run of the backend `local`, at the end of its scene: the tasks that were started again after their worker
+    went (a stop, a kill, a restart of the machine; node/hold.py gone), in the delivery's record (`returned`) and
+    in the log. Such a task did its work over with its whole clock: the film lacks nothing by it, so this is no
+    line of `lacks`."""
+    got = hold.returns(RUN)
+    if got['returns'] or got['left']:
+        deliver.fact('returned', got)
+        log('%d task(s) of this scene were started again with their whole clock after their worker went (%d return(s), %.0f s given back): %s%s'
+            % (got['tasks'], got['returns'], got['seconds'], ', '.join(got['names']) or '-',
+               '; %d time(s) a task came back with only the time it had left (at most %d returns with the whole clock): %s'
+               % (got['left'], got['most'], ', '.join('%s (%.0f s it had worked were not given back)' % (p['task'], p['spent_s']) for p in got['past'])) if got['left'] else ''))
+
+
 def pilots_end():
     """After the film: what the pilots found, as far as it has come. The motion measure started before the edit; it
     is waited for at most pilot_motion_wait_min minutes from here. What comes later stays in its task's folder and
@@ -3672,6 +3953,11 @@ def pilots_end():
     if (RUN / 'tasks' / 'pilot_motion.json').exists():
         while not (Q / 'done' / 'pilot_motion.json').exists() and time.time() < limit:
             time.sleep(2)
+        import hold                                 # the backend `local`: the measure's wait in the queue is not part of this wait
+        while (hold.local_run(RUN) and not (Q / 'done' / 'pilot_motion.json').exists()    # (every other run: no look more than the loop above made)
+               and time.time() < limit + hold.still(RUN, limit - 60 * float(CFG.get('pilot_motion_wait_min', 2)))):
+            time.sleep(2)
+    aside(notmade.task, RUN, CFG, 'motion', None, 'motion measure of the film', 'pilot_motion')     # (config checks_record) it ended badly or was lost
     log('pilots:', pilots.finish(RUN, CFG, log=log))
 
 
@@ -3712,6 +3998,10 @@ def main():
     except lib.release.Mismatch as exc:             # other code than the run was pinned to: nothing is written into the run
         print(exc, file=sys.stderr, flush=True)
         return 78
+    said = local_start()                            # the backend `local`: the seconds of a frame on this machine (None on every other run)
+    if said:                                        # RUN/stamp.json is no stamp: the scene does not start, in one line
+        print(said, file=sys.stderr, flush=True)
+        return 78
     was = gate.resume(RUN)
     if was is not None:
         log('resumed; the scene waited at stage', was.get('stage'), 'because:', was.get('reason'))
@@ -3726,10 +4016,18 @@ def main():
             TIME.validate()
             MEDIUM.startup()
             closure.validate(CFG)
+            notmade.validate(CFG)
             owner.validate(CFG)
+            reopen.validate(CFG)
             qcact.validate(CFG)                     # config qc_act and its bounds: a value written wrongly stops the scene here
+            intake.validate(CFG)
+            advice.validate(CFG)
+            proofrun.validate(CFG)                  # config proof_at, proof_wait_min, proof_summary
+            LATE.validate()                         # config late_rounds and its bounds, the same
         except (ValueError, OverflowError) as exc:
             raise Refused('invalid config: %s' % exc) from exc
+        for line in reopen.limits(CFG):             # config reopen_rounds: what no round of this run can do, a line in the log (nothing without the key)
+            log(line)
         SOUND.start()                               # config sound: refuses what it cannot be (Refused); nothing with "ambience"
         if LANES.sequence():                        # a scene that is a 2D design sequence is made and cut there (lanes.py); else the usual way
             return lib.finish(0, before_stop=lambda: deliver.last(0, log))
@@ -3752,6 +4050,8 @@ def main():
                      ('5-fix', CFG['fix_min'] + 8 + late)]
             if owner.on(CFG):
                 parts.append(('4-owner', owner.minutes(CFG)))
+            if reopen.on(CFG):
+                parts.append((reopen.STAGE, reopen.minutes(CFG)))
             # a run that starts again far from its first start (redo.py, a long hold): the stages still to come count from now
             todo = sum(m for st, m in parts if not (RUN / 'stage' / (st + '.json')).exists())
             forecast(max(C.T0 + 60 * sum(m for _, m in parts), time.time() + 60 * todo))
@@ -3760,10 +4060,14 @@ def main():
             REAL.index()                            # which reference pictures are photographs of what: asked once, beside the stages
             stage('1-lead', stage_lead)
             stage('2-build', stage_build)
+            proofrun.phase_begin(RUN, 'data', HAND / 'contracts.json', CFG, task=code_task, log=log)      # config proof_at: the tests of the data, now
             lk = stage('3-look', stage_look)
+            proof_early()                           # config proof_at: what the tests of the data found, before the shots are written
             sh = stage('4-shots', lambda: stage_shots(lk))
             LANES.ask(sh)                           # graphics permitted: the cold read's untold list is the occasion for the director's question
             sh = OWNER.after(sh)
+            proof_early()
+            proofrun.phase_begin(RUN, 'lock', HAND / 'contracts.json', CFG, task=code_task, log=log)      # the picture of each elected lock, beside the fix stage
             won = {sid: dict(dir=str(S / ('lock_' + c['name']) / 'work' / 'out'), timing=c.get('timing')) for sid, r in sh['shots'].items()
                    for c in r['candidates'] if c['name'] == r['winner']}
             locks, shares = lock_record(sh)             # when the farm opens: from what this run measured, not from the limits
@@ -3771,8 +4075,11 @@ def main():
             forecast_from(won, sh['_end'] + secs, '4-shots', how, dict(fix_min=CFG['fix_min'], finish=bool(late), seconds=round(secs),
                                                                      locks=len(locks), lock_max_s=round(max(locks or [0])), sessions=len(shares)))
             fx = stage('5-fix', lambda: stage_fix(sh))
+            proof_early()                           # config proof_at: what an early phase found is in the ledger before the farm starts
             if fx.get('second') and not SECOND:
                 raise Refused('missing second version decision')
+            fx = REOPEN.after(fx)                   # config reopen_rounds: findings that need the locked data get a bounded round; else fx as it is
+            proof_early()                           # a kept round replaced the data: the early phases of the proof are made again
             secs, how = farmprice.finish_in(bool(late), lock_record(sh)[0])
             forecast_from(fx['shots'], time.time() + secs, '5-fix', how, dict(finish=bool(late), seconds=round(secs)))
             if CFG['look_pass']:
@@ -3786,6 +4093,8 @@ def main():
         CLOSURE.before_farm()
         LANES.begin(fx)                             # design sessions and checks of the lanes start beside the farm; nothing is waited for
         farm = stage('6-farm', lambda: stage_farm(fx))
+        LATE.recover(fx)                            # config late_rounds: a round that a stop interrupted is ended (kept, or put back) before anything reads the farm
+        fx = LATE.fx(fx)                            # ... and a version that a kept round locked after the farm is the shot's version from here on; `fx` itself without one
         shots = read_json(HAND / 'contracts.json')['shots']
         plan = read_json(FARM / 'plan.json')
         if not (FARM / 'closed').is_file() or farm.get('lost_shots'):
@@ -3808,9 +4117,15 @@ def main():
         aside(pilots.motion_begin, RUN, FARM / 'out', FARM / 'plan.json', HAND / 'contracts.json', CFG, task=code_task, log=log)
         qcheck.begin(RUN, FARM, HAND / 'contracts.json', CFG, task=code_task, log=log)      # advice only, never waited for (config qc)
         read = QCACT.farm()                         # config qc_act: stage 6b-qc waits for the check (bounded) and reads it; {} without the key
+        read = LATE.after_farm(farm, read, fx)      # config late_rounds: stage 6c-late renders named frames again, verifies, keeps or puts back; `read` as it is without the key
+        fx = LATE.fx(fx)                            # ... and the version a kept round locked goes on to the film and the scene's end; `fx` itself without one
         # (after 6b-qc: a frame that stage exchanges is in the farm's folder before the proof task reads the frames)
+        aside(masterframes.record_pictures, RUN, CFG, log=log)        # config master_frames (default off): the listed pictures' digests as they stand here, written once
         proofrun.begin(RUN, FARM, HAND / 'contracts.json', CFG, task=code_task, log=log)    # config proof (default off): evidence for motion from data
+        proofrun.phase_begin(RUN, 'farm', HAND / 'contracts.json', CFG, task=code_task, log=log)   # config proof_at: the same tests without the wait for the film
+        aside(pictureorigin.begin, RUN, FARM, CFG, task=code_task, log=log)                 # config picture_origin (default off): level "render" hands out one card task
         stage('7-film', lambda: TIME.film(stage_film, farm))
+        aside(masterframes.after_film, RUN, CFG, ff=FF, log=log)      # config master_frames (default off): is each master the frames the film is declared to be?
         if assetledger.keys(CFG):
             assetledger.include(RUN)                # after the other lanes have written their licence record
         read = QCACT.late(read)                     # a check that came after its bound is still read here; {} stays {}
@@ -3820,7 +4135,9 @@ def main():
         deliver.told('qc', (act.get('state') == 'left' and 'the check of the frames was left unfinished: ' + '; '.join(str(x.get('what')) for x in left))
                      or (left and 'the check of the frames left work undone: ' + '; '.join(str(x.get('what')) for x in left)),
                      '; '.join(str(x.get('why')) for x in left))
-        proofrun.collect(RUN, CFG, log=log)
+        proofrun.collect(RUN, CFG, log=log, station=proof_station())
+        proofrun.verdict(RUN, CFG, station=proof_station(), log=log)       # config proof_at: the verdict is in the ledger and in the delivery before the scene ends
+        aside(pictureorigin.collect, RUN, FARM, CFG, log=log)                               # ... and reads it: are the delivered pictures the render of their files at the frames handed?
         lookfarm.more(RUN, FARM, CFG, [RX, RY], task=code_task, wait=wait, log=log)         # config film_look: extra frames (handle) that came since get the same look
         lookfarm.note(RUN, FARM, CFG, log=log)
         aside(pilots_end)
@@ -3830,13 +4147,29 @@ def main():
         # gate: a film that waits for its sound starts no views of itself that a repair of the sound would take away again.
         aside(variant.after_film, RUN, CFG.get('variants'), log=log)
         aside(motion_told)                          # a data-led scene without a ledger: the review's problems about the motion that were left
+        ADVICE.collect()                            # config advice: which session named which note; a note nobody names is a finding
+        INTAKE.end(fx)                              # config intake: what was handed on and verified by nobody stands as unverified
         COMPOSE.delivery(fx)
+        aside(REOPEN.end, fx)                       # config reopen_rounds, reopen_report: what a kept round left to the farm's checks; what stays open upstream
         closed = CLOSURE.end(fx)                    # config closure: nothing a check found is open when the scene ends
         closed = COMPOSE.notice(closed)
+        aside(REOPEN.counted, closed)               # config reopen_report: a finding the ledger's end names is counted there, once; the rest under `upstream`
         deliver.told('closure', closed and closed.get('left') and '%d findings of the checks stay open at the end of the scene' % len(closed['left']),
                      closed and '; '.join('%s: %s' % (x.get('id'), x.get('why')) for x in closed.get('left') or []))       # and its last line says what stays open
+        if hold.local_run(RUN):                     # one local machine: the tasks that came back after their worker went
+            aside(returned_told)
+        INTAKE.told(closed)                         # config intake: that row again with the reasons counted and every item named
+        LATE.told(closed)                           # config late_rounds: what the rounds did, in the delivery record; a finding the line above counts is not counted again
+        aside(notmade.told, RUN, CFG, COMPOSE.delivered)   # a check that was asked for and was not made: the delivery record says which and why
         log('scene finished in %.1f min' % ((time.time() - C.T0) / 60))
         rc = 0
+    except lib.MemoryShort as e:                    # a `local` run: a render did not fit its GPU. The scene stops and waits with the numbers
+        import traceback
+        traceback.print_exc()
+        lib.guard()
+        (RUN / 'stop.flag').unlink(missing_ok=True)
+        log('WAITING at stage', NOW['stage'], ':', e)
+        return gate.block(RUN, NOW['stage'], e, ways_on(e), kind=type(e).__name__, gpu_mem=e.gpu_mem, task=e.task)
     except (Refused, lib.QuestionChanged, lib.NoHome) as e:     # a gate refused, or no session home is left: stop and wait, this is not a failure
         import traceback
         traceback.print_exc()
@@ -3844,6 +4177,8 @@ def main():
         (RUN / 'stop.flag').unlink(missing_ok=True)
         log('WAITING at stage', NOW['stage'], ':', e)
         return gate.block(RUN, NOW['stage'], e, ways_on(e), kind=type(e).__name__, **getattr(e, 'marker', {}))
+    except lib.StampChanged as e:                   # the folder of the run no longer holds the stamp this scheduler started it with (lib.still_made): stop and wait as above, nothing of the run was started
+        return lib.stamp_wait(NOW['stage'], e)
     except Exception as e:
         import traceback
         traceback.print_exc()

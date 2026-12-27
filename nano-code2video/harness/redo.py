@@ -65,7 +65,7 @@ ORDER = list(runnames.STAGE_ORDER)
 # qcact: what the reading of the quality check kept (config qc_act): of the previews in qcact/, of the farm's frames in qcact/farm/
 FOLDERS = {'4-shots': ['owner', 'live2', 'views2', 'notes', 'reviews', 'farm', 'film', 'pilots', 'closure', 'findings.json', 'qcact'],
            '5-fix': ['reviews', 'farm', 'film', 'closure', 'findings.json', 'qcact', 'qc'],
-           '6-farm': ['farm', 'film', 'closure/end', 'qcact/farm'],
+           '6-farm': ['farm', 'film', 'closure/end', 'qcact/farm', 'late'],
            # a run that continues a delivered scene (config adopt): its notes are its input and stay; the delivered frames
            # go away with the farm and are copied again from the delivered scene when the farm stage starts (revise.py)
            '5-revise': ['revise', 'revise.json', 'farm', 'film', 'pilots', 'qcact'],
@@ -75,6 +75,10 @@ FOLDERS['4-shots'].append('real/shots')             # realcheck.py: what the ver
 FOLDERS['4-shots'].append('photofloor')
 FOLDERS['4-shots'].append('tiles')
 FOLDERS['5-fix'] += ['photofloor', 'tiles']        # both read the fix too: a repeated fix is read again
+for _frm in ('4-shots', '5-fix'):                   # reopen.py (config reopen_rounds): the rounds of a reopen stage that kept nothing go with the stage
+    FOLDERS[_frm].append('reopen')
+for _stage in ('4-shots', '5-fix', '5-revise'):     # late: the rounds after the farm (config late_rounds, late.py) belong to the frames they were made on
+    FOLDERS[_stage].append('late')
 # farm_hold.json: the go-ahead before the farm (config farm_hold, take.py) belongs to what was shown; after a redo it is asked again
 FILES = ['farm_forecast.json', 'farm_need.json', 'stop.flag', 'failed.flag', 'blocked.json', 'report.json', 'farm_hold.json']
 FARM_FILES = ('farm_forecast.json', 'farm_need.json', 'farm_hold.json')        # the farm's own (and its go-ahead): they stay when only the film is made again
@@ -128,6 +132,8 @@ def check_election(run, who, sh):
     if scene.CFG['fix_min'] <= 0:
         sys.exit('fix_min leaves no time for a fix')
     lib.C.RUN, lib.C.CFG = run, scene.CFG
+    lib.own_stamp()                                 # the models mode of the run this process works on from here: its stamp, read once; the seam is bound by it (lib.bind)
+    lib.stamp_bound()                               # a run that is bound by hand is held to its stamp as a start holds it (lib.stamp_held): a run whose stamp is gone, is another one or was laid in later goes no further here
     shots = rj(run / 'hand/contracts.json')['shots']
     if not shots or set(sh['shots']) != {s['id'] for s in shots}:
         sys.exit('the election is for other shots')
@@ -204,6 +210,11 @@ def main():
     t = float(last.get('_end') or 0)
     if not t:
         sys.exit('stage %s has no end time' % keep[-1])
+    if frm in ('4-shots', '5-fix') and (rj(run / 'data' / 'choice.json') or {}).get('version'):
+        # a kept reopen round (reopen.py) replaced the data the shots and the fix were made on: those stages cannot be made
+        # again as they were, and making them again on the new version is not in this version
+        sys.exit('the data of this scene was reopened (RUN/data/choice.json, version %s): --from %s is not for such a run; '
+                 '--from 6-farm and --from 7-film are' % ((rj(run / 'data' / 'choice.json') or {}).get('version'), frm))
     if frm == '4-shots' and not (run / 'set_r1').is_dir():
         sys.exit('no set_r1 folder: the set as the look stage left it is not there')
     if frm == '5-fix':

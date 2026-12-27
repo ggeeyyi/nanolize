@@ -318,6 +318,9 @@ class Repairs:
         import pilots
         cfg, tag = self.ns['CFG'], st['tag']
         late = time.time() >= st['at'] + 60 * cfg.get('closure_wait_min', 10)
+        if late:                                         # the backend `local`: waits in the queue are not part of this wait
+            import hold
+            late = time.time() >= st['at'] + 60 * cfg.get('closure_wait_min', 10) + hold.still(self.run, st['at'])
         if late:
             return ''                                    # never settle a look early with a missing answer
         saved = pilots.read(pilots.state_file(self.run, sid, tag)) or {}

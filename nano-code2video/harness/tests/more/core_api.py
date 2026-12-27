@@ -39,6 +39,7 @@ API = {
             new_failures prod read_json role scene session shot_modules silent take tell_silent""",
         'qcact.Scene': """
             CFG FARM HAND LANES REVISE RUN RX RY S code_task farm_evidence log stage""",
+        'late.Late': 'CFG CLOSURE FARM HAND LANES QCACT REVISE RUN RX RY Refused SOUND code_task farm_evidence farm_inputs locked log picks stage take wait',
         'timejudge.Scene': 'CFG FARM HAND KITX RUN SCENE_TEXT code_task hand jprompt judged nframes wait',
         'realcheck.Real': 'CFG NOTES REF REVISE ROLES RUN log',
         'compose.Scene': 'CFG HAND KITX RUN Refused S SET SIM SOUND code_task log wait',
@@ -55,10 +56,18 @@ API = {
             CFG COMPOSE HAND RUN Refused S SET SIM
             aside check_seats code_task fix_refusal jprompt lock lock_files locked mods_of prod reset_set role
             scene session shot_modules stage""",
+        'reopen.Reopen': """
+            CFG CLOSURE HAND RUN Refused S SET SIM
+            fix_refusal jprompt lock lock_files locked new_failures prod role scene session shot_modules stage""",
+        'intake.Intake': 'C CFG NOW QUESTIONS RUN log preferred votes_for',
+        'advice.Advice': 'C CFG NOW RUN log',
         'owner_review.collect': 'QUESTIONS REAL RUN preferred view_file',
         'owner_review.findings': 'QUESTIONS preferred view_file',
         'owner_review.route': 'CFG RUN jprompt',
         'figureplan.revision': 'HAND KITX handle_of read_json',
+        'motionlook.Look': """
+            CFG HAND NOW ROLES RUN Refused S
+            build_files code_task files_of jprompt judge judged prod role scene session set_report shared_files take wait""",
     },
     'film': {
         'revfilm.Revision': """

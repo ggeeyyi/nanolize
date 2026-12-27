@@ -11,6 +11,7 @@ from pathlib import Path
 import closure
 import evidence
 import lib
+import onemodel                                      # a one-model run: the owner record says who judged before its receipt is taken; its one call below gives {} in a run of both models
 import owner
 import owner_guard
 import owner_review
@@ -443,6 +444,7 @@ class Owner:
                               dependency=dependency(e), notes=notes.get(sid, []), external=external,
                               elsewhere=others, all_elsewhere=bool(others) and len(others) == len(reviewed))
         out = dict(shots=shots, trials=trials, until=self.until, floor=self.floor, rounds=self.cfg['owner_rounds'])
+        out.update(onemodel.stage(out, name=STAGE))             # a one-model run: who judged is in the owner record BEFORE its receipt is taken, so the receipt guards it (nothing in a run of both models)
         return dict(out, receipt=receipt(out))
 
     def verify(self, sid, row):

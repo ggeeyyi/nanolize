@@ -663,6 +663,7 @@ names the run among its `scene_runs`; a run without a film keeps its own). Each 
 | `chunk`, `workers` | a farm chunk taken (`queued`: since when it waited), done (`seconds`), back (`why`); the farm workers a node has alive, once a minute |
 | `hold`, `hand` | a hold opened or closed; anything done by hand |
 | `block`, `resume` | a run stopped to wait (`stage`, `kind`, `reason`, `since`; the film driver: `state`); its marker was taken away, by `--resume`, `gate.py` or `redo.py` (`by: redo`), and it goes on (`waited_s`) |
+| `short` | on one local machine: a render did not fit the memory of its GPU (`task`, `gpu_mem`, `said`); the scene waits ([docs/SITE.md](docs/SITE.md)) |
 
 `redo.py`, `restart.sh`, `node/hold.py open|close` and `pool/supply.py cancel` write their `hand` line themselves. For
 anything else done by hand: `python3 records.py RUN note "what and why"`. `records.py RUN summary | tail [N]` reads

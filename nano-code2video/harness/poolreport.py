@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 
 
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
+import siteconf  # noqa: E402  (the stamp a run was made with: its backend and models mode)
 from fileio import read_json_p as rj
 
 
@@ -59,6 +60,10 @@ def run_numbers(run):
     if lacks or theirs:
         e['lacks'] = [str(v.get('what')) for _, v in sorted(lacks.items()) if isinstance(v, dict)] + \
             ['scene %s: %s' % (n, x) for n, rows in sorted(theirs.items()) for x in rows]
+    try:                                            # the stamp the run was made with (`backend`, `models`): nothing for a run made by `slurm` and `both`
+        e.update(siteconf.made(run))
+    except (ValueError, OSError) as exc:            # a stamp that cannot be read is said, never passed over as a run of both
+        e['stamp_error'] = str(exc)[:300]
     spans = [(s['start'], s['end']) for s in ses if s.get('start') and s.get('end')]
     return e, spans
 
@@ -138,6 +143,9 @@ def main():
     for r in runs:                                  # what a run goes without is said by name, not only counted
         for x in r.get('lacks') or []:
             print('LACKS', r['run'] + ':', x[:400])
+    for r in runs:                                  # a run made with a backend or a models mode of its own says so (RUN/stamp.json)
+        if r.get('models') or r.get('stamp_error'):
+            print('MODE', r['run'] + ':', 'models %s, backend %s' % (r['models'], r['backend']) if r.get('models') else 'not known: ' + r['stamp_error'])
     print('orders (kind, wait in minutes):', [(o['kind'], o['wait_min']) for o in orders])
     for k, u in use.items():
         print('node', k, u)

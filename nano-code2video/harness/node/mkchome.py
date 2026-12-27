@@ -10,6 +10,10 @@ The folder gets a copy of the Claude login (site file: `logins.claude`) with the
 session can never rotate the user's real login, and nothing else of the user's setup (no settings, hooks, skills,
 memory or history). Inside the sandbox the folder is mounted at ~/.claude. The access token it keeps is short
 lived (hours), so the copy is made when the session starts, not when the run is prepared. Prints nothing secret.
+With the option --tokens-only after HOME_DIR (the node gives it for a session of a run with one model tool, the probe
+for a site with one: a word of the command line, and no variable of the caller's shell says it) the copy holds the
+login of the subscription and no other entry of the file (needs.claude_copy); a file with `claudeAiOauth` that is
+no such login is refused (exit code 4).
 Exit code 3: the real login's access token expires too soon for a session of that length."""
 import argparse
 import json
@@ -25,6 +29,7 @@ import siteconf  # noqa: E402
 p = argparse.ArgumentParser()
 p.add_argument('home')
 p.add_argument('--min-minutes', type=float, default=45)
+p.add_argument('--tokens-only', action='store_true')
 a = p.parse_args()
 src = Path(siteconf.site().claude_login)
 cred = json.loads(src.read_text())
@@ -35,6 +40,12 @@ if left < a.min_minutes:
     sys.exit(3)
 o['refreshToken'] = ''
 o.pop('refreshTokenExpiresAt', None)
+if a.tokens_only:
+    import needs  # noqa: E402  (asked for a session of a run with one model tool alone: loaded here, not at the top)
+    cred = needs.claude_copy(cred)
+    if cred is None:
+        print('claude login: the file holds no login of a subscription')
+        sys.exit(4)
 home = Path(a.home)
 home.mkdir(parents=True, exist_ok=True)
 os.chmod(home, 0o700)

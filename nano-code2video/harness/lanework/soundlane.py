@@ -56,6 +56,7 @@ from pathlib import Path
 
 import c2vtree
 import lib
+import onemodel
 import runnames
 
 PY = runnames.SANDBOX_PY
@@ -368,6 +369,9 @@ class Sound:
         """The version of the data this scene chose, {name: sha256}, or None: as the stage that chose wrote it into
         its record (key `data`, there `pin`), else as RUN/data/choice.json has it."""
         run = self.ns['RUN']
+        now = read(run / 'data' / 'choice.json') or {}
+        if now.get('version') and isinstance(now.get('pin'), dict) and now['pin']:     # a reopen round replaced the version stage 2 chose (reopen.py)
+            return now['pin']
         for p, key in ((run / 'stage' / '2-build.json', 'data'), (run / 'stage' / '1-solo.json', 'data'), (run / 'data' / 'choice.json', None)):
             rec = read(p) or {}
             rec = rec.get(key) if key else rec
@@ -927,6 +931,7 @@ class Sound:
             order = keys[i % len(keys):] + keys[:i % len(keys)]
             model = 'claude' if cfg.get('fable') and i % 2 else 'codex'
             seat = seats[name] = dict(order=order, model=model, state=None)
+            onemodel.tools(seat)                    # a one-model film: the row says which tool sat on its seat (nothing otherwise)
             asked = name in self.seats or (self.ns['RUN'] / 'tasks' / (name + '.json')).exists()
             if final and not asked:
                 seat['state'] = 'not asked: the film had stopped waiting'
@@ -941,6 +946,8 @@ class Sound:
                 seat['state'] = 'not asked: no picture of the sound could be used'
                 continue
             (self.home() / 'seats').mkdir(parents=True, exist_ok=True)      # which take a seat sees under which number: the seat is not told
+            if onemodel.mode() and not (self.home() / 'seats' / (name + '.json')).exists():      # a one-model film: the seat's own file says which tool sat on it (the two lines below, with `tool`)
+                write(self.home() / 'seats' / (name + '.json'), onemodel.tools(dict(order=order, model=model, pictures=[n for _, n in pics])))
             if not (self.home() / 'seats' / (name + '.json')).exists():
                 write(self.home() / 'seats' / (name + '.json'), dict(order=order, model=model, pictures=[n for _, n in pics]))
             d = self.hand_out(name, lambda: lib.judge(name, prompt, pics, 'soundj_schema.json', minutes=minutes, model=model, advisory=True))

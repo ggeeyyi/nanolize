@@ -170,8 +170,10 @@ def ledger(run, items, log=print, sweep=None):
             for it in items:
                 try:
                     if not it.get('swept'):
+                        # `proxy` (config closure_standard) goes on as item() built it, null too: closure.add() keeps what it is not handed,
+                        # and a finding that the seat is shown on a later pass must not keep the word of an earlier one
                         book.add(run, it['source'], it['shot'] if it['shot'] is not None else '-', it['key'], it['text'], level=it['level'], frames=it['frames'],
-                                 version=it['version'], **{k: it[k] for k in ('pictures', 'fact') if it.get(k)})
+                                 version=it['version'], **{k: it[k] for k in ('pictures', 'fact') if it.get(k)}, **({'proxy': it['proxy']} if 'proxy' in it else {}))
                     if it['state'] != 'open':
                         book.settle(run, it['id'], it['state'], it['by'], it['why'])
                     elif (was.get(it['id']) or {}).get('state') == 'repair' and was[it['id']].get('by') == 'qcact' and was[it['id']].get('version') == it['version']:
@@ -220,12 +222,16 @@ def item(source, f, level, state, by, why, version, tag='', picture=None):
     """One finding as an item of the ledger. Its id is source:shot:key, as closure.add() makes it; the key says
     which look found it (farm_, reel_, none for the cut), the kind and the frames of the shot. picture: the crop
     of its place, which a triage seat of closure.py is shown (`pictures`). by, why: who settled it and why; for an
-    item that is open, `why` is what is known of it so far and is kept as `fact`."""
+    item that is open, `why` is what is known of it so far and is kept as `fact`. Where the finding's seat says what
+    it was shown (config closure_standard): `proxy`, the finding its answer was given about where that was another
+    one, null where the seat was shown this one."""
     span = qcsort.span_of(f)
     frames = [int(round(span[0])), int(round(span[1]))] if span else None
     key = '%s%s_%s' % (tag, f.get('kind'), '%d-%d' % tuple(frames) if frames else f.get('id', '-'))
     out = dict(id='%s:%s:%s' % (source, f.get('shot') or '-', key), key=key, source=source, shot=f.get('shot'), frames=frames, text=qcsort.sentence(f),
                level=level, state=state, by=by, why=why, version=version, at=time.time(), **({'pictures': [str(picture)]} if picture else {}))
+    if 'shown' in (f.get('seat') or {}):            # config closure_standard: was the seat shown this finding, or was its answer given about another of the shot?
+        out['proxy'] = f['seat'].get('of') if f['seat']['shown'] is False else None      # (null: it was shown this one, whatever an earlier pass said)
     if state == 'open':                             # nobody has settled it: as closure.add() keeps an open item, with what is known of it as `fact`
         out.update(by=None, why=None, fact=why)
     return out
@@ -282,9 +288,43 @@ def wait_done(name, until=None):
     while True:
         rec = _read(lib.C.Q / 'done' / (name + '.json'))
         limit = until if until is not None else lib._hard(name) + 45
+        if until is not None:
+            limit += lib.stood(name)               # the backend `local`: the task's wait in the queue is not part of the wait for it
         if rec is not None or time.time() >= limit:
             return rec
         time.sleep(min(2.0, max(0.05, limit - time.time())))
+
+
+def local_render(run, done, minutes):
+    """again() on a `local` run, after its wait for the one more render: (the record of the task's end or None, the
+    reason why the frames are not rendered again or None). `minutes`: the config's qc_again_min.
+    - The wait. lib.submit() gives a code task with a GPU its minutes as this machine's GPU needs them (qc_again_min
+      times the measured factor: RUN/tasks/qc_again.json, `minutes`). The act waits for those and not for the
+      config's: a render that is within its own time is not given up, and the sentence of one that did not come
+      back names the minutes it had.
+    - A render that did not fit its GPU with the GPU to itself (the receipt `gpu_memory_short`) has not merely
+      failed: lib.short() raises lib.MemoryShort and the scene stops and waits (lib.wait()'s rule, asked here
+      because this wait is wait_done(); _stage() lets it through).
+    - Two ends where memory was short and the record carries no receipt. The scene goes on, and the sentence names
+      memory: the worker reported the task lost, with too little of its time left to run it again with the GPU to
+      itself (the record's `error`); and the attempt that ran alone after that ended badly for another reason,
+      its clock for one (`gpu_mem.alone_for`)."""
+    import machine
+    own = float((_read(Path(run) / 'tasks' / (AGAIN + '.json')) or {}).get('minutes') or minutes)
+    if done is None:
+        done = wait_done(AGAIN, born(run, AGAIN) + 60 * own + 90)
+        if done is None:
+            return None, 'the render had not come back %g min after it was handed out (the minutes of the task on this machine; qc_again_min is %g)' % (own, minutes)
+    if not done.get('rc'):
+        return done, None
+    lib.short(AGAIN, done)
+    said = str(done.get('error') or '')
+    if machine.WORD in said:
+        return done, 'the render task failed (rc %s): %s' % (done.get('rc'), said[:400])
+    if (done.get('gpu_mem') or {}).get('alone_for') == machine.WORD:
+        return done, ('the render task failed (rc %s); it ran with the GPU to itself, in the time it had left, because GPU memory was short while '
+                      'it shared the GPU (%s)' % (done.get('rc'), machine.WORD))
+    return done, None
 
 
 def data_events(run):
@@ -340,15 +380,37 @@ def _beside(p, k, step):
     return k
 
 
+def seat_top(fs):
+    """Which of the findings of one shot and kind its seat is shown: the strongest, the first of equals."""
+    return max(fs, key=lambda x: float((x.get('measure') or {}).get('z') or 0))
+
+
+def seat_frames(f):
+    """The three frames a seat is shown of a finding, [(label, frame)]: the nearest frame before it that there is a
+    picture of, the frame it is at (of a step, the frame after the change) and the nearest after it. seat() and
+    stages/late.py (which seat was shown a frame that a late round made again since) both ask here."""
+    p = f['pics']
+    a, b = p['a'], p['b']
+    return [('BEFORE', _beside(p, a, -1)), ('AT', b if f['kind'] in ('step', 'periodic_step') else a), ('AFTER', _beside(p, b, 1))]
+
+
 def seat(found, shots, moments, st, rec, tag, folder, log=print):
     """One judge for each shot and kind among the findings that no rule explains (content only: a seat sees
-    pictures), at most st['judge'] in all. Its answer is the answer for every finding of that shot and kind."""
+    pictures), at most st['judge'] in all. Its answer is the answer for every finding of that shot and kind. With
+    st['standard'] (config closure_standard, closing.py) each finding says whether the seat was shown it (`shown`), and
+    one that was not, which finding the answer was given about (`of`): item() makes `proxy` of it and ledger() hands
+    it on, so that the ledger's item says what the seat saw. The record says the same as the ledger: `not_shown` of
+    rec['judge'] lists every finding a seat answered for without being shown it ([] when there is none), with the seat,
+    its answer and the finding that answer was given about. (The counts of rec['explained'] count such a finding as
+    the seat's, as they always did: the list says how many of them the seat did not see, and which.)"""
     import lib
     groups = {}
     for f in found:
         if f.get('verdict') == 'unexplained' and f.get('class') == 'content' and f.get('pics') and f.get('kind') not in NO_SEAT:
             groups.setdefault((f['shot'], f['kind']), []).append(f)
     out = rec.setdefault('judge', dict(asked=0, planned=0, fault=0, cannot_tell=0, no_answer=0, not_asked=[]))
+    if st.get('standard'):
+        out.setdefault('not_shown', [])
     asked = []
     # A replay can make a previously unavailable crop usable. Reserve the seats already bought first.
     journal = lib.C.RUN / 'tasks' if lib.C.RUN else None
@@ -362,11 +424,10 @@ def seat(found, shots, moments, st, rec, tag, folder, log=print):
             for f in fs:
                 f['seat'] = dict(verdict='not asked', reason='the bound qc_judge (%d) was reached' % st['judge'] if st['judge'] else 'no seat is asked (qc_judge 0)')
             continue
-        f = max(fs, key=lambda x: float((x.get('measure') or {}).get('z') or 0))
+        f = seat_top(fs)
         try:
             p = f['pics']
-            a, b = p['a'], p['b']
-            want = [('BEFORE', _beside(p, a, -1)), ('AT', b if kind in ('step', 'periodic_step') else a), ('AFTER', _beside(p, b, 1))]
+            want = seat_frames(f)
             pics = []
             for label, k in want:
                 dst = Path(folder) / ('%s_%s.png' % (name, label))
@@ -381,7 +442,7 @@ def seat(found, shots, moments, st, rec, tag, folder, log=print):
                                       % ', '.join(others)) if others else 'It is the only finding of this kind in the shot.')
             if lib.judge(name, prompt, pics, SCHEMA, minutes=st['judge_min'], model='codex', advisory=True) is None:
                 raise OSError('the pictures are the same picture')
-            asked.append((name, prompt, pics, fs))
+            asked.append((name, prompt, pics, fs, f))
             committed.add(name)
         except lib.QuestionChanged:
             raise
@@ -392,7 +453,7 @@ def seat(found, shots, moments, st, rec, tag, folder, log=print):
             for x in fs:
                 x['seat'] = dict(verdict='not asked', reason=repr(e)[:200])
             out['not_asked'].append('%s %s' % (sid, kind))
-    for name, prompt, pics, fs in asked:
+    for name, prompt, pics, fs, top in asked:
         out['asked'] += 1
         ans = None
         try:
@@ -404,8 +465,13 @@ def seat(found, shots, moments, st, rec, tag, folder, log=print):
             log('quality check: seat', name, 'not read:', repr(e)[:200])
         v = ans.get('verdict') if isinstance(ans, dict) else None
         out[{'planned': 'planned', 'fault': 'fault', 'cannot tell': 'cannot_tell'}.get(v, 'no_answer')] += 1
+        told = qcsort.sentence(top)                 # the finding as the question stated it (before the answer is written on it below)
         for x in fs:
             x['seat'] = dict(name=name, verdict=v or 'no answer', reason=' '.join(str((ans or {}).get('reason') or '').split())[:400])
+            if st.get('standard'):                  # which finding the seat was shown; for the others, which one its answer was given about
+                x['seat'].update(shown=True) if x is top else x['seat'].update(shown=False, of=told)
+                if x is not top:                    # ... and the record of the stage counts and names them, as the ledger's items do
+                    out['not_shown'].append(unshown(x))
             if v == 'planned':
                 x.update(verdict='explained', rule='seat', event=dict(what=x['seat']['reason'] or 'the seat reads it as planned', source='seat'))
     if 'spent' in rec:
@@ -414,6 +480,26 @@ def seat(found, shots, moments, st, rec, tag, folder, log=print):
 
 
 # ---------------------------------------------------------------- what a record lists
+def unshown(f):
+    """A finding a seat answered for without being shown it, as the record of the stage lists it (`not_shown` of the
+    record's `judge`): which finding, which seat, its answer, and the finding that answer was given about."""
+    span = qcsort.span_of(f)
+    return dict(id=f.get('id'), shot=f.get('shot'), frames=[int(round(span[0])), int(round(span[1]))] if span else None, kind=f.get('kind'),
+                seat=f['seat'].get('name'), verdict=f['seat'].get('verdict'), of=f['seat'].get('of'))
+
+
+def unshown_said(rec):
+    """One sentence for a reader of the record: how many findings a seat answered for without being shown them, and
+    which; None when the record lists none (config closure_standard off: nothing is listed)."""
+    rows = (rec.get('judge') or {}).get('not_shown') or []
+    if not rows:
+        return None
+    return ('Of the findings a seat answered for, %d %s not shown to it (one question is asked for a shot and kind, and the answer is taken for the others): %s.' % (
+        len(rows), 'was' if len(rows) == 1 else 'were', '; '.join('%s (shot %s, %s%s; %s says %s of another)' % (
+            x.get('id'), x.get('shot'), x.get('kind'), (', frame %d' % x['frames'][0] if x['frames'][0] == x['frames'][1] else ', frames %d to %d' % tuple(x['frames']))
+            if x.get('frames') else '', x.get('seat'), x.get('verdict')) for x in rows)))
+
+
 def listed(f, crop=None, **more):
     span = qcsort.span_of(f)
     out = dict(id=f.get('id'), shot=f.get('shot'), frames=[int(round(span[0])), int(round(span[1]))] if span else None, kind=f.get('kind'),
@@ -659,8 +745,11 @@ class Scene:
         rec = dict(mode=st['mode'], state='left', passes=0, left=[], spent=dict(judge_seats=0, frames_again=0))
         try:
             st['judge_min'] = self.CFG['judge_min']
+            st['standard'] = self.CFG.get('closure_standard', 'off') != 'off'
             self._farm(rec, st)
         except lib.QuestionChanged:
+            raise
+        except lib.MemoryShort:                     # a `local` run: the one more render did not fit its GPU (again()): the scene waits, and this stage is made again when it goes on
             raise
         except Exception as e:
             rec['left'].append(dict(what='the reading of the quality check', why=repr(e)[:300]))
@@ -770,7 +859,8 @@ class Scene:
             rec['state'] = 'done'
         self.log('quality check of the scene, read: %d explained %s, %d not explained%s%s' % (
             rec['explained']['count'], rec['explained']['by_rule'], len(rec['unexplained']),
-            '; frames rendered again: %s' % rec['again'].get('exchanged') if rec.get('again') else '', '; left: %s' % rec['left'] if rec['left'] else ''))
+            '; frames rendered again: %s' % rec['again'].get('exchanged') if rec.get('again') else '', '; left: %s' % rec['left'] if rec['left'] else ''),
+            *([unshown_said(rec)] if unshown_said(rec) else []))
 
     # ---- one more render of the frames that may be a render fault
     def again(self, found, plan, st, rec):
@@ -830,6 +920,10 @@ class Scene:
                        ro=mounts + ['%s:frames' % (self.FARM / 'out')])
         rec['spent']['frames_again'] = len(ids)
         done = wait_done(AGAIN, born(self.RUN, AGAIN) + 60 * st['again_min'] + 90)
+        if lib.hold.local_run(lib.C.RUN):           # a `local` run (nothing of this with the keys absent): the task's own minutes, and a render that was short of GPU memory
+            done, why = local_render(self.RUN, done, st['again_min'])
+            if why:
+                return leave(why, ids)
         src = qcheck.admitted(self.S / AGAIN, lambda out: out / 'frames') if done is not None else None
         if src is None:
             return leave('the render had not come back %d min after it was handed out (qc_again_min)' % st['again_min'] if done is None else
@@ -1008,7 +1102,7 @@ def _film(ns, res, by, st):
     for f in found:
         if f.get('planned') and f.get('film_frames'):       # what is left of a gathered finding begins later in the film
             f['timecode'] = timecode(f['film_frames'][0])
-    seat(found, [dict(s, id=k) for k, s in shots.items()], moments, dict(st, judge_min=ns['CFG']['judge_min']), rec, 'c', run / 'qcact' / 'seat', log)
+    seat(found, [dict(s, id=k) for k, s in shots.items()], moments, dict(st, judge_min=ns['CFG']['judge_min'], standard=ns['CFG'].get('closure_standard', 'off') != 'off'), rec, 'c', run / 'qcact' / 'seat', log)
     where = crops(found, folder / 'qc' / 'crops', lib.FF, rec=rec, log=log)
     more = lambda f: {k: f[k] for k in ('timecode', 'scene', 'run', 'film_frames') if k in f}     # noqa: E731
     rec['explained'] = qcsort.tally(found)['explained']
@@ -1040,6 +1134,7 @@ def _film(ns, res, by, st):
     _told(rec, ledger(run, items, log, sweep=('filmqc', '', None)))
     lines = ['# The quality check of the cut, read against the plans of the scenes', '',
              '%d findings are explained by a planned moment: %s.' % (rec['explained']['count'], ', '.join('%s %d' % kv for kv in sorted(rec['explained']['by_rule'].items())) or 'none'),
+             *([unshown_said(rec)] if unshown_said(rec) else []),
              '%d are not explained:' % len(rec['unexplained']), '']
     lines += ['- %s  %s: %s%s' % (u.get('timecode', '-'), u['id'], u['text'], ' (`%s`)' % Path(u['crop']).name if u.get('crop') else '') for u in rec['unexplained']]
     if (rec.get('repair') or {}).get('command'):
@@ -1047,7 +1142,8 @@ def _film(ns, res, by, st):
     (folder / 'qc' / 'READ.md').write_text('\n'.join(lines) + '\n')
     rec['state'] = 'left' if rec['left'] else 'done'
     log('quality check of the cut, read: %d explained %s, %d not explained%s' % (rec['explained']['count'], rec['explained']['by_rule'], len(rec['unexplained']),
-                                                                                  '; to repair them: ' + rec['repair']['command'] if (rec.get('repair') or {}).get('command') else ''))
+                                                                                  '; to repair them: ' + rec['repair']['command'] if (rec.get('repair') or {}).get('command') else ''),
+        *([unshown_said(rec)] if unshown_said(rec) else []))
     return rec
 
 

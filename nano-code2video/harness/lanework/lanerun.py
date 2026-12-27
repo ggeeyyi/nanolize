@@ -41,6 +41,7 @@ import c2vtree
 HERE = c2vtree.ROOT
 import figureplan  # noqa: E402
 import lanes  # noqa: E402
+import onemodel  # noqa: E402
 from lib import QuestionChanged, copy_into  # noqa: E402
 from deliver import RecordError  # noqa: E402
 
@@ -465,6 +466,7 @@ class Lanes:
             try:
                 self.ns['judge'](name, self.need_prompt(rows[sid], items[:8]), [(pic, 'FRAME' + pic.suffix)], NEED_SCHEMA, minutes=cfg['judge_min'], model=model)
                 new[sid] = dict(name=name, model=model, untold=items[:8], picture=str(pic))
+                onemodel.tools(new[sid])            # a one-model run: the row says which tool sat on its seat (nothing otherwise)
             except Exception as e:
                 self.note('the director\'s question', 'not asked for %s: %s' % (sid, repr(e)[:200]))
         if new:
@@ -723,6 +725,11 @@ class Lanes:
         import evidence
         until = time.time() + 60 * float(self.opt('gfx_wait_min'))
         self.wait_for([a['name'] for a in (r['design'].get('asked') or {}).values() if 'answer' not in a], until)
+        import hold                                   # the backend `local`: the answers' waits in the queue are not part of this wait
+        while hold.local_run(self.run) and time.time() < until + hold.still(self.run, until - 60 * float(self.opt('gfx_wait_min'))):
+            asked = [a['name'] for a in (r['design'].get('asked') or {}).values() if 'answer' not in a]
+            if len(self.wait_for(asked, time.time() + 10)) == len(asked):
+                break
         for sid, t in self.triggers().items():    # an answer of the director that came after the farm began
             if sid not in (r['design'].get('shots') or {}) and self._fx:
                 self.safe('graphics ' + sid, None, self.design, sid, t, self._fx)

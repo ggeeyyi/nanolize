@@ -7,6 +7,40 @@ settings, file formats and prompts.
 
 ## Unreleased
 
+### v0.2.0
+
+This candidate adds local scheduling, motion checks and additional review rounds. See the known issues below before enabling experimental settings.
+
+### Added
+
+- One machine without a scheduler, by the site file: `backend: "local"` with `local.state`, `local.gpus`,
+  `local.sessions`, `local.seats_per_gpu`, `local.renders` and `local.frame_seconds`. See
+  [docs/BACKENDS.md](docs/BACKENDS.md), [docs/PERSONAL.md](docs/PERSONAL.md) and
+  [docs/HARDWARE.md](docs/HARDWARE.md).
+- Experimental single-tool support (keep disabled): `models` in a run's config (`both`, `codex`, `claude`) and `models.mode` in the site file. See
+  [docs/ONEMODEL.md](docs/ONEMODEL.md).
+- Checks of motion: `proof_picture` with `proof_place` and `proof_geometry`, `proof_lens`, `proof_evidence`,
+  `proof_truth`, `master_frames`, `picture_origin`, `variant_derived`, and `motion_look` with `motion_look_frames`
+  and `motion_look_data_events`. See [docs/PROOF.md](docs/PROOF.md) and [docs/VARIANT.md](docs/VARIANT.md).
+- The loop of review, fix and look again: `intake`, `checks_record`, `closure_standard`, `closure_verify`,
+  `closure_label`, `closure_cure`, `closure_refused_cures`, `closure_data_facts`, `reopen_rounds` with `reopen_ask`
+  and `reopen_min`, `reopen_report`, `late_rounds`, `late_fix`, `proof_at`, `advice` and `deps`. See
+  [docs/INTAKE.md](docs/INTAKE.md), [docs/REOPEN.md](docs/REOPEN.md) and [docs/DEPS.md](docs/DEPS.md).
+- See the [configuration reference](docs/CONFIG.md) for the complete list of settings.
+
+### Changed
+
+- `no_connectors`, where neither a config nor the site file names it: on in a run of `backend: "local"` or of one
+  model tool; off, as in v0.1.1, in a run of Slurm with both tools.
+- `SCENE.md`, the text every scene session receives, has one more table row (`short`).
+- The test file of the stand-alone connector switch of v0.1.1 is not in this version: the tests that come with the
+  two new modes hold its parts.
+
+### Known issues
+
+- Not ready, to be left absent: a run of one model tool (`models`: `codex` or `claude`, by a config or by the
+  site's `models.mode`), `proof_truth` and `variant_derived`.
+
 ### v0.1.1
 
 Two optional compatibility settings are disabled by default.

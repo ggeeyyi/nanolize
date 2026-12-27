@@ -71,6 +71,8 @@ import c2vtree  # noqa: E402,F401  (the modules in the group folders of the inst
 import ask
 import evidence
 import lib
+import notmade
+import onemodel
 import owner
 import runnames
 
@@ -480,6 +482,7 @@ class Real:
             plan['batches'].append(dict(name='zr_ix_%02d' % (b // BATCH), model=fam[(b // BATCH) % len(fam)], schema='realindex_schema.json',
                                         prompt=index_text(len(part)), pictures=[[str(self.root / x['thumb']), 'P%d.jpg' % (j + 1)] for j, x in enumerate(part)],
                                         names=[x['name'] for x in part]))
+            onemodel.tools(plan['batches'][-1])     # a one-model run: the question's row says which tool sat on the seat it names (nothing otherwise)
         write(self.root / 'index' / 'plan.json', plan)
         self.log('real check: %d reference pictures to sort in %d questions (%d cannot be read)' % (len(plan['pictures']), len(plan['batches']), len(plan['left_out'])))
         self.poll()
@@ -561,6 +564,7 @@ class Real:
     def _result(self, name, rel):
         rec = read(Path(lib.C.Q) / 'done' / (name + '.json'))
         if not rec or rec.get('rc') != 0:
+            rec and notmade.task(Path(self.g['RUN']), self.cfg(), 'real', None, 'measure of the real check (%s)' % name, name)     # (config checks_record)
             return None
         return evidence.admit(Path(lib.C.S) / name, lambda out: read(out / rel))
 
@@ -664,6 +668,7 @@ class Real:
         fam = self.families()
         sort = dict(name='zr_%s_s' % plan['key'], model=fam[plan['seed'] % len(fam)], schema='realindex_schema.json',
                     prompt=index_text(len(pics), vocabulary), pictures=pics, kind='sort')
+        onemodel.tools(sort)                        # a one-model run: the question's row says which tool sat on the seat it names (nothing otherwise)
         write(f, sort)
         return sort
 
@@ -725,6 +730,7 @@ class Real:
             for j in range(self.seats()):
                 tasks.append(dict(name='zr_%s_c%d%d' % (plan['key'], ci + 1, j), kind='control', crop=g['crop'], model=fam[(j + ci) % len(fam)], schema='lineup_schema.json',
                                   prompt=lineup_text(g['kind']), pictures=shown))
+        onemodel.tools(tasks)                       # a one-model run: each question's row says which tool sat on the seat it names (nothing otherwise)
         got = dict(groups=groups, tasks=tasks, drawn=time.time())
         write(f, got)
         return got
@@ -1179,8 +1185,11 @@ def main(argv):
     """python3 checks/realcheck.py RUN : take in what arrived after the scene ended and rewrite RUN/reports/real.json.
     It asks nobody and starts nothing."""
     run = Path(argv[0]).resolve()
+    onemodel.start(run)                             # the run's stamp is looked at here, once, as a scheduler looks at its start: a file that is no stamp ends this program in one line
     lib.C.RUN, lib.C.S, lib.C.Q = run, run / 's', run / 'q'
+    lib.own_stamp()                                 # the models mode of the run this process works on from here: its stamp, read once; the seam is bound by it (lib.bind)
     cfg = read(run / 'config.json') or {}
+    lib.stamp_bound(cfg)                            # a run that is bound by hand is held to its stamp as a start holds it (lib.stamp_held): a run whose stamp is gone, is another one or was laid in later goes no further here
     real = Real(dict(CFG=cfg, RUN=run, REF=run / 'ref', NOTES=run / 'notes', ROLES=Path(__file__).resolve().parent.parent / 'roles', log=print, COLLECT=True))
     if real.val('ref'):
         real.g['REF'] = Path(real.val('ref'))

@@ -17,7 +17,7 @@ class Mismatch(SystemExit):
     """Stop without marking a run failed or consuming its lease."""
 
 
-READ = [None, None]         # the run whose config.json verify() last read by itself, and what it read (kept as read, changed by nobody): the start of a scheduler decides the connector switch of the run from that config (lib.init) and so reads the file no second time
+READ = [None, None]         # the run whose config.json verify() last read by itself, and what it read (kept as read, changed by nobody): the start of a scheduler holds that config against the run's stamp (lib.start_mode) and so reads the file no second time
 
 
 def digest(rows):

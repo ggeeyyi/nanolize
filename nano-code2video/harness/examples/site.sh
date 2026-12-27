@@ -14,6 +14,12 @@
 _site_tree=${1:?usage: . examples/site.sh TREE}
 _site_values=$(python3 -B "$_site_tree/siteconf.py" sh) || { echo "examples/site.sh: no usable site file for $_site_tree (docs/SITE.md)"; return 1 2> /dev/null || exit 1; }
 eval "$_site_values"
+if [ "${SITE_BACKEND:-slurm}" != slurm ]; then    # a site without a scheduler has no partitions (docs/BACKENDS.md): the launchers start a job of this machine
+  SITE_GPU_PARTITIONS=
+  export C2V_SITE=$SITE_FILE SITE_FILE SITE_ACCOUNT SITE_CPU_PARTITIONS SITE_GPU_PARTITIONS SITE_PY SITE_BACKEND
+  unset _site_tree _site_values
+  return 0 2> /dev/null || exit 0
+fi
 SITE_GPU_PARTITIONS=$(python3 -B - "$_site_tree" <<'PY'
 import sys
 sys.dont_write_bytecode = True

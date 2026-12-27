@@ -23,4 +23,5 @@ SITE=$(python3 "$P/siteconf.py" sh) || { echo "node: the site file of the instal
 eval "$SITE"; PY=$SITE_PY                                # the nodes' Python: Blender's own
 mkdir -p "$POOL/log"
 echo "node: job ${SLURM_JOB_ID:-?} on $(hostname), $(nvidia-smi -L 2>/dev/null | wc -l) GPUs, $(nproc) CPUs, start $(date '+%F %T'), install $P"
+if [ -z "${SLURM_JOB_ID:-}" ] && [ -n "${C2V_LOCAL_JOB:-}" ]; then echo "node: local job $C2V_LOCAL_JOB (a machine without a scheduler: pool/local.py)"; fi
 exec "$PY" -u "$P/node/agent.py" "$POOL" "$MIN"

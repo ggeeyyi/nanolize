@@ -67,6 +67,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the install root: c2vtree.py and the folders it answers for
 import c2vtree  # noqa: E402,F401  (the modules in the group folders of the install are found from here on)
 import runnames
+import onemodel
 
 HERE = Path(__file__).resolve().parent.parent
 STAGES = runnames.ADOPT_STAGES
@@ -219,6 +220,8 @@ def delivered(src):
 CREW = ('no_codex', 'authors', 'fable', 'gfx_model', 'hero_second', 'closure_seat', 'plan_readers', 'claude_effort', 'review_effort', 'claude_topup', 'topup',
         'claude_cache_5m', 'judge_inline', 'pool', 'home_reserve', 'idle_grace_s', 'min_shot_authors', 'farm_hold',
         'inject', 'test_cam', 'test_layer', 'farm_frames')
+CREW += ('models',)                                 # the models mode a run asked for (lib.models_mode): which tools worked there is a matter of that crew too
+CREW += ('backend',)                                # the witness of the backend the old run was made by (siteconf.backend_held): mkrun.py writes the new run's own
 CREW += ('no_connectors',)                          # the connector switch of the run that made the scene (siteconf.connectors): the run that continues it decides its own
 
 
@@ -302,6 +305,8 @@ def seed(run, cfg=None, kit=None, log=print):
     if src == run or run in src.parents or src in run.parents:
         raise Problem('a run cannot continue itself')
     d = delivered(src)
+    if onemodel.two_modes(run, d['final']):         # a revision runs in the models mode of the run it adopts: one run tree never holds the votes of two (no file is read for it)
+        raise Problem(onemodel.two_modes(run, d['final']))
     own = rj(run / 'config.json', {}) or {}
     kit = Path(kit or own.get('kit') or HERE / 'kit')
     rec_path = run / 'adopt' / 'record.json'

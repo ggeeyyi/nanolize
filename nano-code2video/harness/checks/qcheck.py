@@ -99,11 +99,14 @@ def covers_farm(report, plan):
 
 def _frame_manifest(farm, name):
     """Bind the receipts admitted just before begin. On replay the first pass saw the backups."""
-    frames = []
+    frames, earlier = [], {}
+    if not name.startswith('qc_late') and (Path(farm).parent / 'late').is_dir():      # config late_rounds: a round after the farm made frames again and kept them (late.py)
+        import late
+        earlier = late.first_receipts(Path(farm).parent)            # ... a check from before the rounds (the first, the second look of 6b-qc) read the receipts those frames had then
     for i, g in enumerate(_read(farm / 'plan.json')['groups'], 1):
         for f in g.get('pick') or range(1, 1 + int(g['frames'])):
             filename = '%04d.json' % (1000 * i + f)
-            row = _read(farm / 'out' / filename) or {}
+            row = earlier.get(filename) or _read(farm / 'out' / filename) or {}
             if name == TASK and row.get('qc_again'):
                 row = _read(farm / 'qc-before' / filename) or {}
             frames.append((filename, row.get('sha256')))
@@ -128,7 +131,11 @@ def begin(run, farm, contract, cfg, task=None, kit=None, log=print, name=TASK):
         if name == TASK and (run / 'qc').is_dir() and not (run / 'tasks' / (TASK + '.json')).exists():
             # a report of frames that were rendered before a redo: set it aside, so that RUN/qc always speaks of farm/out
             (run / 'qc').rename(run / time.strftime('qc-before-%m%d-%H%M%S'))
-        files = [(farm / 'plan.json', 'plan.json'), (Path(contract), 'contracts.json')]
+        plan = farm / 'plan.json'
+        if not name.startswith('qc_late') and (run / 'late').is_dir():     # config late_rounds: a check from before the rounds stays bound to the plan it read, also after a round locked a shot again
+            import late
+            plan = late.first_plan(run) or plan
+        files = [(plan, 'plan.json'), (Path(contract), 'contracts.json')]
         if (cfg or {}).get('qc_act') in ('report', 'act'):
             files.append((_frame_manifest(farm, name), 'frame_manifest.json'))
         (task or lib.code_task)(name, files, command(cfg), ngpu=0,

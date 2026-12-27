@@ -14,6 +14,7 @@ import closure
 import evidence
 import kits
 import lib
+import notmade
 
 BLENDER = 'cd ~/work && OPENBLAS_NUM_THREADS=1 blender -b --factory-startup --disable-autoexec -t 8 --python-exit-code 1'
 # A save task builds the scene from its authors' code and renders nothing. With config `compose_save_no_device` it
@@ -108,6 +109,8 @@ class Scene:
         self.on = self.cfg.get('compose', False)
         self.root = self.run / 'compose'
         self.noted = set()
+        self.lineage = {}
+        self.short = {}                                 # {save task: what its build left out of the set it saved}
 
     def startup(self):
         if type(self.on) is not bool:
@@ -223,11 +226,57 @@ class Scene:
             self.ns['log']('composition save', d.name, note.get('said') if isinstance(note, dict) else 'the note out/save_note.json is not a JSON object and is not used')
         rep = lib.read_json(out / 'preview/build_report.json') or {}
         report.publish(self.run, 'kit', d.name, report.warnings(rep, sid))
+        self.short[d.name] = self.dropped(rep, d.name)
         return out / ('scene_%s.blend' % sid.lower())
 
+    def dropped(self, rep, build):
+        """What a build left out of the set it saved: a package that kept its stand-ins after an error, a layer that
+        was skipped after one (kit/build.py goes on and saves). Counted against a measurement only when the build ran
+        in a task without a GPU: what such a task cannot build the tasks that render may well build, and then the file
+        that is measured is not the set of the film. A build with a GPU that leaves a layer out leaves it out of the
+        film too: that is the kit warning `dropped`, and the measurement is of the film as it is."""
+        if not notmade.on(self.cfg) or not isinstance(rep, dict) or (lib.read_json(self.run / 'tasks' / (build + '.json')) or {}).get('ngpu') != 0:
+            return []
+        last = lambda text: ([x.strip() for x in str(text).splitlines() if x.strip()] or ['no word'])[-1][:200]
+        rows = [dict(layer='package %s' % r.get('id'), error=last(r['error'])) for r in rep.get('packages') or []
+                if isinstance(r, dict) and r.get('error')]
+        rows += [dict(layer=key, error=last(rep[key]['error'])) for key in ('base', 'finish', 'surface', 'motion', 'look', 'cams')
+                 if isinstance(rep.get(key), dict) and rep[key].get('error')]
+        return rows
+
+    def partial(self, data, rows, task, what):
+        """The set that was measured, or the one it was compared with, lacks layers that a task without a GPU could not
+        build: the version's record says what its verdict does not cover, and the check counts as not made of those."""
+        if not rows:
+            return
+        names = [r['layer'] for r in rows]
+        data.setdefault('not_covered', []).extend(dict(r, task=task, of=what) for r in rows)
+        self.lost(data, '%s lacks %s' % (what, ', '.join(names)),
+                  'the task %s, which has no GPU, saved it without them (%s); the tasks that render may build them, and then what was measured is '
+                  'not the set of the film' % (task, '; '.join('%s: %s' % (r['layer'], r['error']) for r in rows)),
+                  task=task, ended=False, covers=names,
+                  needs='a save of the set in which %s build%s (config compose_save_no_device when a device is all they ask for, or a save task with a GPU)'
+                        % (', '.join(names), 's' if len(names) == 1 else ''))
+
+    def lost(self, data, what, why=None, task=None, because=None, covers=(), ended=True, needs=None):
+        """A measurement that was asked for and cannot be made goes on the version's record with its cause: the task
+        that left no result (how it ended and what it said last, notmade.task_words), or what was missing. end()
+        states the record once per version (notmade.state): it is never only a line in the log. ended=False: the
+        task ended well and `why` says what its result lacks."""
+        if not notmade.on(self.cfg):
+            return
+        files = []
+        if task and ended:
+            words, how, files = notmade.task_words(task)
+            why, because = '%s: %s' % (why, words) if why else words, because or how
+        elif task:
+            files = ['q/done/%s.json' % task, 's/%s/work/out/preview/build_report.json' % task]
+        data.setdefault('not_made', []).append(dict(what=what, why=why, task=task, because=because, evidence=files, covers=list(covers), needs=needs))
+
     def begin(self, tag, stage, sid, folder, previous=None, members=None, baseline=None, assembled=True, needs_before=False,
-              submit_before=None):
-        """A version is compared to its own predecessor. Sibling candidates never become each other's baseline."""
+              submit_before=None, before_task=None):
+        """A version is compared to its own predecessor. Sibling candidates never become each other's baseline.
+        before_task: the task that was to save the assembly to compare with, where the caller handed one out."""
         prior = evidence.read(self.path(previous, sid)) if previous else {}
         # Read the immutable input of the build, even if a module rewrote its working copy.
         build = (self.run / prior['blend']).parents[2] if stage == 'finish' else folder.parents[1]
@@ -250,10 +299,23 @@ class Scene:
                     editors=sorted(members or {}), blend=str(blend.relative_to(self.run)), warnings=warnings, shards=[])
         job = (path, data, n, block, prior)
         if not assembled or not blend.is_file():
+            if assembled:
+                self.lost(data, 'the measurement of version %s' % tag, 'the build %s left no file %s' % (data['build'], blend.name), because='input')
+            else:
+                self.lost(data, 'the measurement of version %s' % tag, task=data['build'])
+            if needs_before and not baseline and before_task and before_task != data['build']:
+                self.lost(data, 'the saved assembly of the set before it', task=before_task)
             return job
+        self.partial(data, self.dropped(rep, data['build']), data['build'], 'the set measured as version %s' % tag)
+        if baseline and before_task:
+            self.partial(data, self.short.get(before_task), before_task, 'the saved assembly that version %s is compared with' % tag)
         if ((previous or needs_before) and not baseline) or (baseline and not baseline.is_file()):
             data['no_baseline'] = True
             warnings.append(dict(owner=stage, shot=sid, kind='unobserved', text='No saved assembly for comparison.'))
+            # The cause is the task that was to save the earlier assembly, or whatever kept the earlier version from being measured.
+            root = before_task or next((r['task'] for r in prior.get('not_made', ()) if r.get('task')), None)
+            self.lost(data, 'the comparison of version %s with %s' % (tag, previous or 'the set before it'),
+                      'no saved assembly of %s to compare with' % (previous or 'the set before it'), task=root, because='input')
             baseline = None
         data['sha256'] = evidence.digest(blend)
         ro = [str(folder) + ':after']
@@ -305,6 +367,10 @@ class Scene:
                 if shard:
                     r['sha256'] = evidence.digest(d / 'work/out/check/compose.json')
                     parts.append(shard)
+            gone = [r for r in data['shards'] if not r['observed']]
+            if gone:
+                self.lost(data, 'the measurement of frames %s of version %s' % (', '.join('%d-%d' % (r['first'], r['last']) for r in gone), tag),
+                          task=gone[0]['name'], covers=[r['name'] for r in gone])
             data.update(report.combine(sid, n, block, data['stage'], parts, packages, prior.get('active', []), data['editors']))
             # A placement edit without permission belongs to the merge that made it. A later camera-only
             # change does not excuse it. Geometric residuals are measured anew, so a real cure can clear them.
@@ -327,14 +393,46 @@ class Scene:
             if prior.get('missed'):
                 carried.append(dict(owner='compose', shot=sid, kind='unobserved',
                                     text='Incomplete earlier comparisons: ' + ', '.join(prior['missed'])))
-            report.publish(self.run, 'compose', tag, data['findings'] + carried)
+            report.publish(self.run, 'compose', tag, data['findings'] + carried, data.get('sha256'))
             if data['stage'] != 'finish':
                 report.publish(self.run, 'kit', data['build'], data['warnings'])
+            if prior.get('partial') or data.get('not_covered'):         # (only with config checks_record: partial() writes nothing without it)
+                data['partial'] = list(prior.get('partial', [])) + ([tag] if data.get('not_covered') else [])
             lib.write_json(path, data)
+            self.state(data)                            # after the record is written: a take-back names it as what says so
             result[sid] = dict(version=tag, coverage=data['coverage'], complete=data['complete'], fatal=data['fatal'],
                                findings=len(data['findings']), warnings=len(data['warnings']), limits=len(data['limits']))
+            if data.get('not_covered'):
+                result[sid]['not_covered'] = sorted({r['layer'] for r in data['not_covered']})
             self.ns['log']('composition', tag, sid, result[sid])
         return result
+
+    def state(self, data):
+        """What could not be measured of one version is one item of the ledger that stands, with its cause (notmade.py).
+        The findings of kind `unobserved` stay as they are; this says why, and no seat can take it for no fault."""
+        rows = data.get('not_made')
+        if not notmade.on(self.cfg):
+            return
+        sid, tag = data['shot'], data['version']
+        if not rows:                                    # made in full: a record from an earlier start of this version is taken back
+            # by the task whose report the record was made of: a shard of this measurement, a program's task that end() admitted (the
+            # first one where there are several; the record names them all, each with the sha256 of its report). No shard, no name.
+            first = next((r['name'] for r in data.get('shards') or () if r.get('observed') and r.get('name')), None)
+            if notmade.made(self.run, 'compose', sid, 'composition of %s' % tag, tag, task=first,
+                            evidence=[self.path(tag, sid).relative_to(self.run)], pin=data.get('sha256')):
+                self.ns['log']('composition', tag, sid, 'was made after all: the record that it was not is taken back')
+            return
+        task = next((r['task'] for r in rows if r.get('task')), None)
+        because = next((r['because'] for r in rows if r.get('because')), None)
+        why = '; '.join('%s: %s' % (r['what'], r['why']) for r in rows)
+        needs = [r['needs'] for r in rows if r.get('needs')]
+        if any(not r.get('needs') for r in rows):
+            needs.append('the task %s to end well' % task if task and because != 'input' else
+                         'a saved assembly of the version before it%s' % (' (the task %s to end well)' % task if task else ''))
+        it = notmade.state(self.run, 'compose', sid, 'composition of %s' % tag, why, needs, task=task, because=because,
+                           covers=[c for r in rows for c in r.get('covers', ())], evidence=sorted({e for r in rows for e in r.get('evidence', ())}),
+                           version=tag, owner='compose')
+        self.ns['log']('composition', tag, sid, 'NOT MADE:', why[:600], '(%s)' % it['id'])
 
     def integration(self, shots, builders, changed, names, integrated):
         if not self.on:
@@ -355,7 +453,7 @@ class Scene:
             d, first = current[sid], builders[sid]
             baseline = self.baseline(first, sid) if changed else None
             jobs.append(self.begin('integration', 'integration', sid, d / 'work/out', members=members, baseline=baseline,
-                                   assembled=bool(evidence.admit(d)), needs_before=bool(changed)))
+                                   assembled=bool(evidence.admit(d)), needs_before=bool(changed), before_task=first.name))
         return dict(compose=self.end(jobs))
 
     def selected(self, tag, stage, shots, out, previous, members):
@@ -407,7 +505,7 @@ class Scene:
             member = 'solo' if self.cfg['mode'] == 'solo' else name
             baseline = self.baseline(baselines[sid], sid) if baselines else None
             jobs.append(self.begin('lock_' + name, actor, sid, d / 'work/out', prev, {'shot': member},
-                                   baseline=baseline, needs_before=bool(baselines)))
+                                   baseline=baseline, needs_before=bool(baselines), before_task=baselines[sid].name if baselines else None))
         self.end(jobs)
         self.sessions()
 
@@ -450,6 +548,8 @@ class Scene:
             entry.update(valid=False, why='no composition report for this locked file')
             return
         entry['compose'] = dict(report=str(path.relative_to(self.run)), complete=r['complete'], fatal=r['fatal'])
+        if r.get('partial'):                            # (config checks_record) versions of its line that were measured on a set with layers left out
+            entry['compose']['not_covered'] = r['partial']
         entry['proof'] = lib.fingerprint([entry['proof'], lib.fingerprint(r)])
         if r['fatal']:
             entry.update(valid=False, why='fatal composition findings: ' + ', '.join(r['fatal']))
@@ -521,10 +621,18 @@ class Scene:
                 version = 'finish_' + f['version'] if f.get('revised') else 'finish'
             data = evidence.read(self.path(version, sid))
             scopes[sid] = dict(kit=[lock], compose=[version], session=data['members'])
+            self.lineage[sid] = {version, *data.get('missed', ()), *data.get('partial', ())}
         lib.write_json(self.root / 'shots/delivery.json', scopes)
 
+    def delivered(self, it):
+        """For notmade.told: a check of this module that was not made speaks of the film when its version is the
+        delivered one or one the delivered one was built on and that was not measured in full (`missed`)."""
+        if it.get('source') != 'compose':
+            return True
+        return it.get('version') in self.lineage.get(it.get('shot'), ()) if self.lineage else True
+
     def notice(self, closed):
-        if not self.on or not closed or not closed.get('left'):
+        if not self.on or not closed or not closed.get('left') or closed.get('held'):   # (held: config closure_standard "act", the settlement did not run and judged no finding: none is taken out)
             return closed
         current = report.delivered(self.run, closure.items(self.run, state='left'))
         ids = {it['id'] for it in current}

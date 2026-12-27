@@ -58,8 +58,9 @@ def warnings(rep, sid):
     return found
 
 
-def publish(run, source, version, rows):
-    """Repeated readings of the same version have the same ids. Preserve both sides and exact frame runs."""
+def publish(run, source, version, rows, measured=None):
+    """Repeated readings of the same version have the same ids. Preserve both sides and exact frame runs.
+    measured: the SHA-256 of the file that was measured as this version (config intake; nothing reads it without)."""
     items = []
     for r in rows:
         data = dict(r)
@@ -67,7 +68,18 @@ def publish(run, source, version, rows):
         key = '%s:%s:%s' % (version, r['kind'], lib.fingerprint(r)[:16])
         items.append(dict(source=source, shot=sid, key=key, text='%s (%s, %s) %s' % (version, r['owner'], r['kind'], text),
                           frames=frames, version=version, **data))
+    if source == 'compose':                              # config intake: the same finding on another version is the same item
+        import intake
+        items = intake.one(run, items, measured)
     closure.add_many(run, items)
+
+
+def _about(run, it, versions):
+    """An item that stands for one finding on every version that measured it (intake.one), read for these versions."""
+    if 'measured_on' in it and it.get('version') not in versions:
+        import intake
+        return intake.placed(run, it, versions)
+    return it
 
 
 def current(run, sid, name, items):
@@ -77,6 +89,7 @@ def current(run, sid, name, items):
     if not checked:
         return items
     active = {'kit': [checked['build']], 'compose': [version], 'session': checked['members']}
+    items = [_about(run, it, active.get(it['source'], ())) for it in items]
     return [it for it in items if it['source'] not in active or it['version'] in active[it['source']]]
 
 
@@ -92,6 +105,7 @@ def delivered(run, items):
             result.append(it)
             continue
         choices = [shots[sid]] if sid in shots else shots.values() if sid is None else []
+        it = _about(run, it, [v for scope in choices for v in scope[kind]])
         if any(it['version'] in scope[kind] for scope in choices):
             result.append(it)
     return result
