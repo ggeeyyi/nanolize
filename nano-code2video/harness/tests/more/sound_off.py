@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Check that omitting the sound setting and selecting "ambience" give the same scene.
 
     python sound_off.py TREE        exit 0 = pass

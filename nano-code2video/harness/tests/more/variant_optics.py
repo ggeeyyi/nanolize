@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """What a comparison of two cameras must not miss, and what a mesh view must not leave as it was.
 
 The comparison (kit/samecam.py), on a take of 960 frames:

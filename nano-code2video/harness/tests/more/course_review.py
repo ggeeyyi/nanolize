@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Regression checks for kit/course.py cover surface continuity, road geometry, motion, water,
 sampling, performance and input validation. The mesh checks use Blender. No GPU is required.
 

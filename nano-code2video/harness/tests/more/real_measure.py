@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Check the photo comparison rules against held-out photographs and generated frames.
 
 Use separate subjects for calibration and evaluation. The feature selection and earlier evaluation

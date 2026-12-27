@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Check that all readers use the same ground in kit/course.py. Tests cover mesh normals,
 the water the course reports and refuses, the keys a feature reads, a closed
 lap, the paving's block and what a paving writes back (ruts whose depth and width change, an edge by a line, a

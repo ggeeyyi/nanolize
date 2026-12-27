@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """How judges are asked. Used on both sides: by lib.py (the schedulers) and by agent.py (the nodes).
 
 1. Inline images. The node builds the judge's message from the session files (first_message) and sends

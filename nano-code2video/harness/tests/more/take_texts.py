@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Check long-take instructions and byte-exact short-scene prompts without Blender or live sessions.
 
 1. Compare sixteen prompts against their expected sizes and SHA-256 digests. The default scene has

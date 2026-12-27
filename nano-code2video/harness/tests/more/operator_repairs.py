@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """NumPy regression checks for kit/operate. Every part is run, what it measured is printed, and the test
 fails at the end with the list of the parts that did not hold.
 

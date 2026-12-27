@@ -1,3 +1,6 @@
+# Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Checks for rain density, veil transmission, drop trails and surface sheen in kit/wet.py.
 
 Without Blender: the same pane in the same rain gets drops of the same sizes at the same rate whether the shot
