@@ -57,4 +57,5 @@ args+=(--unshare-pid --unshare-ipc --die-with-parent --chdir "$B/work"
 for v in CUDA_VISIBLE_DEVICES http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY PILOT_FAKE PILOT_FAKE_SLEEP FORCE_PROMPT_CACHING_5M; do
   [ -n "${!v:-}" ] && args+=(--setenv "$v" "${!v}")
 done
+[ -z "${C2V_NO_CONNECTORS:-}" ] || [ "$(readlink -f -- "$C2V_NO_CONNECTORS" 2>/dev/null || true)" != "$CH" ] || args+=(--setenv ENABLE_CLAUDEAI_MCP_SERVERS false)      # the connector switch: handed in only by the harness's own mark, and the mark names the session it is for: the session home this script was given, resolved here as that argument is resolved above (one resolver for both, so the two cannot differ by a link, a relative path or a slash). The node agent sets the mark for a Claude task of a run whose switch is on (siteconf.connectors). The value handed in is the fixed `false`. A variable named ENABLE_CLAUDEAI_MCP_SERVERS in the environment of whoever started the caller is never read here, and a mark that is not this home (inherited from a shell, or of another session) does nothing
 exec "$SITE_BWRAP" "${args[@]}" "$@"

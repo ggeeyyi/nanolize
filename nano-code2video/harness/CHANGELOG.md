@@ -7,6 +7,22 @@ settings, file formats and prompts.
 
 ## Unreleased
 
+### v0.1.1
+
+Two optional compatibility settings are disabled by default.
+
+### Added
+
+- `no_connectors` (config) and `models.no_connectors` (site file: the value for the runs made on that site whose
+  config does not name the key): with true, no Claude session of the run gets the claude.ai connectors of the
+  account its login belongs to. False, or named nowhere: nothing is set, as before. See
+  [docs/CONFIG.md](docs/CONFIG.md) and [docs/SITE.md](docs/SITE.md).
+- `compose_save_no_device` (config; reached only with `compose` on): with true, the tasks that save the assembled
+  set for the composition check say that they render nothing, and a call of the kit's device setup in the scene's
+  build code that finds no device there is a note beside the saved file, not the end of the save. False or absent:
+  the command is as it was. Whatever renders still stops without a device. See [docs/CONFIG.md](docs/CONFIG.md).
+- Regression tests cover both switches and the [CPU smoke example](examples/smoke/README.md).
+
 ### v0.1.0 research preview
 
 See the [draft release notes](docs/releases/v0.1.0.md) for scope, known issues and verification status.

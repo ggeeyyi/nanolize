@@ -58,6 +58,7 @@ people and are not read. A path may begin with `~`: it is the home of whoever ru
 | `box.aliases` | optional (left out: none). Earlier names of the session's home, each a folder below `/home`: the sandbox shows `/home/c2v` under these names as well (a link). It is for continuing (adopt, revise, relook) scenes that an install delivered when the session's home had another name: their code and their files name the kit and the assets by that path. A new site needs none | `[]` | such scenes cannot be continued: their modules do not find the kit or the assets |
 | `models.codex` | the model of the Codex sessions when a run names none (`pool/mkrun.py --model`), and of the probe of a hold | `"gpt-..."` | — |
 | `models.claude` | the model of the Claude sessions when a task names none, and of the probe of a hold | `"claude-..."` | — |
+| `models.no_connectors` | optional (left out, or `null`: nothing is written, and a run decides by its own config). true or false: the connector switch of the runs made on this site whose config does not name `no_connectors` ([CONFIG.md](CONFIG.md)). `pool/mkrun.py` writes it into the config of such a run, so a later change of this key does not reach a run that exists. The probe of a hold (`node/hold.py`), a Claude request of the pool that belongs to no run, follows this key at the moment it asks | `true` | a value that is not true, false or `null` is refused |
 
 ### The kinds of node (`slurm.kinds`)
 

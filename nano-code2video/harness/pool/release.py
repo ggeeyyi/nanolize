@@ -17,6 +17,9 @@ class Mismatch(SystemExit):
     """Stop without marking a run failed or consuming its lease."""
 
 
+READ = [None, None]         # the run whose config.json verify() last read by itself, and what it read (kept as read, changed by nobody): the start of a scheduler decides the connector switch of the run from that config (lib.init) and so reads the file no second time
+
+
 def digest(rows):
     return hashlib.sha256(json.dumps(sorted(rows), separators=(',', ':')).encode()).hexdigest()
 
@@ -112,6 +115,7 @@ def verify(run, cfg=None, *, batch=None):
     try:
         if cfg is None:
             cfg = json.loads((run / 'config.json').read_text())
+            READ[:] = run, cfg
         script = json.loads((run / 'sched.json').read_text())['script']
         expected = (run / 'release.sha256').read_text().strip()
         actual = identity(cfg, script, batch)

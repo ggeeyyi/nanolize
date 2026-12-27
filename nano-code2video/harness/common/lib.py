@@ -241,6 +241,65 @@ def models_cfg(film_cfg):
     return dict(no_codex=True) if codex_off(film_cfg or {}) else {}
 
 
+_SWITCH = {}                                     # the connector switch of this process's own run: {the run's folder, as text: (on, why)}. Decided once, at the start (connectors)
+
+
+def connectors(run_cfg=None):
+    """The connector switch of this process's own run: (on, why), the answer and the words of the one function
+    that decides it (siteconf.connectors), asked with the config of the run. On: no Claude session of the run
+    gets the claude.ai connectors of the account its login belongs to.
+    Decided once and kept: at the start of a run (init gives the config the check of the install has just
+    read, so no file is opened for it), and every later question is answered from here and reads nothing.
+    A program that never starts through init (it binds a run by hand) decides at its first question after lib
+    holds the config: the program set it (C.CFG), or cfg() has read it for the program's own reasons, or a film
+    driver hands its own config in where it makes a scene (hand_stamp). This function never opens a file: with
+    no config held it answers (False, None) and keeps nothing, so the question is decided as soon as the config
+    is held. (The corner: in such a program a run whose config names `no_connectors`: true is taken as off
+    until then.)
+    (False, None) also for a run whose switch nothing chose, and for a program that is bound to no run."""
+    if C.RUN is None:
+        return False, None
+    key = str(C.RUN)
+    if run_cfg is not None or key not in _SWITCH:   # a start (run_cfg given) decides anew; a question keeps what stands
+        if not isinstance(run_cfg, dict):
+            if C.CFG is None:                       # no config in hand, none kept: nothing is read for the switch and nothing is kept; a run of before the switch makes no file call more in a program that never starts through init
+                return False, None
+            cfg('no_connectors')
+            run_cfg = C.CFG
+        answer = siteconf.connectors(run_cfg, None)
+        _SWITCH.clear()
+        _SWITCH[key] = answer
+    return _SWITCH[key]
+
+
+def say_connectors():
+    """What a run whose connector switch is on, or whose config names the key, says once at the end of its start
+    (init): one line in its scheduler's log, and RUN/connectors.json = {"on", "why"}, the one place a reader finds
+    the fact (written whole, by a rename; a restart that decides the same leaves the file as it is). The state and
+    the words are those of connectors(). A run whose switch nothing chose says nothing, writes nothing and looks
+    for nothing here: such a run has no connectors.json."""
+    on, why = connectors()
+    if why is None:
+        return
+    log('the connector switch (`no_connectors`) is %s: %s' % ('on' if on else 'off', why))
+    fact = dict(on=on, why=why)
+    if read_json(C.RUN / siteconf.CONNECTORS) != fact:
+        write_json(C.RUN / siteconf.CONNECTORS, fact)
+
+
+def hand_stamp(scene_run, scene_cfg=None, own_cfg=None):
+    """A film hands its connector switch to a scene where it hands the scene its config (film.py): the film's
+    switch is its scenes' switch. A film whose switch nothing chose writes nothing and looks at nothing here.
+    scene_run is not looked at in this version.
+    own_cfg: the film's OWN config, as its driver holds it. It is looked at only where the connector switch of the
+    film is not decided yet (a process that did not start through init): the switch is then decided from it here,
+    by the full order, and nothing is read. It is never the scene's config: that one receives the state, and may
+    name the key already from another hand (mkrun.py for the site, the film's `scene_cfg`)."""
+    on, why = connectors() if own_cfg is None or str(C.RUN) in _SWITCH else connectors(own_cfg)      # what the start decided stands; a process that did not start through init decides here, from the film's own config in hand
+    if scene_cfg is not None and why is not None:   # the film's connector switch is its scenes' switch: where a key or the stamp chose it, its state goes into the scene's config. A film whose switch nothing chose writes nothing
+        scene_cfg['no_connectors'] = on
+
+
 def files_of(folder, rel='out'):
     import simlane                                  # a folder that holds motion data (FOLDER/data): its three files travel with it
     import carry                                    # a set with the folders a solo author's modules read (FOLDER/carried.json): they travel with it
@@ -307,6 +366,7 @@ def init(run, term=None):
     """Bind this process to a run folder and take (or confirm) the lease on it."""
     C.RUN = Path(run).resolve()
     release.verify(C.RUN)
+    connectors(release.READ[1] if release.READ[0] == C.RUN else None)      # the connector switch of the run is decided here, once, from the config the check of the install has just read (release.READ, taken only when it is the read of THIS run): nothing more is read for it
     C.Q, C.S = C.RUN / 'q', C.RUN / 's'
     for d in (C.Q / 'todo', C.Q / 'run', C.Q / 'done', C.Q / 'agents', C.S, C.RUN / 'stage', C.RUN / 'tasks', C.RUN / 'lease',
               C.RUN / 'dailies'):
@@ -331,6 +391,7 @@ def init(run, term=None):
     if not (C.RUN / 'home_start').exists() and hf is not None:
         (C.RUN / 'home_start').write_text('%.4f' % hf)
     log('scheduler %s, term %d, pid %d, home free %s GB' % (ME, C.TERM, os.getpid(), None if hf is None else round(hf, 2)))
+    say_connectors()                                # a run whose connector switch is on, or whose config names the key, says so once and writes RUN/connectors.json (nothing in a run whose switch nothing chose)
 
 
 # ---------------------------------------------------------------- sessions and tasks
@@ -597,6 +658,8 @@ def submit(name, d, kind='codex', ngpu=1, minutes=10.0, grace=75, clock=None, qu
         # mark is not part of the question: the request is the same, only what its cache write is billed at differs.
         if ask.short_call(t) and cfg('claude_cache_5m', True):
             t['cache_5m'] = True
+        if kind == 'claude' and connectors()[0]:    # the connector switch of the run is on: the node agent starts this Claude session without the claude.ai connectors of its account. Like the mark above it is not part of the question
+            t['no_connectors'] = True
         if clock:
             t['clock'] = clock
         write_json(j, t)

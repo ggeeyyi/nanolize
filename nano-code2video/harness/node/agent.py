@@ -380,6 +380,9 @@ def launch(key, task, fname, mine, run, tries=0, topup=0):
     env.pop('C2V_ASSETS_ALLOWED', None)
     env.update(leaves(run))                             # config `assets`: the leave to take from the library; nothing without the key
     ask.cache_env(task, env)                            # a short Claude call writes its cache at the five-minute price
+    env.pop('C2V_NO_CONNECTORS', None)                  # the connector switch: box.sh hands ENABLE_CLAUDEAI_MCP_SERVERS=false in only by this mark of the harness's own. It is never taken from whoever started this agent; only the task's own field sets it
+    if task['kind'] == 'claude' and task.get('no_connectors'):      # (lib.submit put the field there; siteconf.connectors decided it for the run)
+        env['C2V_NO_CONNECTORS'] = str(d / 'home')      # the mark names the session it is for: the home box.sh is given for this task, spelled as command() spells it (box.sh resolves both). This Claude session starts without the claude.ai connectors of its account
     if task['kind'] == 'codex' and not FAKE and (d / 'home' / 'config.toml').exists():
         if not hold.session_login(d / 'home'):          # the login as it is now, not the copy made with the run
             log('the login of', task['name'], 'was not renewed: it starts with its prepared copy')

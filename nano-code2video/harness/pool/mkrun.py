@@ -64,6 +64,7 @@ try:
     profile, cfg = profiles.expand(cfg, o.script, o.profile)
 except (ValueError, OverflowError) as exc:
     sys.exit('invalid config: %s' % exc)
+switch = siteconf.connectors_new(cfg)[0]            # the connector switch: what the site file names for the runs made here, None where the config names the key itself or the site names nothing. A value that is not true or false ends here, before anything is made
 known = configref.known()
 unknown = sorted(set(cfg) - known) + sorted('%s.%s' % (sub, k) for sub in cfg if sub.endswith('_cfg') and isinstance(cfg[sub], dict)
                                             for k in set(cfg[sub]) - known)      # scene_cfg, graphic_cfg: configs handed on to other runs
@@ -114,6 +115,8 @@ else:                                               # a home is made when a sess
 release.pin(run, cfg, o.script)
 if check:
     fileio.write_json_sorted(run / 'preflight.json', check)
+if switch is not None:                              # the site's `models.no_connectors` becomes a fact of the run: written into its config, so a later change of the site file does not reach it
+    cfg = dict(cfg, no_connectors=switch)
 (run / 'config.json').write_text(json.dumps(cfg, indent=1))
 (run / 'sched.json').write_text(json.dumps(dict(script=o.script)))
 if not o.hold:

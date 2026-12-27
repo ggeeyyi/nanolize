@@ -1,10 +1,10 @@
 diff --git a/kit/cuda_setup.py b/kit/cuda_setup.py
-index bffd926..de4c49c 100644
+index 9c4cf3b..ef6d313 100644
 --- a/kit/cuda_setup.py
 +++ b/kit/cuda_setup.py
-@@ -21,7 +21,12 @@ def enable_cuda(scene=None):
-         if d.use:
-             names.append(d.name)
+@@ -57,7 +57,12 @@ def enable_cuda(scene=None):
+     if not names and no_render():
+         return _noted(scene)
      if not names:
 -        raise RuntimeError("no CUDA device found")
 +        # SMOKE EXAMPLE ONLY (a node without a GPU): render on the CPU. Never part of a production tree.

@@ -61,6 +61,11 @@ OPTIONAL = {
     'box.aliases': (list, []),
 }
 BLENDER_PY = '4.5/python/bin/python3.11'      # Blender's own Python inside its folder (the one that has numpy)
+# The connector switch. A site file may name `models.no_connectors`, true or false: the default, for the runs MADE on
+# this site, of the run key `no_connectors` (mkrun.py writes it into a config that does not name the key). A site file
+# without the key, or with null for it, is read exactly as before. connectors() below is the one place that says
+# whether the switch is on for a run, and why.
+SWITCHES = ('models.no_connectors',)                # site keys that are true or false and may be left out
 
 
 class SiteError(SystemExit):
@@ -104,6 +109,11 @@ def read(p):
                     flat['%s.%s' % (group, k)] = v
         else:
             flat[group] = value
+    switches = {k: flat.pop(k) for k in SWITCHES if k in flat}      # taken out here and put back at the end: the lines between look the keys up as they always did
+    switches = {k: v for k, v in switches.items() if v is not None}      # null names nothing, here as in a config: the file is read as one without the key
+    for key in sorted(switches):
+        if not isinstance(switches[key], bool):
+            bad.append('`%s` must be true or false (found %r)' % (key, switches[key]))
     for key in sorted(set(flat) - set(KEYS) - set(OPTIONAL)):
         bad.append('`%s` is no site key' % key)
     for key, (kind, default) in OPTIONAL.items():
@@ -155,6 +165,7 @@ def read(p):
     if bad:
         _stop('%s cannot be used: %s. docs/SITE.md says what every key is; %s shows the shape'
               % (p, '; '.join(bad), ROOT / 'site' / 'site.example.json'))
+    flat.update(switches)
     return flat
 
 
@@ -177,6 +188,7 @@ class Site:
         self.aliases = list(flat['box.aliases'])    # earlier names of the session's home that the sandbox keeps alive
         self.codex_model = flat['models.codex']
         self.claude_model = flat['models.claude']
+        self.no_connectors = flat.get('models.no_connectors')      # the connector switch for the runs made here: True, False, or None when the file does not name it
 
     clock = _path('slurm.clock')                    # the file every supply of the account paces its requests on
     job_logs = _path('slurm.job_logs')              # where tools/job.sh sends the output of test and dry-start jobs
@@ -218,6 +230,51 @@ def site():
     if p not in _site:
         _site[p] = Site(p)
     return _site[p]
+
+
+def connectors(cfg, made, site=None):
+    """The connector switch of a run: (on, why). On: no Claude session of the run gets the claude.ai connectors of
+    the account its login belongs to (the sandbox gives a Claude task ENABLE_CLAUDEAI_MCP_SERVERS=false). This
+    is the one place that decides it and the one place its reasons are worded: the line a run says at its start
+    and RUN/connectors.json are these words. It reads nothing: the caller gives what it holds.
+    cfg: the config of the run. made: not looked at in this version (a caller gives None).
+    site: for a run that is not made yet only: what the site file names for `models.no_connectors` (mkrun.py
+    writes it into a config that does not name the key, so for a made run it stands in cfg). The order:
+    1. The config names `no_connectors` (null names nothing): on, unless the value is false.
+       mkrun.py and the site reader refuse a value that is not true or false, so any other value is a config
+       changed by hand, and only `false` turns the switch off.
+    2. A run that is not made yet, on a site that names the key: the site's value.
+    3. Else off, and why is None: nothing chose anything. The run is the one of before the switch, and its
+       programs say nothing of it."""
+    named = cfg.get('no_connectors') if isinstance(cfg, dict) else None
+    if named is not None:
+        return named is not False, 'the config of the run says `no_connectors`: %s' % json.dumps(named)
+    if site is not None:
+        return site is not False, 'the site file says `models.no_connectors`: %s, and a run made here gets that in its config' % json.dumps(site)
+    return False, None
+
+
+def connectors_new(cfg=None):
+    """For a run that is made now on this site with the config cfg (pool/mkrun.py): (put, on, why). put:
+    the value mkrun.py writes into the config as `no_connectors`, None when it writes nothing (the config names
+    the key, or the site names none). on, why: connectors() for the run that will be made. A `no_connectors` that
+    is not true or false, in cfg or in a config it hands on (scene_cfg, graphic_cfg, at any depth), ends here in
+    one line, before anything is made."""
+    def held(c, where):
+        v = c.get('no_connectors')
+        if v is not None and not isinstance(v, bool):
+            _stop('the config key `%sno_connectors` must be true or false (found %r)' % (where, v))
+        for k, sub in c.items():
+            if k.endswith('_cfg') and isinstance(sub, dict):
+                held(sub, '%s%s.' % (where, k))
+
+    cfg = cfg if isinstance(cfg, dict) else {}
+    held(cfg, '')
+    has = site().no_connectors
+    return (has if cfg.get('no_connectors') is None else None,) + connectors(cfg, None, has)
+
+
+CONNECTORS = 'connectors.json'      # RUN/connectors.json: {"on", "why"}, what connectors() answered when the run started. Only in a run whose switch is on or whose config names the key (lib.say_connectors)
 
 
 def pinned(pool):

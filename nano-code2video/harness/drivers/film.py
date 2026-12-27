@@ -511,6 +511,7 @@ def stage_scenes(show):
             cfg.update(scene=str(RUN / 'scenes' / ('%d.md' % i)), shared=shared, scene_line=re.sub(r'\s+', ' ', first)[:240], fades=False)
             check_sound(cfg, name)
             lib.release.verify(run, cfg)
+            lib.hand_stamp(run, cfg, CFG)                   # the film's connector switch, where a key chose it, into the config of the scene (nothing otherwise). CFG: the film's own config, for a driver that did not start through lib.init
             write_json(run / 'config.json', cfg)
         else:
             check_sound(cfg, name)

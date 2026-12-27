@@ -588,6 +588,9 @@ def probe(pool, kind, model=None):
             env.pop('BOX_RO', None)
             # the probe is one short call (four minutes at most, a tool that only reads): its cache write at the lower price
             askmod.cache_env(dict(kind=kind, tools='Read', minutes=4, grace=0, cache_5m=True), env)
+            env.pop('C2V_NO_CONNECTORS', None)                  # the connector switch: a mark this process inherited is taken out, as the node agent takes it out (box.sh hands the name in by the mark only)
+            if kind == 'claude' and siteconf.connectors({}, None, SITE.no_connectors)[0]:      # the probe is a request of the pool, no task of a run: it follows the site in force, by the one function that decides the switch (on where the site names `models.no_connectors` true; nothing on a site that names nothing, or that names the key false). Nothing is read for it: SITE is held since this program started
+                env['C2V_NO_CONNECTORS'] = str(d / 'home')      # the mark names the session home this probe hands box.sh (the list `box` above): the request starts without the claude.ai connectors of the account, as a Claude task of a run made here does
             with open(d / 'log' / 'events.jsonl', 'w') as out, open(d / 'log' / 'stderr.txt', 'w') as err:
                 p = subprocess.run(['timeout', '-k', '10', '240'] + cmd, input=ask, text=True, stdout=out, stderr=err, env=env)
             text = (d / 'log' / 'events.jsonl').read_text(errors='replace')[-30000:]

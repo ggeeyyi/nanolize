@@ -219,6 +219,7 @@ def delivered(src):
 CREW = ('no_codex', 'authors', 'fable', 'gfx_model', 'hero_second', 'closure_seat', 'plan_readers', 'claude_effort', 'review_effort', 'claude_topup', 'topup',
         'claude_cache_5m', 'judge_inline', 'pool', 'home_reserve', 'idle_grace_s', 'min_shot_authors', 'farm_hold',
         'inject', 'test_cam', 'test_layer', 'farm_frames')
+CREW += ('no_connectors',)                          # the connector switch of the run that made the scene (siteconf.connectors): the run that continues it decides its own
 
 
 def config_for(src, extra=None):

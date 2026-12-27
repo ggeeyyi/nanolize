@@ -16,6 +16,10 @@ import kits
 import lib
 
 BLENDER = 'cd ~/work && OPENBLAS_NUM_THREADS=1 blender -b --factory-startup --disable-autoexec -t 8 --python-exit-code 1'
+# A save task builds the scene from its authors' code and renders nothing. With config `compose_save_no_device` it
+# says so, so that a device setup in that code (kit/cuda_setup.py: authors are told to call it once the scene exists)
+# is a note there and not the task's end. Without the key the command is the one above.
+SAVE = BLENDER.replace(' blender -b ', ' C2V_NO_RENDER=1 blender -b ')
 
 ROLES = {'LEAD', 'SOLO', 'TAKESOLO', 'BUILDER', 'LIGHT', 'DP', 'INTEG', 'R2', 'SURFACE', 'MOTION', 'SHOT', 'FIX', 'SIM', 'SOUND', 'SOUND_FOLLOW', 'REVISE',
          'OWNER'}                                   # the author of a package after the election (owner_stage.py) keeps the relations as round 2 does
@@ -103,10 +107,13 @@ class Scene:
         self.cfg, self.run = ns['CFG'], ns['RUN']
         self.on = self.cfg.get('compose', False)
         self.root = self.run / 'compose'
+        self.noted = set()
 
     def startup(self):
         if type(self.on) is not bool:
             raise ValueError('compose must be true or false')
+        if type(self.cfg.get('compose_save_no_device', False)) is not bool:
+            raise ValueError('compose_save_no_device must be true or false')
         if self.on:
             kit = self.ns['KITX']
             if not all((kit / f).is_file() for f in ('compose_warn.py', 'compose_geometry.py', 'compose_scan.py',
@@ -201,7 +208,7 @@ class Scene:
         dirs = {}
         for shot in shots:
             sid = shot['id']
-            cmd = BLENDER + ' -P out/build.py -P ~/kit/compose_scan.py -- --shot %s --no-shot > out/build.log 2>&1' % sid
+            cmd = (SAVE if self.cfg.get('compose_save_no_device', False) else BLENDER) + ' -P out/build.py -P ~/kit/compose_scan.py -- --shot %s --no-shot > out/build.log 2>&1' % sid
             dirs[sid] = self.ns['code_task']('compose_save_%s_%s' % (tag, sid), lib.files_of(self.ns['SET']), cmd,
                                              minutes=self.cfg['set_min'], ngpu=0, excl=True)
         return dirs
@@ -210,6 +217,10 @@ class Scene:
         if not evidence.admit(d):
             return None
         out = d / 'work/out'
+        note = lib.read_json(out / 'save_note.json', ...) if self.cfg.get('compose_save_no_device', False) and (out / 'save_note.json').exists() else {}
+        if note != {} and d.name not in self.noted:     # said once for a task; {}: no note, or no key (then it is not looked for); ...: no JSON
+            self.noted.add(d.name)
+            self.ns['log']('composition save', d.name, note.get('said') if isinstance(note, dict) else 'the note out/save_note.json is not a JSON object and is not used')
         rep = lib.read_json(out / 'preview/build_report.json') or {}
         report.publish(self.run, 'kit', d.name, report.warnings(rep, sid))
         return out / ('scene_%s.blend' % sid.lower())

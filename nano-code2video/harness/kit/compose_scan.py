@@ -438,6 +438,12 @@ def main(args):
             raise ValueError('no set for ' + sid)
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=str((out / ('scene_%s.blend' % sid.lower())).resolve()), compress=True)
+        # The scene's own code may have asked for a GPU device (kit/cuda_setup.py). This task renders nothing and says
+        # so in its command line: the request was a note there. It is kept beside the saved file.
+        asked = getattr(sys.modules.get('cuda_setup'), 'NOTES', None)
+        if asked:
+            (out / 'save_note.json').write_text(json.dumps(dict(device=list(asked), said='the build asked for a GPU device %d time(s) (%s); '
+                                                                 'this task renders nothing and went on without one' % (len(asked), asked[0]))))
         return
     sid, first, last, after, *before = args
     con = json.loads((out / 'contracts.json').read_text())
