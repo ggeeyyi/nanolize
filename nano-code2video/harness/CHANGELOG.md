@@ -7,6 +7,10 @@ settings, file formats and prompts.
 
 ## Unreleased
 
+### v0.2.1
+
+This candidate improves recovery of interrupted tasks and prevents workers from publishing the same frame concurrently. The suite is 642 tests. See the [release notes](docs/releases/v0.2.1.md) for changes and verification scope.
+
 ### v0.2.0
 
 This candidate adds local scheduling, motion checks and additional review rounds. See the [release notes](docs/releases/v0.2.0.md) and [known issues](#known-issues) before enabling experimental settings.

@@ -169,7 +169,7 @@ every picture has the same steps), which body is on that path, and which part of
 in these counts"). So a named
 thing whose readings all lie inside their limits reads "cannot be told: goes with the data's path, step by step"
 (`reads_inside`, `follows_path`) and is owed its places in the render itself (`needs`). A pass for the object and thus for the shot requires the separate render check
-(`proof_truth`, “The render against the data”). Leave that experimental check disabled in v0.2.0.
+(`proof_truth`, “The render against the data”). Leave that experimental check disabled in v0.2.1.
 On its own, this row can flag problems and leaves a correct shot without a verdict.
 
 What a run does with a shot this row leaves without a verdict (what the plain row's NO VERDICT has always done;
@@ -777,7 +777,7 @@ make a right film pass).
 
 ## The render against the data
 
-> **Experimental in v0.2.0.** Leave `proof_truth` unset. The harness accepts `"report"` and `"judge"`
+> **Experimental in v0.2.1.** Leave `proof_truth` unset. The harness accepts `"report"` and `"judge"`
 > without warning. The empty string disables the check and `null` acts like an omitted key.
 > Other values stop the scene at startup. See the [changelog](../CHANGELOG.md).
 

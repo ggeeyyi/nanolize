@@ -1,6 +1,6 @@
 # One machine, one model subscription: from an empty machine to a first film
 
-> **Experimental in v0.2.0.** Keep both model tools enabled. Leave `models` out of the run configuration
+> **Experimental in v0.2.1.** Keep both model tools enabled. Leave `models` out of the run configuration
 > and `models.mode` out of the site file. Single-tool mode is still under review.
 > See the [known limitations](LIMITATIONS.md#features-under-review) and [changelog](../CHANGELOG.md).
 

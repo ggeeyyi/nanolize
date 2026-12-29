@@ -207,7 +207,7 @@ so the whole check above is not made for it.
 
 **Other data and the film's numbers (`variant_derived`)**
 
-> **Experimental in v0.2.0.** Leave `variant_derived` unset. Only the JSON boolean `true` enables the
+> **Experimental in v0.2.1.** Leave `variant_derived` unset. Only the JSON boolean `true` enables the
 > behavior below. The harness accepts it without a warning and silently ignores other values, including
 > `"true"`, `1`, `"yes"` and `null`. See the [changelog](../CHANGELOG.md) and “The limit of one order” below.
 In a scene led by data the build derives two kinds of value from the data (`kit/channels.py`, `bind_shot`): the

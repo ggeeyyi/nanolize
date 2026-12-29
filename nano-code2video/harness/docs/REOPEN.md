@@ -146,7 +146,7 @@ The stage `5-reopen` runs after `5-fix` and before the finishes (`5b-look`) and 
    the kind of session that answered: in a run that starts no Codex session (`no_codex`) a seat called `codex`
    is a Claude session (`common/lib.py seat`), an added seat is a Claude seat, and two such seats are said as
    one model (claude), whatever the rows call them.
-   **Keep both tools enabled in v0.2.0.** Omit `models` and `models.mode`. The following describes the [experimental single-tool mode](ONEMODEL.md).
+   **Keep both tools enabled in v0.2.1.** Omit `models` and `models.mode`. The following describes the [experimental single-tool mode](ONEMODEL.md).
    **A run made of one tool by the models mode** (the config's own `models`: `"codex"` or `"claude"`, in a tree
    that has that mode; absent, null or `"both"`: a run of both, and every line here is as without the key) is
    read the same way (`one_tool`): every seat is a session of that tool, the words are "N seats of one model

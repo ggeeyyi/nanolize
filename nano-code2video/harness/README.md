@@ -59,7 +59,7 @@ Each run keeps its task journal, queues, stage records and outputs together on s
 
 ## Verification
 
-The full suite includes 642 tests. [Split the tests across CPU jobs](docs/QUICKSTART.md#3-run-the-cpu-checks) and check each log for `RESULT PASS`. See the [v0.2.0 release notes](docs/releases/v0.2.0.md) for coverage and known issues.
+The full suite includes 642 tests. [Split the tests across CPU jobs](docs/QUICKSTART.md#3-run-the-cpu-checks) and check each log for `RESULT PASS`. See the [v0.2.1 release notes](docs/releases/v0.2.1.md) for coverage and known issues.
 
 ## License
 

@@ -158,7 +158,7 @@ test and ends with the verdict, `RESULT PASS: ran N, passed N, failed 0, timed o
 for `RESULT PASS`. The results are kept in `ROOT/exp/v4ck/NAME-JOBID/`.
 
 Without a list the job takes every test of `tests/core/` and `tests/more/`, and **one job cannot finish them**.
-For v0.2.0, the suite is 642 tests. Split the test names across several jobs. The harness does not automate this step.
+For v0.2.1, the suite is 642 tests. Split the test names across several jobs. The harness does not automate this step.
 Each job requests 60 minutes and stops its loop after 3,300 seconds. A single test can take up to 900 seconds.
 If a job reaches its limit before a verdict, the last line starts with `RESULT FAIL: the run ended with rc 124`
 and lists how many tests finished.

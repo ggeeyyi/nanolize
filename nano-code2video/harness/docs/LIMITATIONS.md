@@ -2,7 +2,7 @@
 
 ## What "Research Preview" means
 
-Results can vary with identical settings, and photorealism is not guaranteed. Follow the [evaluation guidance](../README.md#evaluation) when comparing runs. See the [v0.2.0 release notes](releases/v0.2.0.md) for the current verification scope.
+Results can vary with identical settings, and photorealism is not guaranteed. Follow the [evaluation guidance](../README.md#evaluation) when comparing runs. See the [v0.2.1 release notes](releases/v0.2.1.md) for the current verification scope.
 
 ## Scope
 
@@ -78,7 +78,7 @@ The harness rejects `drivers/second.py` with `owner_rounds`, `redo.py --from 5-f
 
 - End-to-end verification with real sessions is pending for the exact public preview. Multi-scene tests on this layout use stand-in sessions. Treat example timings and costs as estimates.
 - The default 900-second timeout can interrupt `real_restart`, which passed with a 2,400-second limit.
-- The [v0.2.0 checklist](releases/v0.2.0.md#how-this-release-was-verified) distinguishes local checks from the full cluster suite and smoke test.
+- The [v0.2.1 checklist](releases/v0.2.1.md#verification-checklist) distinguishes local checks from the full cluster suite and smoke test.
 
 ## Not verified for one machine without a scheduler
 
