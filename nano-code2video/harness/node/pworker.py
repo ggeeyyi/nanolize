@@ -18,6 +18,7 @@ frames, and that is written to FARM/handles/. Nothing about extra frames is a fa
 
 Exit codes: 0 nothing left to do or time is up, 3 this GPU produced a rejected frame, 4 unexpected error."""
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -55,7 +56,14 @@ p.add_argument('--local', action='store_true', help='the worker of one local mac
 A = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 NODE, GPU, JOB = socket.gethostname(), os.environ.get('CUDA_VISIBLE_DEVICES', '?'), os.environ.get('SLURM_JOB_ID', '0')
-release.verify(A.farm.parent)
+# Verify exactly the configuration used for this worker. The scheduler's
+# handoff cache belongs to lib.start_mode().
+try:
+    run_cfg = json.loads((A.farm.parent / 'config.json').read_text())
+except (OSError, ValueError) as exc:
+    raise release.Mismatch('release mismatch for %s: %s' % (A.farm.parent, exc)) from exc
+release.verify(A.farm.parent, run_cfg)
+PERSIST = run_cfg.get('farm_persistent', True) is not False
 Q = Queue(A.farm, A.wid)
 Q.lease = A.deadline                               # it claims only a chunk that fits the time this node has left (farmfit.py)
 PLAN = json.loads((A.farm / 'plan.json').read_text())
@@ -152,22 +160,22 @@ def local_start():
         STATE['said'] = said.stop()
         STATE['try_s'] = time.time() - STATE.get('began', time.time())
 
-    def others():
+    def others(kept=True):
         """How many compute programs beside this one hold memory on the card of this worker. Asked right after a
         render of this process: its own program is then one of those `nvidia-smi` lists, so the others are the
         count less one. (A sandbox with its own process numbers sees every compute program of its card, each by a
         number that is not the sandbox's own for it, so it cannot pick out its own: measured.) None when
         `nvidia-smi` does not say, or lists nothing where this process must be.
-        Asked only after a render that keeps its session (`use_persistent_data`, every first render of a frame).
-        A second render (again()) has a session of its own; when it ends this process holds nothing on the card
-        and is not on the list, so the count less one would be one too low (measured in three jobs).
-        It is not asked then."""
+        Read only after the first render. With farm_persistent false that render releases its session,
+        like a retry, so the worker itself is no longer counted."""
         try:
             got = subprocess.run(machine.SMI_APPS, capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.SubprocessError):
             return None
         rows = [x.split(',')[0].strip() for x in got.stdout.splitlines() if x.strip()] if got.returncode == 0 else []
         mine = [u for u in rows if u == GPU] if GPU.startswith('GPU-') else rows
+        if not kept:
+            return len(mine) if got.returncode == 0 else None
         return len(mine) - 1 if mine else None
 
     def again(sc, f, keys):
@@ -185,7 +193,7 @@ def local_start():
         (`first_try`), or None: no second render. STATE['others'] is what others() said after the FIRST render of
         the frame, also when it was rendered twice: who else was on the card during a second render is not read
         (see others()), and the record of such a frame says which reading it holds (`others_at`)."""
-        STATE['others'] = n = others()
+        STATE['others'] = n = others(sc.render.use_persistent_data)
         limit, asked, got = float(sc.cycles.time_limit), int(sc.cycles.samples), machine.reached(STATE.get('said'))
         ground = (['measure'] if BUSY_THEN else []) + (['program'] if n else [])
         if SECONDS != 'stretched' or not ground or not got or got >= asked or limit <= 0 or STATE['try_s'] < limit:
@@ -296,6 +304,8 @@ def open_group(gi):
             STATE['preview'] = []
     STATE.update(camera=sc.camera, size=[r.resolution_x, r.resolution_y])
     STATE['group'] = gi
+    if not PERSIST:
+        r.use_persistent_data = False
     log('opened', g['sid'], 'in %.1fs' % (time.time() - t), 'devices', dev, 'samples', sc.cycles.samples,
         'res', r.resolution_x, r.resolution_y)
     return time.time() - t
@@ -318,8 +328,11 @@ def fault(s, size, group, f):
     return None
 
 
+PUBLISHING = object()                  # a live publisher owns this frame. Give the chunk back, without rejecting the picture
+
+
 def render_frame(fid, load_s, gi=None, extra=None):
-    """Render, check and publish one picture. Returns None, or why the picture was not accepted. gi: the group of the
+    """Render, check and publish one picture. Returns None, PUBLISHING, or why the picture was rejected. gi: the group of the
     chunk (an extra frame before frame 1 has an id below its group's thousand). extra: for an extra frame, a dict with
     `edge` (the step between the two frames at that end of the shot), `inner` (thumbnail of the frame next to this
     one, towards the shot) and `thumbs` (where this frame's thumbnail goes)."""
@@ -378,7 +391,23 @@ def render_frame(fid, load_s, gi=None, extra=None):
         record(rejected=bad, **rec)
         tmp.unlink(missing_ok=True)
         return bad
-    if Q.published(fid):                       # another worker was faster (a copy of a slow chunk)
+    # A slow chunk can have two workers. Lock one byte per frame, across the check and all
+    # replacements. Process exit releases the lock. A missing receipt lets the next worker retry.
+    with (A.farm / '.publish.lock').open('a') as lock:
+        try:
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, fid)
+        except BlockingIOError:
+            # The owner might be suspended. Never hold another GPU waiting for it,
+            # or write past it. A duplicate leaves the original claim alone.
+            tmp.unlink(missing_ok=True)
+            record(published=False, **rec)
+            log('another worker is publishing', fid)
+            return PUBLISHING
+        return publish_frame(sc, fid, gi, tmp, rec)
+
+
+def publish_frame(sc, fid, gi, tmp, rec):
+    if Q.published(fid):
         record(published=False, **rec)
         tmp.unlink(missing_ok=True)
         return None
@@ -396,9 +425,9 @@ def render_frame(fid, load_s, gi=None, extra=None):
     shutil.copyfile(tmp, out / f'.{fid:04d}.{A.wid}.png')
     os.replace(out / f'.{fid:04d}.{A.wid}.png', out / f'{fid:04d}.png')
     tmp.unlink(missing_ok=True)
-    rec.update(published=True, publish_at=time.time(), total_s=time.time() - t0 + load_s)
+    rec.update(published=True, publish_at=time.time(), total_s=time.time() - rec['begin'] + rec['load_s'])
     # `begin` lets the scheduler tell which frames were begun together (the quick ones come back first: farmprice.cohort)
-    keys = ('frame', 'shot', 'f', 'render_s', 'mean', 'std', 'size', 'sha256', 'blend_sha256', 'begin') + (('handle',) if extra is not None else ())
+    keys = ('frame', 'shot', 'f', 'render_s', 'mean', 'std', 'size', 'sha256', 'blend_sha256', 'begin') + (('handle',) if rec.get('handle') else ())
     if PLAN.get('time') and not LOOK:
         import camlike
         rec['camera_ev'] = camlike.camera_ev(sc)
@@ -482,6 +511,9 @@ def extra_frames(chunk, load_s):
         else:
             bad = render_frame(fid, load_s, gi, extra=dict(edge=edge[side], inner=thumb(f - side), thumbs=thumbs))
             load_s = 0.0
+            if bad is PUBLISHING:
+                Q.release(chunk)
+                return 'publishing'
         if bad:
             why = '%s at frame %d' % (bad, f)
             break
@@ -496,6 +528,8 @@ def main():
     if said:                                       # RUN/stamp.json is no stamp: the worker does not start, in one line
         print(said, file=sys.stderr, flush=True)
         return 78
+    if not PERSIST:
+        log('farm_persistent is false: a fresh render session for each frame')
     Q.requeue_own()
     idle_since = None
     while True:
@@ -531,7 +565,7 @@ def main():
                 Q.handle_note(chunk.group, sid=PLAN['groups'][chunk.group]['sid'], asked=int(PLAN['groups'][chunk.group].get('handle') or 0),
                               why='error: ' + repr(e)[:200])
                 how = 'done'
-            if how in ('elsewhere', 'time'):       # another farm's frames wait, or this node ends: leave
+            if how in ('elsewhere', 'time', 'publishing'):       # another farm's frames wait, or this node ends: leave
                 return 0
             continue
         per_frame = chunk.expect_s / max(1, len(chunk.frames))
@@ -546,6 +580,9 @@ def main():
                 log('not enough time left for frame', fid, ':', chunk.base, 'given back'); return 0
             bad = render_frame(fid, load_s, chunk.group)
             load_s = 0.0
+            if bad is PUBLISHING:
+                Q.release(chunk)
+                return 0
             if bad and ONE and short('', fid):      # the card ran out of memory: that is the reason, not the picture
                 Q.release(chunk)
                 return 3

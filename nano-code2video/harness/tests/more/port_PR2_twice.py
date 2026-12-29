@@ -32,6 +32,8 @@ B. A run made by `local`, the kill planted between hold.gone()'s line and requeu
       of the stop, with no time without a worker, and the line of the worker that took the claim back). The clock
       holds it to what was left, once. The delivery's `past` counts that going once (`times` 1), with the numbers
       of the longer line; a fourth going, not killed, is a going of its own (`times` 2, three lines with `spent`).
+   8. Kill the worker taking a claim back, before and after publication. Replay and repeated sweeps preserve
+      the successor in the queue or running, the result of a timeout and a replacement journal.
 C. What the added line of the join costs: the time of one hold.gone() on this disk, with a short and a long
    RUN/queued.jsonl (printed, not judged).
 
@@ -46,6 +48,7 @@ too, each in a new folder of the child's pool. The stamp is mkrun's where this t
 writes one, else siteconf.stamp() of the config mkrun wrote; the test writes no key into the config. Which of the
 two it is is ASSERTED by the helper (stamp_by: where this tree's mkrun.py names the stamp it writes, the test
 lays none); the line "B: the run of this child ..." says it."""
+import fcntl
 import json
 import os
 import statistics
@@ -401,6 +404,127 @@ assert len(word) == 1 and '4 time(s) a task came back with only the time it had 
     and 'three (%.0f s it had worked were not given back)' % three[0]['spent_s'] in word[0], word
 print('B7 ok: a task past its two returns, killed in the same way: two lines with `spent` are one going in the delivery (`times` 1, %.0f s worked; '
       'the two lines sum to %.0f s); a fourth going is a going of its own (`times` 2)' % (once, twice), flush=True)
+
+
+# 8. The taker itself dies. Probe the locks without blocking on our own writer.
+def interrupt_recovery(call, take, journal, after=False):
+    real = ag['requeue']
+
+    def killed(*a, **kw):
+        if after:
+            queued = real(*a, **kw)
+            assert queued
+        for path in (take, journal):
+            with path.open() as other:
+                try:
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                raise AssertionError('takeover released %s too early' % path)
+        raise Killed()
+
+    ag['requeue'] = killed
+    try:
+        call()
+    except Killed:
+        pass
+    else:
+        raise AssertionError('the takeover never reached requeue')
+    finally:
+        ag['requeue'] = real
+
+
+for state in ('todo', 'run', 'done', 'replaced', 'truncated'):
+    name = 'interrupted_' + state
+    base = 'g_%s.json' % name
+    todo = run / 'q/todo' / base
+    take = run / 'q/run' / ('.take.%s.%s' % (ME, base))
+    journal = run / 'tasks' / (name + '.json')
+    done = run / 'q/done' / (name + '.json')
+    before = hold.returns(run)['returns']
+    hand_out(name, 10)
+    claim(name)
+    interrupt_recovery(lambda: went(name, 100, 30), take, journal)
+    assert take.exists() and lib._queued(name) and not todo.exists() and not done.exists()
+    old = lib.read_json(take)
+    with ag['owned_claim'](dict(run=run, task=old, file=base + '@' + DEAD, claim_stat=take.stat())) as owned:
+        assert not owned, 'the old writer still owns the renamed claim'
+    lib.submit(name, Path(old['dir']), kind='cmd', cmd=old['cmd'])
+    assert not todo.exists(), 'replay replaced a pending takeover'
+    if state == 'done':
+        lib.finish_lost(name, time.time())
+        keep = done
+    elif state == 'replaced':
+        write(journal, dict(lib.read_json(journal), born=time.time()))
+        keep = journal
+    else:
+        write(run / 'q/agents' / (ME + '.json'), dict(t=time.time()))  # our own heartbeat must not strand an abandoned take
+        if state == 'run':                               # an old takeover by a node whose name contains dots
+            take = take.rename(take.with_name('.take.other.node.7.' + base))
+            hb = run / 'q/agents/other.node.7.json'
+            write(hb, dict(t=time.time()))
+            waiting = lines(name)
+            ag['orphans']()
+            assert take.exists() and not todo.exists() and lines(name) == waiting
+            hb.unlink()
+        interrupt_recovery(ag['orphans'], take, journal, after=True)
+        back = lib.read_json(todo)
+        assert take.exists() and (back['attempt'], back['returned']) == (1, 1), back
+        assert near(back['returned_s'], lines(name)[-1]['end'] - lines(name)[0]['end'], 1), back
+        assert hold.returns(run)['returns'] == before + 1, lines(name)
+        prior = take.stat()
+        if state == 'truncated':
+            todo.write_bytes(b'{"name":')
+            ag['orphans']()
+            back = lib.read_json(todo)
+            assert not take.exists() and back and (back['attempt'], back['returned']) == (1, 1), back
+            assert hold.returns(run)['returns'] == before + 1, lines(name)
+        keep = todo
+        if state == 'run':
+            successor = claim(name)
+            assert near(successor['deadline'], time.time() + 600) and successor['attempt'] == 1
+            keep = run / 'q/run' / (base + '@' + ME)
+        with ag['owned_claim'](dict(run=run, task=old, file=take.name, claim_stat=prior)) as owned:
+            assert not owned, 'a stale taker could still publish over the successor'
+    snapshot, identity, rows = keep.read_bytes(), keep.stat(), lines(name)
+    for _ in range(2):
+        fresh()
+        ag['orphans']()
+        assert not take.exists() and os.path.samestat(identity, keep.stat()) and keep.read_bytes() == snapshot
+        assert todo.exists() == (state in ('todo', 'truncated')) and done.exists() == (state == 'done') and lines(name) == rows
+    if state == 'replaced':
+        assert not lib._queued(name), 'a stale takeover still blocks replay'
+        lib.submit(name, Path(old['dir']), kind='cmd', cmd=old['cmd'])
+        assert lib.read_json(todo) == lib.read_json(journal)
+    P.leave(ag, name)
+    todo.unlink(missing_ok=True)
+print('B8 ok: interrupted takeovers survive replay and never charge or replace a successor on repeated sweeps', flush=True)
+
+# A corrupted dead claim must not strand replay or be discarded on a live node.
+for name, payload in [('empty', b''), ('partial', b'{"name":')]:
+    task = hand_out(name, 10)
+    base = 'g_%s.json' % name
+    todo = run / 'q/todo' / base
+    stale = run / 'q/run' / (base + '@' + DEAD if not payload else '.take.' + DEAD + '.' + base)
+    todo.rename(stale)
+    stale.write_bytes(payload)
+    now = time.time()
+    os.utime(stale, (now - 60, now - 60))
+    beat = run / 'q/agents' / (DEAD + '.json')
+    write(beat, dict(t=now))
+    ag['orphans']()
+    assert stale.exists() and lib._queued(name)
+    write(beat, dict(t=now - 60))
+    for _ in range(2):
+        ag['orphans']()
+    assert not stale.exists() and not lib._queued(name)
+    preserved, = (run / 'q').glob('.damaged.*.' + stale.name)
+    assert preserved.read_bytes() == payload
+    for _ in range(2):
+        lib.submit(name, Path(task['dir']), kind='cmd', cmd=task['cmd'])
+        assert lib.read_json(todo) == task
+    todo.unlink()
+print('B9 ok: a damaged dead claim is preserved and replay uses its journal', flush=True)
 
 # ---- C. what one hold.gone() costs on this disk
 for n in (10, 5000):

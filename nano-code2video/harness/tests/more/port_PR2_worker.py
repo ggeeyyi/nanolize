@@ -24,6 +24,10 @@ C. The same farm with `local.frame_seconds` "stretched" on a machine that is not
    limit of 1 s, the ground, the factor); the second had the limit times min(4, 1.1 x asked / reached), took that
    long and reached at least twice the samples: a render of its own, not the kept session's. The first render
    of the NEXT frame has the scene's limit of 1 s again. S1, whose frames reach their samples, is rendered once.
+   What every render was given (its limit, its samples, a kept session or one of its own) is read from Blender at
+   both ends of the render and compared exactly, with the pictures and their order; in B and D too. The seconds a
+   render took by the wall clock are the machine's: they are printed, with no upper bound. One first render is
+   held for 3.5 s by this test, and everything else must be as without that.
    For a frame rendered twice `others` is the reading after its FIRST render, and the record says so
    (`others_at: "first render"`); a frame rendered once has no such word. The worker does not ask who else is on
    the card when it holds no session there (after a second render): the stand-in notes every question.
@@ -74,6 +78,7 @@ stamps of E and of the four refused runs of F are hand-made ON PURPOSE and are t
 import hashlib
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -182,19 +187,38 @@ ROW = 'GPU-00000000-1111-2222-3333-000000000000, %d, 500'
 (tmp / 'bin' / 'nvidia-smi').write_text('#!/bin/sh\ncase "$*" in *query-compute-apps*)\n  cat %s >> %s\n  [ -f %s ] || exit 0\n  cat %s\n'
                                         '  [ "$(cat %s)" = 1 ] && echo "%s"\n  exit 0;; esac\n' % (HELD, ASKED, APPS, APPS, HELD, ROW % 4999))
 (tmp / 'bin' / 'nvidia-smi').chmod(0o755)
+# What Blender is given for a render is read from Blender itself, at both ends of every render it makes: a line of EDGES for each end, in the order they come.
+# PORT_PR2_HOLD names the picture whose first render HOOK holds for HOLD seconds: the pause of a busy machine, where this test wants it.
+EDGES, HOLD = tmp / 'edges.jsonl', 3.5
 HOOK = tmp / 'hook.py'
 HOOK.write_text('''
-import bpy
+import bpy, json, os, time
 from bpy.app.handlers import persistent
+
+
+def edge(at, scene):
+    row = [at, os.path.basename(scene.render.filepath), scene.frame_current, scene.cycles.time_limit, scene.cycles.samples, scene.render.use_persistent_data]
+    with open(%r, 'a') as out:
+        out.write(json.dumps([time.time(), row]) + '\\n')
+    return row[1]
+
+
+@persistent
+def begun(scene, *more):
+    if edge('pre', scene) == os.environ.get('PORT_PR2_HOLD'):
+        del os.environ['PORT_PR2_HOLD']                          # the second render of that frame is not held
+        time.sleep(%r)
 
 
 @persistent
 def noted(scene, *more):
+    edge('post', scene)
     open(%r, 'w').write('1\\n' if scene.render.use_persistent_data else '0\\n')
 
 
+bpy.app.handlers.render_pre.append(begun)
 bpy.app.handlers.render_post.append(noted)
-''' % str(HELD))
+''' % (str(EDGES), HOLD, str(HELD)))
 
 
 def on_card(n):
@@ -216,6 +240,7 @@ def asked():
 
 
 def work(farm, word=(), **env):
+    EDGES.unlink(missing_ok=True)
     env.setdefault('PATH', '%s:%s' % (tmp / 'bin', os.environ['PATH']))
     (farm / 'workers/w1.hb').touch()
     HELD.write_text('0\n')
@@ -229,6 +254,28 @@ def work(farm, word=(), **env):
     rows = [x for x in rows if x.get('kind') == 'frame' and x.get('published')]
     assert sorted(x['frame'] for x in rows) == [(gi + 1) * 1000 + f for gi in (0, 1) for f in range(1, N + 1)], rows
     return {sid: [x for x in rows if x['shot'] == sid] for sid in ('S1', 'S2')}, out
+
+
+def given(recs):
+    """The renders Blender made in the last work(), each from both its ends (EDGES), are exactly those the records tell of, in the order the frames were begun.
+    The first render of a frame has the scene's own limit, whatever the frame before it was given, and keeps its session (`farm_persistent` is not set here).
+    A second one has the longer limit and a session of its own, for a kept session goes on with the limit it was made with. How long a render took is not
+    asked: a wrong limit is refused of a render that took no time, and a pause of the process changes nothing here."""
+    want = []
+    rows = [json.loads(x) for x in EDGES.read_text().splitlines()]
+    for r in sorted(recs['S1'] + recs['S2'], key=lambda x: x['begin']):
+        limit, asks = dict(S1=(0.0, 4), S2=(1.0, MANY))[r['shot']]
+        tries = [(limit, True)]
+        if 'first_try' in r:
+            # The actual first render is contained in its receipt, which must
+            # end before the retry starts. This also catches a stale try_s.
+            pre, post, retry = (rows[len(want) + i][0] for i in range(3))
+            assert post - pre <= r['first_try']['try_s'] <= retry - r['begin'], r
+            longer = limit * min(4.0, 1.1 * asks / r['first_try']['samples_reached'])
+            tries.append((struct.unpack('f', struct.pack('f', longer))[0], False))        # Blender holds it in single precision
+        want += [[at, '%04d.w1.png' % r['frame'], r['frame'] % 1000, seconds, asks, kept] for seconds, kept in tries for at in ('pre', 'post')]
+    got = [row for _, row in rows]
+    assert got == want, 'Blender was given\n%s\nbut the records tell of\n%s' % ('\n'.join(map(str, got)), '\n'.join(map(str, want)))
 
 
 NEW = ('samples_reached', 'time_limit_s', 'card', 'try_s', 'others')
@@ -254,15 +301,17 @@ for r in recs['S2']:
     assert r['samples'] == MANY and type(r['samples']) is int and 0 < r['samples_reached'] < MANY and r['time_limit_s'] == 1.0, r
     assert r['render_s'] >= r['try_s'] >= r['time_limit_s'], 'a frame that its time limit ended took at least the limit: %s' % r
 assert 'Sample ' in out and 'Fra:' in out and 'rendered once more' not in out, 'the worker\'s log lost Blender\'s status lines'
+given(recs)
 print('B ok: S1 reached %s of 4 samples; S2 reached %s of %d in a limit of 1 s; no frame was rendered twice' % (
     [r['samples_reached'] for r in recs['S1']], [r['samples_reached'] for r in recs['S2']], MANY), flush=True)
 
 # ---- C. the card was not as it was measured: "stretched" renders once more
-def twice(name, free, programs, ground, others):
+def twice(name, free, programs, ground, others, hold=''):
     farm = farm_of(name, local=True)
     machine.write(farm.parent, P.facts(1, factor=1.0, mode='stretched', free=free))       # the facts of the machine are the row's subject: written by the test
     on_card(programs)
-    recs, out = work(farm)
+    recs, out = work(farm, PORT_PR2_HOLD=hold)
+    given(recs)                                 # the limit of every render, exactly; the seconds it took are the machine's and are printed below
     for r in recs['S1']:
         assert set(r) == fields | set(NEW) and (r['samples'], r['samples_reached'], r['others']) == (4, 4, others), 'a frame that reached its samples is rendered once: %s' % r
     assert not [r for r in recs['S1'] if 'others_at' in r], 'a frame rendered once has no word on which render its reading is of'
@@ -274,7 +323,7 @@ def twice(name, free, programs, ground, others):
         first = r['first_try']
         by = min(4.0, 1.1 * MANY / first['samples_reached'])
         assert set(first) == {'samples_reached', 'time_limit_s', 'try_s', 'others', 'ground', 'by', 'most'}, first
-        assert first['time_limit_s'] == 1.0 and 0 < first['samples_reached'] < MANY and 1.0 <= first['try_s'] < 3.0, 'the first render of every frame has the scene\'s own limit: %s' % first
+        assert first['time_limit_s'] == 1.0 and 0 < first['samples_reached'] < MANY and 1.0 <= first['try_s'], 'the first render of every frame has the scene\'s own limit: %s' % first
         assert first['ground'] == ground and first['others'] == others and first['most'] == 4.0 and abs(first['by'] - by) < 1e-9, first
         assert abs(r['time_limit_s'] - by) < 1e-9 and r['try_s'] >= r['time_limit_s'] and r['render_s'] >= first['try_s'] + r['try_s'], \
             'the second render had the longer limit and took it; the frame cost both renders: %s' % r
@@ -284,6 +333,11 @@ def twice(name, free, programs, ground, others):
     said = asked()
     assert len(said) == 2 * N and set(said) == {'1'}, 'the worker asks who else is on its card once a frame, after the render that keeps its session, ' \
                                                       'and never when it holds none: %s' % said
+    for r in recs['S2']:
+        if r['first_try']['try_s'] >= 3.0:
+            print('First attempt crossed the old 3 s wall threshold', r['frame'], r['first_try'], flush=True)
+    print('C observed (%s; first render held for %s s: %s), observed wall seconds: first renders %s, second renders %s' % (
+        name, HOLD, hold or 'none', [round(r['first_try']['try_s'], 2) for r in recs['S2']], [round(r['try_s'], 2) for r in recs['S2']]), flush=True)
     return recs, out
 
 
@@ -293,7 +347,9 @@ assert '1 other compute program is on it now' in out, out[-3000:]
 print('C ok: on a card measured free, with another compute program on it at the frame, every frame of S2 was rendered once more: first %s, then %s samples; `others` of a frame '
       'rendered twice is the reading after its first render (1) and says so; the worker did not ask when it held no session' % (
           [r['first_try']['samples_reached'] for r in recs['S2']], [r['samples_reached'] for r in recs['S2']]), flush=True)
-recs, out = twice('twice', False, None, ['measure'], None)
+recs, out = twice('twice', False, None, ['measure'], None, hold='2002.w1.png')
+assert [r['first_try']['try_s'] >= HOLD for r in recs['S2'] if r['frame'] == 2002] == [True], \
+    'the first render of frame 2002 was held for %s s and its record does not have them' % HOLD
 assert 'it was in use by another program while it was measured' in out, out[-3000:]
 print('C ok: on a card that was not free at the measure every frame of S2 was rendered once more: first %s, then %s samples, in %s s after %s s' % (
     [r['first_try']['samples_reached'] for r in recs['S2']], [r['samples_reached'] for r in recs['S2']],
@@ -304,6 +360,7 @@ farm = farm_of('kept', local=True)
 machine.write(farm.parent, P.facts(1, factor=1.0, mode='reference', free=False))
 on_card(1)
 recs, out = work(farm)
+given(recs)
 for r in recs['S1'] + recs['S2']:
     assert set(r) == fields | set(NEW) and r['others'] == 1, sorted(set(r) ^ fields)
 assert set(asked()) == {'1'}

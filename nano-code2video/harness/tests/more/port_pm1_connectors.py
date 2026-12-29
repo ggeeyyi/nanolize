@@ -83,6 +83,7 @@ W_MADE = 'the run is made as backend "%s", models "%s" and no key names `no_conn
 by_stamp = lambda made: W_MADE % (made['backend'], made['models'])      # noqa: E731
 FILE = siteconf.CONNECTORS
 assert FILE == 'connectors.json'
+assert siteconf.SWITCHES == ('models.no_connectors',), 'the site keys that are true or false and may be left out are not the one of the switch: %s' % (siteconf.SWITCHES,)
 
 # part 6's four whole scenes are started here and read at the end
 SCENES = [('w_both', dict(fable=True), None, False, None), ('w_local', dict(fable=True, backend='local'), LO('both'), True, by_stamp(LO('both'))),
@@ -182,6 +183,17 @@ for _n in ('stat', 'lstat', 'access', 'open', 'replace', 'rename', 'listdir'):
     _watch(os, _n)
 _watch(builtins, 'open')
 _watch(io, 'open')
+# Every file this process opens from here on is written down (an audit hook: it sees an open however it is called, also one that goes past the names of os,
+# builtins and io that the rows of this test replace); MINE: the test's own looks are not counted.
+AUDIT = []
+
+
+def _hook(event, args):
+    if event == 'open' and not MINE[0] and args and isinstance(args[0], (str, bytes, os.PathLike)):
+        AUDIT.append(os.fsdecode(args[0]))
+
+
+sys.addaudithook(_hook)
 
 
 def planted(fn, what, word):
@@ -204,6 +216,7 @@ class NoRead:
 
     def __enter__(self):
         self.real = [(os, n, getattr(os, n)) for n in self.NAMES] + [(builtins, 'open', builtins.open), (io, 'open', io.open)]
+        self.at = len(AUDIT)
 
         def no(*a, **kw):
             raise AssertionError('siteconf.connectors read something: %r' % (a,))
@@ -213,6 +226,7 @@ class NoRead:
     def __exit__(self, *exc):
         for mod, n, real in self.real:
             setattr(mod, n, real)
+        assert AUDIT[self.at:] == [], 'siteconf.connectors opened %s' % AUDIT[self.at:]
 
 
 TABLE = [(({}, {}), (False, None)), ((None, None), (False, None)), ((dict(frames=9, models='both'), {}), (False, None)),
@@ -229,12 +243,39 @@ HAND = ('false', 'no', 'off', 0, 0.0, 1, 'true', [], {})        # a config chang
 for v in HAND:
     for made in ({}, LO('both'), SL('claude')):
         TABLE.append(((dict(no_connectors=v), made), (True, W_CFG % json.dumps(v))))
-with NoRead():
-    for args, want in TABLE:
-        before = copy.deepcopy(args)
-        got = C(*args)
-        assert got == want and type(got[0]) is bool, (args, got, want)
-        assert args == before, 'siteconf.connectors changed what it was given: %s' % (args,)
+
+
+def table_row(fn):
+    with NoRead():
+        for args, want in TABLE:
+            before = copy.deepcopy(args)
+            got = fn(*args)
+            assert got == want and type(got[0]) is bool, 'siteconf.connectors%r answers %r, not %r' % (args, got, want)
+            assert args == before, 'siteconf.connectors changed what it was given: %s' % (args,)
+
+
+table_row(C)
+SRC_SITE = (tree / 'siteconf.py').read_text()
+NAMED = "    named = cfg.get('no_connectors') if isinstance(cfg, dict) else None\n"
+
+
+def function_with(old, new):
+    """(plant) siteconf.connectors with one line changed."""
+    assert SRC_SITE.count(old) == 1, old
+    ns = {'__file__': str(tree / 'siteconf.py'), '__name__': 'siteconf_planted'}
+    exec(compile(SRC_SITE.replace(old, new), str(tree / 'siteconf.py'), 'exec'), ns)
+    return ns['connectors']
+
+
+fn_plants = planted(lambda: table_row(function_with('    if site is not None:\n', '    if False:\n')), 'the function without the site\'s value', 'siteconf.connectors({}, {}, True) answers (False, None)')
+fn_plants += planted(lambda: table_row(function_with('        return named is not False, ', '        return bool(named), ')), 'a function that takes every false-like value as off',
+                     "siteconf.connectors({'no_connectors': 0}, {}) answers (False, ")
+fn_plants += planted(lambda: table_row(function_with('    if mode != (BACKENDS[0], MODES[0]):\n', '    if False:\n')), 'a function that does not look at the stamp',
+                     "siteconf.connectors({}, {'backend': 'local', 'models': 'both'}) answers (False, None)")
+fn_plants += planted(lambda: table_row(function_with(NAMED, "    __import__('_io').open(__file__, 'rb').close()\n" + NAMED)), 'a function that opens a file past the names of os, builtins and io',
+                     'siteconf.connectors opened')
+print('FUNCTION the table again, with every open of this process written down by an audit hook: siteconf.connectors opened no file. Plants seen at the table: %d (the function '
+      'without the site\'s value; one that takes every false-like value as off; one that does not look at the stamp; one that opens a file past the names the row replaces)' % fn_plants)
 print('FUNCTION siteconf.connectors(cfg, made, site=None): %d cases, nothing read, nothing changed. Off with no reason for a run that names nothing and has no stamp '
       '(or a stamp of slurm and both); on by the stamp in %d new modes; the key both ways in every mode; a site value under the config\'s; in a made run only '
       'the JSON false is off (%d hand-made values are on)' % (len(TABLE), len(NEW_MODES), len(HAND)))
@@ -436,6 +477,14 @@ def mk(name, cfg, made=None):
     return r
 
 
+# Of the last start: [the opens of the run's config.json, the opens of any connectors.json, for each question to the one function how often the run's config.json
+# had been opened by then]. A start opens its run's config.json once, by the check of the install, as before the key, and the switch is decided from that read.
+# A run of ONE model tool says at the end of its start which config keys do not act in it (lib.say_mode); that is the first question to the config, and the
+# first question reads the file into an object of lib's own (lib.cfg): such a start opens it twice, the second time after the decision.
+AT_START = []
+opens_of_start = lambda made: 1 if not made or made['models'] == 'both' else 2      # noqa: E731
+
+
 def start(r):
     """A new process starts on the run, as a scheduler does: lib.init. Returns the lines it said about the switch."""
     lib.C.CFG = None
@@ -445,7 +494,17 @@ def start(r):
     lib._MADE.clear()
     lib._SWITCH.clear()
     del LOG[:]
-    lib.init(r)
+    at, asked, real = len(AUDIT), [], siteconf.connectors
+
+    def counted(*a, **kw):
+        asked.append(sum(p == str(r / 'config.json') for p in AUDIT[at:]))
+        return real(*a, **kw)
+    siteconf.connectors = counted
+    try:
+        lib.init(r)
+    finally:
+        siteconf.connectors = real
+    AT_START[:] = [[p for p in AUDIT[at:] if p == str(r / 'config.json')], [p for p in AUDIT[at:] if os.path.basename(p) == FILE], asked]
     return [ln for ln in LOG if 'onnector' in ln]
 
 
@@ -480,8 +539,12 @@ def held(tag, cfg, made, on, why, kinds):
     r = mk(tag, cfg, made)
     said = start(r)
     assert lib.connectors() == (on, why), (tag, lib.connectors())
+    assert AT_START[2] == [1], 'the start of %s asked the one function %d time(s), its config.json opened %s time(s) by then: the switch is decided once in a start, from the one read ' \
+        'of the config that the check of the install made' % (tag, len(AT_START[2]), AT_START[2])
+    assert len(AT_START[0]) == opens_of_start(made), 'the start of %s (stamp %s) opened its config.json %d times, not %d' % (tag, made, len(AT_START[0]), opens_of_start(made))
     if why is None:
         assert said == [] and not exists(r / FILE) and not [x for x in SEEN if x[1].startswith(str(r) + os.sep)], (tag, said, SEEN[-3:])
+        assert AT_START[1] == [], 'the start of %s, a run whose switch nothing chose, opened a connectors.json: %s' % (tag, AT_START[1])
     else:
         assert said == ['the connector switch (`no_connectors`) is %s: %s' % ('on' if on else 'off', why)], (tag, said)
         assert (r / FILE).read_text() == json.dumps(dict(on=on, why=why), indent=1, ensure_ascii=False), (tag, (r / FILE).read_text())
@@ -527,10 +590,13 @@ try:
     for x in (siteconf._made, lib._MADE, lib._SWITCH):
         x.clear()
     lib.C.RUN = r
+    at = len(AUDIT)
     lib.release.verify(r)
     lib.start_mode()
     assert lib._SWITCH == {str(r): (True, by_stamp(LO('both')))} and lib.C.CFG is None, 'the start decided from a config of its own reading'
     assert not [p for p in opened if p.endswith('config.json')], 'the start read a config.json for the switch: %s' % opened
+    assert [p for p in AUDIT[at:] if p.endswith('config.json')] == [str(r / 'config.json')], \
+        'the check of the install and the deciding of the switch opened a config.json other than once, the check\'s own: %s' % [p for p in AUDIT[at:] if p.endswith('config.json')]
     write(r / 'config.json', dict(frames=9, no_connectors=False))      # the folder changes under a living process: its answer stands
     assert lib.connectors() == (True, by_stamp(LO('both')))
 finally:
@@ -577,6 +643,48 @@ try:
     n_plants += planted(lambda: held('p_say', dict(frames=9), LO('both'), True, by_stamp(LO('both')), KINDS['both']), 'lib.init without say_connectors', "'p_say', []")
 finally:
     lib.say_connectors = real_say
+kept_at = n_plants
+lib.connectors = lambda *a, **kw: (False, None) if sys._getframe(1).f_code.co_name == 'stamp_checks' else real_conn(*a, **kw)
+try:                                                  # lib.init without its deciding line: a run without a stamp is taken as off; a run with a stamp decides late, by a read of its own
+    n_plants += planted(lambda: held('p_init', dict(frames=9, no_connectors=True), None, True, W_CFG % 'true', KINDS['both']), 'the start without its deciding line, a run without a stamp', "'p_init', (False, None)")
+    n_plants += planted(lambda: held('p_init_s', dict(frames=9), LO('both'), True, by_stamp(LO('both')), KINDS['both']), 'the start without its deciding line, a run with a stamp',
+                        'the start of p_init_s asked the one function 1 time(s), its config.json opened [2] time(s) by then')
+finally:
+    lib.connectors = real_conn
+real_verify = lib.release.verify
+
+
+def forgets(run, *a, **kw):
+    out = real_verify(run, *a, **kw)
+    lib.release.READ[:] = None, None
+    return out
+
+
+lib.release.verify = forgets
+try:
+    n_plants += planted(lambda: held('p_read', dict(frames=9, no_connectors=True), None, True, W_CFG % 'true', KINDS['both']), 'a check of the install that does not keep the config it read',
+                        'the start of p_read asked the one function 1 time(s), its config.json opened [2] time(s) by then')
+finally:
+    lib.release.verify = real_verify
+
+
+def looks():
+    try:
+        __import__('_io').open(str(lib.C.RUN / FILE)).close()
+    except OSError:
+        pass
+    return real_say()
+
+
+lib.say_connectors = looks
+try:
+    n_plants += planted(lambda: held('p_look', dict(frames=9), None, False, None, KINDS['both']), 'a start that opens the connectors.json of a run whose switch nothing chose, past the names the test replaces',
+                        'the start of p_look, a run whose switch nothing chose, opened a connectors.json')
+finally:
+    lib.say_connectors = real_say
+print('COUNTED by the audit hook, in every start of the rows above: the run\'s config.json is opened once, by the check of the install (twice in a run of one model tool, whose start '
+      'asks its config at its end), and the one function is asked once, when that file had been opened once; a run whose switch nothing chose opens no connectors.json. Plants seen at '
+      'these rows: %d (the start without its deciding line, with and without a stamp; a check of the install that does not keep the config it read; a start that opens the file)' % (n_plants - kept_at))
 print('KEPT the start decides from the config the check of the install has just read (no config.json read for it, no site file asked) and keeps the answer; a restart '
       'that decides the same leaves connectors.json (same inode and time), another decision replaces it by a rename; a task handed out keeps its field and its question. '
       'The line, the file and lib.connectors() carry the words of siteconf.connectors and no others (another function in its place: its words everywhere). Plants seen: %d' % n_plants)
@@ -737,6 +845,54 @@ for i, theirs in enumerate((True, False)):
     (root / ('on_scene%d' % i)).mkdir()
     lib.hand_stamp(root / ('on_scene%d' % i), scene_cfg)
     assert scene_cfg == dict(frames=9, scene='x', no_connectors=theirs), scene_cfg
+# A film WITHOUT a stamp, started by lib.init, makes a scene: lib.hand_stamp opens nothing (the audit hook), names no connectors.json and makes nothing at the scene's place;
+# also when it is handed no scene config at all, under a film whose key is a value written by hand, and under a film whose key is null. (A film WITH a stamp writes
+# the scene's stamp.json there: the rows above, and the two at the end of this part.)
+n_small = [0]
+
+
+def hand_row(tag, scene_cfg, want):
+    assert not exists(RUNS[tag] / 'stamp.json'), tag
+    start(RUNS[tag])
+    n_small[0] += 1
+    scene = root / ('scene_of_%s_%d' % (tag, n_small[0]))
+    got = None if scene_cfg is None else dict(scene_cfg)
+    at, seen = len(AUDIT), len(SEEN)
+    lib.hand_stamp(scene, got)
+    assert got == want and (got is None or list(got) == list(want)), 'the film %s hands %r to a scene whose config was %r' % (tag, got, scene_cfg)
+    assert AUDIT[at:] == [] and SEEN[seen:] == [] and not exists(scene), 'lib.hand_stamp of the film %s, which has no stamp, opened %s, named %s, or made the scene\'s folder' % (tag, AUDIT[at:], SEEN[seen:])
+    return 1
+
+
+SMALL = [('d_plain', None, None), ('e_true', None, None), ('d_null', {}, {}), ('d_null', dict(frames=9, no_connectors=True), dict(frames=9, no_connectors=True)),
+         ('h0', dict(frames=9), dict(frames=9, no_connectors=True)), ('h0', None, None), ('e_true', dict(frames=9), dict(frames=9, no_connectors=True))]
+assert sum(hand_row(*row) for row in SMALL) == len(SMALL) and lib.read_json(RUNS['h0'] / 'config.json')['no_connectors'] == HAND[0] and lib.read_json(RUNS['d_null'] / 'config.json')['no_connectors'] is None
+real_hand = lib.hand_stamp
+lib.connectors = lambda *a, **kw: (False, None) if sys._getframe(1).f_code.co_name == 'hand_stamp' else real_conn(*a, **kw)
+try:
+    small_plants = planted(lambda: hand_row('h0', dict(frames=9), dict(frames=9, no_connectors=True)), 'a film that does not hand its switch on (its key a value written by hand)', 'the film h0 hands')
+    lib.connectors = lambda *a, **kw: (True, 'PLANT') if sys._getframe(1).f_code.co_name == 'hand_stamp' else real_conn(*a, **kw)
+    small_plants += planted(lambda: hand_row('d_null', {}, {}), 'a film whose key is null hands a state on', 'the film d_null hands')
+finally:
+    lib.connectors = real_conn
+lib.hand_stamp = lambda *a, **kw: (__import__('_io').open(os.devnull, 'rb').close(), real_hand(*a, **kw))[1]
+try:
+    small_plants += planted(lambda: hand_row('d_plain', None, None), 'a lib.hand_stamp that opens a file past the names the test replaces', 'lib.hand_stamp of the film d_plain, which has no stamp, opened')
+finally:
+    lib.hand_stamp = real_hand
+for tag in ('fl', 'fc'):                              # a film WITH a stamp and no scene config in hand: the scene gets the film's stamp and nothing else, and nothing fails
+    start(RUNS[tag])
+    scene = root / (tag + '_scene_none')
+    scene.mkdir()
+    lib.hand_stamp(scene, None)
+    assert sorted(p.name for p in scene.iterdir()) == ['stamp.json'] and lib.read_json(scene / 'stamp.json') == lib.read_json(RUNS[tag] / 'stamp.json'), \
+        'the film %s, which has a stamp, handed no scene config: the scene\'s place holds %s' % (tag, sorted(p.name for p in scene.iterdir()))
+n_plants += fn_plants + small_plants
+assert start(film) == []                              # (the film of the rows above is this process's run again)
+print('SMALL lib.hand_stamp under a film without a stamp, %d rows: no scene config in hand (a film whose switch nothing chose, one whose key says true, one whose key is a value written by '
+      'hand): nothing is written and nothing fails; a film whose key is null writes nothing, also into a scene config that names the key from another hand; a film whose key is %s '
+      'writes true. In each nothing is opened (audit hook), no connectors.json is named, nothing is made at the scene\'s place. A film with a stamp and no scene config in hand (2 '
+      'rows) leaves the scene its stamp.json and nothing else. Plants seen: %d' % (len(SMALL), json.dumps(HAND[0]), small_plants))
 # a continued scene does not take the switch of the run that made the old scene: the run that continues it decides its own
 import adopt  # noqa: E402
 for i, v in enumerate((True, False, None)):
@@ -747,6 +903,67 @@ for i, v in enumerate((True, False, None)):
     assert 'no_connectors' not in taken and 'no_connectors' in dropped and taken.get('frames') == 9, (taken, dropped)
 write(old_scene / 'config.json', dict(frames=9, fps=24))
 assert 'no_connectors' not in adopt.config_for(old_scene)[1], 'a scene without the key: nothing is said of it'
+# The same by the COMMAND a person runs (drivers/adopt.py --config DELIVERED [JSON]: the config that is handed to mkrun.py), in a process of its own. The key of the
+# run that made the scene is not taken over, whatever it says, and is named on stderr among what stayed behind; the new run's own JSON stands; and the run that
+# continues the scene decides its own, as any run made now on the site it is made on
+ADOPT_PY = str(c2vtree.find('adopt.py', tree))
+PLANT_ADOPT = ('import sys\nsys.argv = sys.argv[1:]\nsrc = open(sys.argv[0]).read()\nold = "CREW += (\'no_connectors\',)"\nassert src.count(old) == 1\n'
+               'exec(compile(src.replace(old, "pass"), sys.argv[0], "exec"), {"__file__": sys.argv[0], "__name__": "__main__"})\n')
+BEHIND = 'not taken over from the delivered config: '
+NOKEY = 'absent'
+
+
+def continued(tag, old_cfg, own=None, plant=False):
+    """What drivers/adopt.py prints for a run that continues a delivered scene whose config is old_cfg (own: the JSON of the new run, laid on top):
+    (the config, the keys it names as not taken over)."""
+    old = root / ('delivered_' + tag)
+    old.mkdir()
+    write(old / 'config.json', old_cfg)
+    p = subprocess.run([py, '-B'] + (['-c', PLANT_ADOPT] if plant else []) + [ADOPT_PY, '--config', str(old)] + ([] if own is None else [json.dumps(own)]),
+                       capture_output=True, text=True, env=SITES['plain'], timeout=120)
+    assert p.returncode == 0, (tag, p.stderr[-1500:])
+    behind = [ln[len(BEHIND):].split(', ') for ln in p.stderr.splitlines() if ln.startswith(BEHIND)]
+    assert len(behind) <= 1, p.stderr[-600:]
+    got = json.loads(p.stdout.strip().splitlines()[-1])
+    assert got.get('adopt') == str(old.resolve()) and got.get('frames') == 9, 'the config of a run that continues the scene %s: %s' % (tag, got)
+    return got, behind[0] if behind else []
+
+
+# (the delivered scene's config; the new run's own JSON; `no_connectors` in the config of the run that continues it; whether the key is named as not taken over)
+CONTINUED = [('c_true', dict(frames=9, no_connectors=True), None, NOKEY, True), ('c_false', dict(frames=9, no_connectors=False), None, NOKEY, True),
+             ('c_null', dict(frames=9, no_connectors=None), None, NOKEY, True), ('c_none', dict(frames=9), None, NOKEY, False),
+             ('c_own_t', dict(frames=9, no_connectors=False), T, True, True), ('c_own_f', dict(frames=9, no_connectors=True), F, False, True),
+             ('c_own', dict(frames=9), T, True, False)]
+# a run made now from such a config, on each site: (what mkrun.py writes, on, why). NOKEY: as a config that names nothing (the rows of NEW above: on a site of the
+# backend local, and on a site of one model tool, such a run is on by its stamp)
+ADOPT_SITES = ('plain', 'on', 'off', 'local', 'codex')
+MADE_NOW = {NOKEY: dict(plain=(None, False, None), on=(True, True, W_SITE % 'true'), off=(False, False, W_SITE % 'false'), local=(None, True, by_stamp(LO('both'))),
+                        codex=(None, True, by_stamp(SL('codex')))),
+            True: dict.fromkeys(ADOPT_SITES, (None, True, W_CFG % 'true')), False: dict.fromkeys(ADOPT_SITES, (None, False, W_CFG % 'false'))}
+
+
+def continued_row(tag, old_cfg, own, key, left, plant=False):
+    """One delivered scene: what the run that continues it has under the key, what is named as left behind, and how a run made from that config is decided on each site."""
+    got, behind = continued(tag, old_cfg, own, plant)
+    has = got.get('no_connectors', NOKEY)
+    assert has == key and type(has) is type(key), 'the run that continues the scene %s (its config: %s; the new run\'s own: %s) has `no_connectors` %r in its config, not %r' \
+        % (tag, json.dumps(old_cfg), json.dumps(own), has, key)
+    assert behind == (['no_connectors'] if left else []), 'the scene %s (its config: %s): named as not taken over: %s' % (tag, json.dumps(old_cfg), behind)
+    assert sorted(MADE_NOW[key]) == sorted(ADOPT_SITES)
+    for site, want in sorted(MADE_NOW[key].items()):
+        made = new(site, got)
+        assert made == [want], 'the run that continues the scene %s, made now on the site %s, is decided %s, not %s' % (tag, site, made, want)
+    return 1
+
+
+assert sum(continued_row(*row) for row in CONTINUED) == len(CONTINUED)
+adopt_plants = planted(lambda: continued_row('p_adopt', dict(frames=9, no_connectors=True), None, NOKEY, True, plant=True),
+                       'drivers/adopt.py without its line: the run that continues a scene takes the key of the run that made it over', 'has `no_connectors` True in its config')
+n_plants += adopt_plants
+print('ADOPT drivers/adopt.py --config, the command, %d delivered scenes: the key of the run that made the scene (true, false, null) is not in the config of the run that continues '
+      'it and is named on stderr as not taken over; of a scene without the key nothing is said; the new run\'s own JSON stands. A run made now from that config on the sites %s '
+      'is decided as any run made there (siteconf.connectors_new: off and unsaid on plain, the site\'s value on on and off, on by the stamp on local and codex). Plant seen: %d'
+      % (len(CONTINUED), ', '.join(ADOPT_SITES), adopt_plants))
 print('FILM a film whose switch a key or its stamp chose writes its state into the config of each scene it makes (on by the stamp, on or off by the key; with slurm '
       'and both too), and the scene says it at its own start and writes its own connectors.json; a film whose switch nothing chose writes nothing into the scene\'s '
       'config and looks for nothing. A scene_cfg that names the other value than its film\'s state (%d films: on by the stamp, on and off by the key) gets the '
@@ -1634,6 +1851,19 @@ for tag, ag, what in (('p_pop', no_pop, 'the inherited mark reaches a task'), ('
     start(r)
     tasks(tag)
     n_plants += planted(lambda: node_row(r, ag), what, 'got switch=[')
+def any_task(s):
+    """(plant) the node agent's text with the line that asks the task's own kind and field replaced: every task gets the mark."""
+    old = "    if task['kind'] == 'claude' and task.get('no_connectors'):"
+    assert s.count(old) == 1, 'node/agent.py asks the kind and the field of the task in one line'
+    return s.replace(old, "    if task.get('no_connectors') or True:")
+
+
+r = mk('p_any', dict(frames=9), LO('both'))
+start(r)
+tasks('p_any')
+node_any = planted(lambda: node_row(r, agent_head(any_task)), 'a node agent that sets the mark for every task', 'of the run p_any got switch=[/')
+n_plants += node_any
+print('NODE one plant more, seen: %d (a node agent that sets the mark for every task: a Codex task or a code task of a run whose switch is on gets a mark)' % node_any)
 r = mk('p_other2', dict(frames=9), LO('both'))        # the last plant again, held by the run through the box alone (the comparison of the two strings left out)
 start(r)
 tasks('p_other2')
@@ -1715,7 +1945,7 @@ def box_row(name, script, w, base, what, env, home='home', on=False):
     assert got == want, '%s, %s: the command line is not the reference\'s%s: %s' % (name, what, ' with the name handed in as false' if on else '', [x for x in got if x not in base][:6])
 
 
-n_box, n_args = 0, {}
+n_box, n_args, box_at = 0, {}, n_plants
 for form, (said, assets), name in [(k, f, nm) for k, f in enumerate(FORMS) for nm in ('node/box.sh', 'node/box2.sh')]:
     ASSETS[0] = assets
     text = (tree / name).read_text()
@@ -1748,6 +1978,7 @@ for form, (said, assets), name in [(k, f, nm) for k, f in enumerate(FORMS) for n
     n_plants += planted(lambda: box_row(name, old, w, base, 'the name true', {NAME: 'true'}), 'the line that read the caller\'s own variable', 'the name true: the command line is not the reference\'s')
     n_plants += planted(lambda: box_row(name, plain, w, base, 'the mark 1', {MARK: '1'}), 'a mark that names no session', 'the mark 1: the command line is not the reference\'s')
     n_plants += planted(lambda: box_row(name, before, w, base, 'the mark as given', {MARK: '@W@/home'}, on=True), 'the script without the line', 'with the name handed in as false')
+assert n_box == 4 * (len(OFF) + len(ON)) and n_plants - box_at == 12, 'the rows of the sandbox did not all run: %d of %d rows, %d of 12 plants' % (n_box, 4 * (len(OFF) + len(ON)), n_plants - box_at)
 assert n_args['node/box.sh', 0] == n_args['node/box.sh', 1] + 3 and n_args['node/box2.sh', 0] == n_args['node/box2.sh', 1], 'the two forms: node/box.sh shows a library that is there with three arguments: %s' % n_args
 BESIDE = (tree / '..' / '..' / 'assets').is_dir()
 print('BOX node/box.sh and node/box2.sh, the site\'s stand-in bubblewrap, in two forms (BOX_ASSETS names a library that is there: %d and %d arguments; it names a place '
@@ -1971,6 +2202,8 @@ elif plant == 'other':                               # (plant) the probe writes 
     src = src.replace(SET, "                env['C2V_NO_CONNECTORS'] = str(d / 'work')" + ' ' * 6 + '#')
 elif plant == 'always':                              # (plant) the probe sets the mark for every Claude probe, whatever the site says
     src = src.replace(IF, "            if kind == 'claude':")
+elif plant == 'any':                                 # (plant) the probe sets the mark for a probe of any kind
+    src = src.replace(IF, "            if True:")
 elif plant == 'asked':                               # (plant, a tree with the part for a site of one model tool) the probe of the other tool is asked all the same
     assert src.count(GATE) == 1
     src = src.replace(GATE, "    if False:")
@@ -2246,6 +2479,22 @@ def probe_box(site, plant, on=True):
 probe_box('on', '')
 n_plants += planted(lambda: probe_box('on', 'no_set'), 'the probe without the line that sets the mark, through the real box', 'the name is not handed in')
 n_plants += planted(lambda: probe_box('on', 'other'), 'a probe that writes another string than the home it hands box.sh, through the real box', 'the name is not handed in')
+probe_box('off', '', on=False)
+probe_box('plain', '', on=False)
+probe_more = planted(lambda: probe_box('off', 'always', on=False), 'a probe that sets the mark for every Claude probe, on a site that names the key false, through the real box', 'the hold\'s Claude probe on the site off (always): the site decides off')
+probe_more += planted(lambda: probe_box('plain', 'always', on=False), 'the same, on a site that names nothing', 'the hold\'s Claude probe on the site plain (always): the site decides off')
+
+
+def probe_codex(site, plant):
+    assert probe_argv('codex', {}, site=site, plant=plant) == probe_argv('codex', {}, script=REF, ref=w / 'ref', site=site), \
+        'the hold\'s Codex probe on the site %s (%s): its bubblewrap command line is not the reference\'s' % (site, plant or 'as it is')
+
+
+probe_codex('on', '')
+probe_more += planted(lambda: probe_codex('on', 'any'), 'a probe that sets the mark for a probe of any kind, through the real box', 'the hold\'s Codex probe on the site on (any)')
+n_plants += probe_more
+print('PROBE three plants more, through the real box, seen: %d (a probe that sets the mark for every Claude probe, on the site that names the key false and on the site that names '
+      'nothing; a probe that sets the mark for a probe of any kind, by the Codex probe on the site that names the key true)' % probe_more)
 n_join = 0
 if JOIN:                                              # the plants on the sites of one model tool
     probe_box('claude', '')

@@ -217,6 +217,24 @@ assert not dead.exists()
 (run / 'q/todo/g_went.json').unlink()
 print('2 ok: a task of a worker that went is taken back as on the reference (%d calls on %d names)' % (sum(kept['orphans'].values()), len(kept['orphans'])), flush=True)
 
+# The taker went after moving a claim. A truncated todo cannot replace the
+# readable takeover. The repaired cluster task keeps its original clock.
+task, mine = held('taken')
+for key, r in list(ag['running'].items()):
+    ag['free'](key, r)
+take = mine.rename(run / 'q/run/.take.other.node.g_taken.json')
+os.utime(take, (now - 150, now - 150))
+todo = run / 'q/todo/g_taken.json'
+todo.write_bytes(b'{')
+seen = Counter()
+ag['orphans']()
+identity = todo.stat()
+ag['orphans']()
+assert not take.exists() and os.path.samestat(identity, todo.stat())
+same_as_reference('taken', task, 'interrupted cluster takeover')
+seen = None
+todo.unlink()
+
 task, mine = held('stop')
 seen = Counter()
 P.stops(ag)

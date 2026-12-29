@@ -13,7 +13,7 @@ what a node gets: the task, the text, the files, the home and the command line.
 
 1. No key and no stamp: byte for byte what the tree did before the modes. The digest of all of it over four
    configs (plain, `no_codex`, `authors`, judges that open their files) is the constant REFERENCE: it was printed
-   by this same file on the tree before the modes (v0.1.0), where the file makes the sessions, prints the digest
+   by this same file on the tree before the modes (upstream main ea6433f3), where the file makes the sessions, prints the digest
    and checks nothing else. An explicit `both` (the config key; a stamp of another backend) changes nothing.
 2. `claude`: the path of `no_codex`. The same sessions as `no_codex: true` gives, and besides them only what a
    run of one tool says: the sentence in the hero's text, `tool` on a row, one line in the log.
@@ -51,7 +51,7 @@ import homes
 import records
 import siteconf
 
-REFERENCE = '9a54b476db3277931ec02bbbd394b4bdb834a4dd58314d8755376d8cdd5833b3'      # the digest of part 1 on v0.1.0
+REFERENCE = '9c8d1329a62303cec497a39283826a32ac2ef30f42ce774016e489757392621d'      # the digest of part 1 on upstream main ea6433f3
 SOURCE = dict(seat='130fa16f8c7c928f6887a54c38523a87ca37267b253542785a34b8256e803324',      # the text of lib.seat and lib.codex_off on v0.1.0 (block)
               codex_off='a8afd904a363fa65364a358a0178526a7738ef86bf562d95e2e5c54623e6fb25')
 # the calls of part 5 on v0.1.0, as this file printed them there: outside the tree's own files by the name of the call ...

@@ -11,6 +11,22 @@
 # of the selection that is no test, and a run of no test at all, are failures: a green line means that what was asked
 # for was checked. How a single test runs is as it was. CK_LIMIT: the seconds one test may take (900; the test of
 # this file, tests/more/ck_verdict.py, asks for less).
+# NumPy and codecs such as x264 can both request huge pages for short-lived
+# buffers. Under memory pressure the kernel can spend most of the test
+# compacting memory. Apply the Linux policy only to this sandbox's process
+# tree. It survives exec, so the second entry sees THP_enabled: 0.
+export NUMPY_MADVISE_HUGEPAGE=${NUMPY_MADVISE_HUGEPAGE:-0}
+if [[ $NUMPY_MADVISE_HUGEPAGE == 0 && -r /proc/self/status ]] &&
+   grep -Eq '^THP_enabled:[[:space:]]+1$' /proc/self/status; then
+  exec "$HOME/blender/4.5/python/bin/python3.11" -c '
+import ctypes, os, sys
+set_thp_disable, get_thp_disable = 41, 42  # Linux <linux/prctl.h>
+prctl = ctypes.CDLL(None, use_errno=True).prctl
+if prctl(set_thp_disable, 1, 0, 0, 0) != 0 or prctl(get_thp_disable, 0, 0, 0, 0) != 1:
+    raise OSError(ctypes.get_errno(), "could not disable huge pages for the test loop")
+os.execv("/bin/bash", ["bash", *sys.argv[1:]])
+' "$0" "$@"
+fi
 cd ~/work || exit 2
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
 export C2V_SITE=$HOME/work/tree/site.json      # tests/ck.sh put it there; a test that copies programs elsewhere still finds it

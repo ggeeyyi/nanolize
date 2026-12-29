@@ -132,8 +132,19 @@ Section 8 says what the harness does with the login, and what it cannot see of y
 
 ## 4. Get the tree and write the site file
 
-Follow the [checkout instructions in the quick start](QUICKSTART.md) to extract a standalone harness
-repository at `$ROOT/exp/c2v`. Run the commands in this section from that directory.
+The harness is the folder `nano-code2video/harness` of the repository you checked out, and a pool needs it as a
+Git repository of its own. Make one, once, at the root of that checkout. The first line is the one of the
+[quick start](QUICKSTART.md#2-get-the-tree-and-describe-your-site); the second writes a bare repository beside
+your pools: `git subtree split --prefix=nano-code2video/harness -b c2v-standalone`, then
+`git clone --bare --no-local --single-branch --branch c2v-standalone . $ROOT/exp/c2v.git`. Then check it out:
+
+```bash
+cd $ROOT/exp
+git clone c2v.git c2v
+cd c2v
+```
+
+Run the commands of this section from that folder, `$ROOT/exp/c2v`.
 
 > **Single-tool example only.** The template sets `models.mode` to `"codex"`. For a normal run, use the
 > two-tool configuration in the quick start and omit both `models.mode` and the run's `models` key.

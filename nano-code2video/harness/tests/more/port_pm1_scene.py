@@ -9,7 +9,7 @@ themselves run, so a line of a caller that changes what the seam hands back is s
 
 1. A run of both tools (no key, no stamp). Every text a session gets (RUN/s/NAME/PROMPT.md) is, byte for byte, the
    text the tree before the modes gives it: the digest of all of them is the constant TEXTS, printed by this same
-   file on that tree (v0.1.0), where the file makes the scene, prints the digests and checks nothing else. The
+   file on that tree (upstream main ea6433f3), where the file makes the scene, prints the digests and checks nothing else. The
    texts that pass through the seam are held by name as well (SEAM: the critics, lib.reader_text; the round-2
    authors of the hero package, lib.models_note). The scene is made twice, so a text that differs from one making
    to the next would show here and not as a difference of the trees. And no record of the run has a field of a
@@ -42,8 +42,8 @@ sys.path.insert(0, str(tree))
 import c2vtree  # noqa: E402
 import siteconf  # noqa: E402
 
-TEXTS = '6ad2dba063695e27621dde8fb86e621708994e971576848d267d606a745b57dc'      # the digest of every session's text in the scene of both tools on v0.1.0,
-SEAM = 'a9af3cf93854d1a31ad2d5cd26b8118b9dcf664d945f272a98d1edb3ae9a33ce'       # and of those that pass through the seam
+TEXTS = 'b09c31393a45bdafdaa6b6fe06a0a47cb11f1f32ea5e5d85713f4dff93d10edb'      # the digest of every session's text in the scene of both tools on upstream main ea6433f3,
+SEAM = 'ca0368ee06d02910d7a8ca5dba19d5dc4c7f1571156a1cf5d8c0b0d5f2bed412'       # and of those that pass through the seam
 ONE_TOOL = ('tool', 'judged_by', 'one_model', 'panels', 'controls_dropped', 'one_panel')
 NEW = hasattr(siteconf, 'MODES')                    # the tree before the modes: this file prints the digests and checks nothing else
 more = tree / 'tests' / 'more'

@@ -951,26 +951,43 @@ def send_back(key, r, now, why='refused by the account'):
 
 
 @contextmanager
-def owned_claim(r):
-    # Serialize orphan takeover on the claim and scheduler timeout on the stable journal.
+def _locked_claim(r, recover=False):
+    """Lock in writer order. Only a verified but obsolete claim (False) may be
+    discarded. On a changed pathname or a failed read (None), leave it alone."""
     claim = r['run'] / 'q/run' / r['file']
+    # A sweep can retry busy files next time. A terminal writer must wait.
+    lock = fcntl.LOCK_EX | (fcntl.LOCK_NB if recover else 0)
     with ExitStack() as handles:
         try:
+            current = None
             handle = handles.enter_context(claim.open())
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            current = os.fstat(handle.fileno())
+            fcntl.flock(handle, lock)
+            identity = os.fstat(handle.fileno())
             task = r['task']
-            journal = handles.enter_context((r['run'] / 'tasks' / (task['name'] + '.json')).open())
-            fcntl.flock(journal, fcntl.LOCK_EX)
+            path = r['run'] / 'tasks' / (task['name'] + '.json')
+            journal = handles.enter_context(path.open())
+            fcntl.flock(journal, lock)
             scheduling = {'attempt', 'deadline', 'hard', 'shifted', 'restamp'}
-            ok = (os.path.samestat(current, claim.stat())
-                  and os.path.samestat(current, r.get('claim_stat', current))
-                  and json.load(handle) == task
-                  and all(task.get(k) == v for k, v in json.load(journal).items() if k not in scheduling)
-                  and not (r['run'] / 'q/done' / (task['name'] + '.json')).exists())
-        except (OSError, ValueError, AttributeError):
-            ok = False
-        yield ok
+            original = json.load(journal)
+            if (os.path.samestat(identity, claim.stat())
+                    and os.path.samestat(identity, r.get('claim_stat', identity))
+                    and os.path.samestat(os.fstat(journal.fileno()), path.stat())
+                    and json.load(handle) == task and original['name'] == task['name']):
+                current = (original['question'] == task['question']
+                           and all(task.get(k) == v for k, v in original.items() if k not in scheduling)
+                           and not (r['run'] / 'q/done' / path.name).exists())
+                if current and not recover:
+                    base = claim.name.partition('@')[0]
+                    current = not base.startswith('.') and not (r['run'] / 'q/todo' / base).exists()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            current = None
+        yield current
+
+
+@contextmanager
+def owned_claim(r):
+    with _locked_claim(r) as current:
+        yield bool(current)
 
 
 def finish(key, r, rc, extra):
@@ -1063,50 +1080,147 @@ def requeue(run, task, fname_base, why, again=True, need=None):
     return True
 
 
+def _quarantine(path):
+    # Keep the bytes for diagnosis, out of the queues seen by replay.
+    bad = path.parent.parent / ('.damaged.%d.%s' % (time.time_ns(), path.name))
+    path.rename(bad)
+    log('unreadable queue file moved to', bad)
+
+
+def _successor(q, claim, task, bases):
+    # Under the journal lock a successor can move from todo to run without
+    # asking us, but cannot finish or go back. Look in that order, afresh.
+    for base in bases:
+        path = q / 'todo' / base
+        try:
+            queued = json.loads(path.read_text())
+        except FileNotFoundError:
+            continue
+        except ValueError:
+            # claim() cannot take an undecodable file. All writers hold this
+            # journal, so it cannot become a valid successor under us.
+            _quarantine(path)
+            continue
+        if not all(queued.get(k) == task.get(k) for k in ('name', 'question', 'born')):
+            log('queue and claim disagree, leaving both:', path, claim)
+            return None
+        return True
+
+    def order(p, t):
+        # Returns can keep the attempt number. Prefer a real claim to a
+        # leftover takeover, then the later claim; break ties consistently.
+        return int(t.get('attempt', 0)), not p.name.startswith('.take.'), p.stat().st_mtime_ns, p.name
+
+    suffixes = tuple('.' + b for b in bases)
+    for fn in os.listdir(q / 'run'):
+        if fn == claim.name or not (fn.partition('@')[0] in bases or
+                                    fn.startswith('.take.') and fn.endswith(suffixes)):
+            continue
+        other = q / 'run' / fn
+        peer = json.loads(other.read_text())
+        if all(peer.get(k) == task.get(k) for k in ('name', 'question', 'born')) and order(other, peer) > order(claim, task):
+            return True
+    return False
+
+
+def _recover(run, fn, now):
+    q = run / 'q'
+    claim = q / 'run' / fn
+    take = fn.startswith('.take.')
+    base, _, owner = fn.partition('@')
+    if not take and (fn.startswith('.') or not owner or owner == ME):
+        return
+    seen = claim.stat()
+    if now - seen.st_mtime < DEAD_AFTER:
+        return
+
+    def heartbeat():
+        if take and owner == ME:                      # our own abandoned take: the claim lock excludes an active taker
+            return 0
+        return (read_json(q / 'agents' / (owner + '.json')) or {}).get('t', 0)
+
+    if not take and now - heartbeat() < DEAD_AFTER:
+        return
+    try:
+        task = json.loads(claim.read_text())
+    except ValueError:
+        # A dead owner's undecodable claim used to be dropped. Preserve it,
+        # but let submit() replay its intact journal. For a broken .take
+        # filename do not guess if the owner and task cannot be separated.
+        if take:
+            parts = re.split(r'\.([cg]_)', fn[len('.take.'):])
+            if len(parts) != 3 or not parts[0]:
+                return
+            owner, base = parts[0], parts[1] + parts[2]
+        if not base.startswith(('c_', 'g_')) or not base.endswith('.json'):
+            return
+        path = run / 'tasks' / base[2:]
+        with claim.open() as handle, path.open() as journal:
+            for f in (handle, journal):
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if not os.path.samestat(path.stat(), os.fstat(journal.fileno())) or json.load(journal)['name'] != base[2:-5]:
+                return
+            try:
+                json.load(handle)
+            except ValueError:
+                latest = claim.stat()
+                if (os.path.samestat(seen, latest) and os.path.samestat(seen, os.fstat(handle.fileno()))
+                        and now - max(latest.st_mtime, heartbeat()) >= DEAD_AFTER):
+                    _quarantine(claim)
+        return
+    bases = ('g_%s.json' % task['name'], 'c_%s.json' % task['name'])
+    if take:                                            # both node and task names may contain dots
+        base = next((b for b in bases if fn.endswith('.' + b)), None)
+        owner = fn[len('.take.'):-len(base) - 1] if base else None
+    if base not in bases or not owner or (take and now - heartbeat() < DEAD_AFTER):
+        return
+    with _locked_claim(dict(run=run, file=fn, task=task, claim_stat=seen), recover=True) as current:
+        if current is None:
+            return
+        successor = current and _successor(q, claim, task, bases)
+        if successor is None:
+            return
+        pending = current and not successor
+        # The owner may have answered or the path changed since the first look.
+        beat, latest = heartbeat(), claim.stat()
+        stamp = latest.st_mtime
+        if not os.path.samestat(seen, latest) or now - max(stamp, beat) < DEAD_AFTER:
+            return
+        if pending:
+            # Fence the old writer before any effects. Keep both locks through
+            # publication and cleanup. A taker's heartbeat is not work time.
+            if not take:
+                mine = q / 'run' / ('.take.%s.%s' % (ME, base))
+                if mine.exists():
+                    return
+                if LOCAL and beat > stamp:
+                    os.utime(claim, (beat, beat))
+                    stamp = beat
+                os.rename(claim, mine)
+                claim = mine
+            if hold.one_tool(run) and task.get('dir'):
+                blank_login(task['dir'])
+            if LOCAL:
+                task = hold.gone(run, task, stamp, time.time(), log)
+            if not requeue(run, task, base, 'node %s stopped answering' % owner) and LOCAL:
+                hold.lost(run, task, time.time(), 'too little time left to restart')
+        if os.path.samestat(seen, claim.stat()):
+            claim.unlink()
+
+
 def orphans():
-    """Tasks held by nodes whose heartbeat has stopped go back to the queue."""
+    """Recover dead claims and interrupted takeovers, including old .take files."""
     now = time.time()
     for run in runs():
-        q = run / 'q'
         try:
-            names = os.listdir(q / 'run')
+            names = os.listdir(run / 'q/run')
         except OSError:
             continue
         for fn in names:
-            base, _, owner = fn.partition('@')
-            if not owner or owner == ME or fn.startswith('.'):
-                continue
-            hb = read_json(q / 'agents' / (owner + '.json'))
             try:
-                age = now - (q / 'run' / fn).stat().st_mtime
-            except OSError:
+                _recover(run, fn, now)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 continue
-            if age < DEAD_AFTER or (hb and now - hb.get('t', 0) < DEAD_AFTER):
-                continue
-            mine = q / 'run' / ('.take.%s.%s' % (ME, base))
-            try:
-                claim = q / 'run' / fn
-                with claim.open() as handle:
-                    fcntl.flock(handle, fcntl.LOCK_EX)
-                    if not os.path.samestat(os.fstat(handle.fileno()), claim.stat()):
-                        continue
-                    os.rename(claim, mine)
-            except OSError:
-                continue
-            task = read_json(mine)
-            if task:
-                with owned_claim(dict(run=run, task=task, file=mine.name)) as owned:
-                    if owned:
-                        if hold.one_tool(run) and task.get('dir'):      # the copy of the login a killed node left in the session's home
-                            blank_login(task['dir'])
-                        if LOCAL:                    # its worker went: what that took of the task's time is given back (hold.gone)
-                            task = hold.gone(run, task, max(now - age, (hb or {}).get('t', 0)), time.time(), log)
-                        if not requeue(run, task, base, 'node %s stopped answering' % owner) and LOCAL:
-                            hold.lost(run, task, time.time(), 'too little time left to restart')       # it was not put back: no return (hold.returns)
-            try:
-                os.unlink(mine)
-            except OSError:
-                pass
 
 
 START_GAP = float(os.environ.get('PILOT_START_GAP', '0.7'))   # seconds between session starts, over every pool that shares the slots
@@ -1266,7 +1380,7 @@ def claim():
                     continue
             elif n_cpu >= MAXCPU:
                 continue
-            elif GPUS and age < 8 and not FAKE:
+            elif not LOCAL and GPUS and age < 8 and not FAKE:
                 continue                           # a node without GPUs should take it first
             if task['kind'] != 'cmd' and not FAKE and not start_slot():
                 hurry = True                       # a session start is due a moment later: look again soon

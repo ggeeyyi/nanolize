@@ -105,6 +105,25 @@ assert 'Compilation FAIL' in out and 'good PASS' in out, out[-600:]
 assert rc != 0 and rec != 0 and last == 'RESULT FAIL: ran 1, passed 1, failed 0, timed out 0; the tree does not compile', (rc, last)
 (small / 'broken.py').unlink()
 
+# The loop supplies the NumPy allocation hint before Python starts. A direct caller can override it.
+hint = 'NUMPY_MADVISE_HUGEPAGE'
+(small / 'tests' / 'more' / 'pages.py').write_text(
+    'import os, pathlib, re\n'
+    'assert os.environ.get("NUMPY_MADVISE_HUGEPAGE") == os.environ["EXPECT_PAGES"]\n'
+    'status = pathlib.Path("/proc/self/status")\n'
+    'if os.environ["EXPECT_PAGES"] == "0" and status.is_file():\n'
+    '    assert not re.search(r"^THP_enabled:\\s+1$", status.read_text(), re.M)\n')
+env.pop(hint, None)
+env['EXPECT_PAGES'] = '0'
+rc, last, out, rec = ck('pages')
+assert rc == rec == 0 and last == good_last, out[-600:]
+env[hint] = '1'
+rc, last, out, rec = ck('pages')
+assert rc != 0 and rec != 0 and 'pages FAIL' in out, out[-600:]
+env['EXPECT_PAGES'] = '1'
+rc, last, out, rec = ck('pages')
+assert rc == rec == 0 and last == good_last, out[-600:]
+
 # 6. a run that is stopped before its verdict (here: the loop is gone) is a failure that says so
 (small / 'tests' / 'ckloop.sh').unlink()
 rc, last, out, rec = ck('good')

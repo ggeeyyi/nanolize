@@ -4,9 +4,8 @@
 """What the node agent's own launch() starts a task of one local machine with (node/agent.py), and when a card that
 a farm was taken off gets work again (local_forgive()). No GPU, no model and no login here: the facts of the
 machine are written by the test (four cards whose UUIDs are not their indexes), the tasks are made by lib as a
-scheduler makes them, and the node's claim(), launch() and farm_workers() run as they stand. The one thing put in
-place of the real one is the start of the process itself: subprocess.Popen starts `true`, and what it was given
-is read.
+scheduler makes them, and the node's claim(), launch(), reap() and farm_workers() run as they stand. In A the
+process is `true`. In D the test decides when each process exits.
 
 A. launch(), the real one. (The other tests of port_PR2 seat a task with a stand-in for launch(), so none of them
    reads what a task is started with. The real-card rows do, on real cards.)
@@ -32,6 +31,8 @@ C. The same on a site whose backend is `slurm` (a child of this test; the cards 
    plumbing test): every task is started with the reference's value, the indexes joined by commas, or `-1`; and
    a card that a farm was taken off stays off after its run has stopped, as the reference has it (nothing is
    forgiven on a cluster, where another node takes the frames).
+D. Four local farm workers hold all four cards. Sessions without a GPU start and finish under those same
+   workers, up to the session limit. A one-card session and a two-card command wait for enough workers to exit.
 
 How the local run of this test is made: by pool/mkrun.py itself (tests/more/_port_PR2.py, made_local), on the
 fixture's own run folder, before its first row; the other run of part B is made by mkrun too, in its own folder (in the child of part C, on a
@@ -52,6 +53,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ['PILOT_NODE_NAME'] = 'nodeA-101'
 for k in ('PILOT_NO_HOST', 'PILOT_FARM_ONLY', 'PILOT_FAKE', 'PILOT_TEST_GPUS', 'PILOT_MAXSESS', 'PILOT_RENDERS', 'PILOT_MAXPG', 'PILOT_PACK'):
@@ -63,7 +65,7 @@ import _port_PR2 as P  # noqa: E402
 SITE0 = os.environ.get('C2V_SITE')                 # the site file in force when the test began (None: TREE/site.json)
 CARDS = 4 if SITE == 'local' else 3                # a local machine names 1, 2, 4 or 8 cards (node/machine.py wanted()); the cluster's node: three pretend cards
 if SITE == 'local':
-    P.local_site(tree, gpus=list(range(CARDS)), sessions=4, seats_per_gpu=2, renders=2)
+    P.local_site(tree, gpus=list(range(CARDS)), sessions=4, seats_per_gpu=2, renders=CARDS)
 else:
     os.environ.update(PILOT_FAKE='1', PILOT_TEST_GPUS='3')      # a cluster's node in a plumbing test: three pretend cards
 sys.path.insert(0, str(tree / 'tests' / 'core'))
@@ -182,6 +184,8 @@ for r in ag['running'].values():
 if LOCAL:
     print('A2 ok: launch() given the cards 2 and 0 names the UUIDs of 2 and 0, in that order', flush=True)
     print('A3 ok: the hook on subprocess.Popen saw %d starts, one for each task' % len(started), flush=True)
+    for name in names:
+        P.leave(ag, name)                         # release A's claims and its CPU slot before D
 else:
     print('C-A ok: on a cluster the same tasks are started with the indexes of their cards, as the reference: %s; without a GPU -1'
           % sorted(set(env['CUDA_VISIBLE_DEVICES'] for cmd, env in started)), flush=True)
@@ -274,4 +278,115 @@ p = subprocess.run([sys.executable, __file__, str(tree), 'cluster'], stdout=subp
 sys.stdout.write(p.stdout)
 assert p.returncode == 0 and all(w in p.stdout for w in ('C-A ok', 'C-B ok', 'port_PR2_cards (cluster) ok')), 'the rows on a cluster: rc %d' % p.returncode
 print('C ok: on a site whose backend is `slurm` the tasks are started with the reference\'s values and no card is forgiven', flush=True)
+
+
+# ---- D. a whole session inside the lifetime of each of four farm workers (local only)
+class Controlled:
+    DEVNULL, STDOUT = subprocess.DEVNULL, subprocess.STDOUT
+
+    class Popen:
+        def __init__(self, cmd, env=None, **kw):
+            self.rc = None
+            self.cmd = list(cmd)
+            if env is not None:                     # launch() passes env, farm_workers() sets the mask in the command
+                started.append((self.cmd, {'CUDA_VISIBLE_DEVICES': env.get('CUDA_VISIBLE_DEVICES')}))
+
+        def poll(self):
+            return self.rc
+
+
+def overlap():
+    workers, running = ag['workers'], ag['running']
+    assert (ag['RENDERS'], ag['MAXSESS'], ag['n_cpu']) == (4, 4, 0)
+    for folder in ('workers', 'logs'):
+        (run / 'farm' / folder).mkdir(parents=True, exist_ok=True)
+    ag['farm_workers']()
+    live = {g: w['proc'] for g, w in workers.items()}
+    assert set(live) == {0, 1, 2, 3} and len(set(live.values())) == 4, live
+    for g, proc in live.items():
+        cmd = proc.cmd
+        i = cmd.index('CUDA_VISIBLE_DEVICES')
+        assert cmd[i - 1:i + 2] == ['--setenv', 'CUDA_VISIBLE_DEVICES', UUID[g]], (g, cmd)
+
+    def check_workers():
+        assert {g: w['proc'] for g, w in workers.items()} == live, 'a worker disappeared or was replaced'
+        for g, proc in live.items():
+            assert proc.poll() is None and ag['load'](g) == ag['MAXPG'] and not ag['on_gpu'][g], g
+
+    def finish(*names):
+        rows = [running[str(run), n] for n in names]
+        for r in rows:
+            assert r['proc'].poll() is None
+            r['proc'].rc = 0
+        ag['reap']()
+        for name, r in zip(names, rows):
+            rec = lib.read_json(run / 'q/done' / (name + '.json'))
+            assert rec and rec['rc'] == 0 and rec['kind'] == r['task']['kind'] and rec['gpus'] == r['gpus'], (name, rec)
+            assert rec['start'] is not None and rec['end'] is not None and rec['tries'] == 1, (name, rec)
+            assert rec['generation'] == r['work'].name and (str(run), name) not in running, (name, rec)
+            assert not (run / 'q/run' / r['file']).exists(), name
+        check_workers()
+
+    check_workers()
+    models = ['judge%d' % i for i in range(5)]
+    for name in models[:4]:
+        queue(name, 0, session=True)
+    fifth = queue(models[4], 0, session=True)
+    pair = queue('gpu_pair', 2)
+    gpu = queue('gpu_session', 1, session=True)
+
+    def claim_busy(names, *waiting):
+        ag['reap']()
+        ag['claim']()
+        ag['farm_workers']()
+        check_workers()
+        assert set(running) == {(str(run), n) for n in names} and ag['n_cpu'] == len(names), (list(running), ag['n_cpu'])
+        assert set(todo.iterdir()) == {pair, gpu, *waiting}, sorted(os.listdir(todo))
+        for name in names:
+            r = running[str(run), name]
+            assert r['task']['kind'] in hold.KINDS and r['proc'].poll() is None and seen(name) == ('-1', []), name
+
+    # On one machine there is no CPU-only node to wait for. Give all five
+    # sessions age zero, even on a busy test host.
+    stamp = time.time()
+    for name in models:
+        os.utime(todo / ('c_' + name + '.json'), (stamp, stamp))
+    with patch.object(time, 'time', return_value=stamp):
+        claim_busy(models[:4], fifth)
+    claim_busy(models[:4], fifth)                  # another poll cannot slip a fifth session in
+    finish(models[0])
+    claim_busy(models[1:])                         # exactly the freed session slot is filled
+    finish(*models[1:])
+    claim_busy([])                                 # even with every session slot free both GPU tasks still wait
+
+    ag['farm_with_work'] = lambda: None            # no more chunks to take, but the workers still hold their cards
+    claim_busy([])
+
+    def release_card(g):
+        live.pop(g).rc = 0
+        ag['farm_workers']()
+        ag['claim']()
+        check_workers()
+
+    release_card(2)
+    assert seen('gpu_session') == (UUID[2], [2]) and set(todo.iterdir()) == {pair}
+    assert running[str(run), 'gpu_session']['task']['kind'] in hold.KINDS and ag['on_gpu'][2] == {(str(run), 'gpu_session')}
+    finish('gpu_session')
+    ag['claim']()
+    assert not running and pair.exists(), 'one free card cannot seat a two-card task'
+    release_card(0)
+    mask, cards = seen('gpu_pair')
+    assert sorted(cards) == [0, 2] and mask == want(cards) and not list(todo.iterdir()), (mask, cards)
+    assert all(ag['on_gpu'][g] == {(str(run), 'gpu_pair')} for g in cards)
+    finish('gpu_pair')
+    release_card(1)
+    release_card(3)
+    assert not workers and not running and not any(ag['on_gpu'].values()) and not list((run / 'q/run').iterdir())
+
+
+# As in port_PR2_slots, supply the farm and its forecast. No host driver or device files are needed for masks.
+with patch.dict(ag, subprocess=Controlled(), farm_with_work=lambda: run / 'farm', sessions_to_come=lambda: False, MAXCPU=10), \
+        patch.object(machine, 'fence', return_value=[]):
+    overlap()
+print('D ok: five GPU-less sessions finished under the same four workers, four at a time. GPU work waited for one and two cards', flush=True)
 print('port_PR2_cards ok')

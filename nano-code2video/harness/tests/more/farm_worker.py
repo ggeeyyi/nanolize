@@ -17,6 +17,7 @@ The shots' own 24 frames carry the receipts the scheduler checks, now with the t
 blame nobody; and the scheduler's price book reads the render times of this farm from the receipts."""
 import hashlib
 import json
+import fcntl
 import os
 import subprocess
 import sys
@@ -174,4 +175,56 @@ assert [g['handle_published'] for g in rec['groups']] == [4, 0, 0] and [g['flyin
 assert all(g['used'] == N and 0 < g['frame_s'] < 60 for g in rec['groups']) and rec['left_gpu_s'] == 0, rec
 need = fp.need(rec, groups, read(farm / 'open'))
 assert need['remaining_gpu_hours'] == 0 and need['handle_frames'] == 12 and need['source'] == dict(calibrated=3 * N), need
+
+# Restart the real worker at both publication boundaries. Crash once per path even after a restart.
+hook = tmp / 'interrupt.py'
+hook.write_text("""
+import bpy, os
+from pathlib import Path
+from bpy.app.handlers import persistent
+@persistent
+def observe(scene, *args):
+    print('rendering', scene.frame_current, 'kept', scene.render.use_persistent_data, flush=True)
+bpy.app.handlers.render_pre.append(observe)
+replace = os.replace
+def interrupt(src, dst, *args, **kwargs):
+    replace(src, dst, *args, **kwargs)
+    path = Path(dst)
+    if path.parent.name == 'out' and path.name in ('1001.png', '1002.json'):
+        marker = path.parent.parent / ('once-' + path.name)
+        if not marker.exists():
+            marker.touch()
+            os._exit(73)
+os.replace = interrupt
+""")
+for n, cfg, kept in [('default', {}, True), ('fresh', {'farm_persistent': False}, False)]:
+    root = tmp / n
+    q = root / 'farm'
+    for d in ('todo', 'claimed', 'done', 'dups', 'workers', 'slots', 'out', 'records', 'bad', 'logs', 'late'):
+        (q / d).mkdir(parents=True)
+    write(root / 'config.json', cfg)
+    write(root / 'sched.json', dict(script='sched.py'))
+    (root / 'release.sha256').write_bytes((run / 'release.sha256').read_bytes())
+    write(q / 'plan.json', dict(groups=[dict(groups[0], handle=0)], chunks=1, lost=[]))
+    write(q / 'todo' / fq.chunk_name(0, 0, 3), dict(frames=[1001, 1002, 1003], group=[0, 'S1']))
+    (q / 'workers/w2.hb').touch()
+    # A paused publisher holds the byte lock. This worker must give the
+    # chunk back without overwriting its frame, rejecting it or waiting.
+    with (q / '.publish.lock').open('a') as lock:
+        fcntl.lockf(lock, fcntl.LOCK_EX, 1, 1001)
+        rc, out = blender('-P', str(harness / 'node/pworker.py'), '--', '--farm', str(q),
+                          '--wid', 'w2', '--deadline', str(time.time() + 780), '--idle', '0')
+        assert rc == 0 and 'another worker is publishing 1001' in out, out[-3000:]
+        assert len(os.listdir(q / 'todo')) == 1 and not any(os.listdir(q / d) for d in ('out', 'done', 'claimed', 'bad'))
+    for code, expected, complete in [(73, [1], 0), (73, [1, 2], 2), (0, [3], 3), (0, [], 3)]:
+        rc, out = blender('-P', str(hook), '-P', str(harness / 'node/pworker.py'), '--', '--farm', str(q),
+                          '--wid', 'w2', '--deadline', str(time.time() + 780), '--idle', '0')
+        assert rc == code, out[-3000:]
+        assert [ln for ln in out.splitlines() if ln.startswith('rendering ')] == [
+            'rendering %s kept %s' % (i, kept) for i in expected], out[-3000:]
+        assert len(list((q / 'out').glob('*.json'))) == complete
+        for i in range(1001, 1001 + complete):
+            receipt = read(q / 'out' / ('%d.json' % i))
+            assert receipt['frame'] == i and receipt['sha256'] == hashlib.sha256((q / 'out' / ('%d.png' % i)).read_bytes()).hexdigest()
+    assert len(os.listdir(q / 'done')) == 1 and not any(os.listdir(q / d) for d in ('todo', 'claimed', 'bad'))
 print('farm_worker PASS')
